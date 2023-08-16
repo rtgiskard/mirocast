@@ -1,0 +1,13 @@
+# config: data/config.toml
+name = 'mirocast'
+version = '0.1'
+
+[log]
+dir = './logs'
+flush_interval = 1
+level_file = 'trace'
+level_term = 'info'
+pattern = '[%Y.%m.%d %H:%M:%S.%e] [%^%L%$] %v'
+rotate_count = 1
+rotate_size = 10485760
+sync = true
