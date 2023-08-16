@@ -3,6 +3,7 @@
 #include <map>
 #include <toml++/toml.h>
 
+#include "const.h"
 #include "config.h"
 
 bool Config::load(const std::string & path) {
@@ -21,17 +22,17 @@ bool Config::load(const std::string & path) {
 	else
 		std::cout << "* config not find, use default config" << std::endl;
 
-	name    = tbl["name"].value_or("mirocast"sv);
-	version = tbl["version"].value_or(""sv);
+	name    = tbl["name"].value_or(PRJ_NAME);
+	version = tbl["version"].value_or(PRJ_VERSION);
 
 	path_load = path;
 	log.name  = name;
 
-	// set with hard code default value
-	log.dir        = tbl["log"]["dir"].value_or("./logs"sv);
-	log.pattern    = tbl["log"]["pattern"].value_or("[%Y.%m.%d %H:%M:%S.%e] [%^%L%$] %v"sv);
-	log.level_term = tbl["log"]["level_term"].value_or("info"sv);
-	log.level_file = tbl["log"]["level_file"].value_or("trace"sv);
+	// set with hard code default value(from the struct definition)
+	log.dir        = tbl["log"]["dir"].value_or(log.dir);
+	log.pattern    = tbl["log"]["pattern"].value_or(log.pattern);
+	log.level_term = tbl["log"]["level_term"].value_or(log.level_term);
+	log.level_file = tbl["log"]["level_file"].value_or(log.level_file);
 
 	log.rotate_size    = tbl["log"]["rotate_size"].value_or(10 * 1024 * 1024);
 	log.rotate_count   = tbl["log"]["rotate_count"].value_or(1);

@@ -12,7 +12,7 @@ struct LogSettings {
 	std::string dir        = "./logs";
 	std::string level_term = "info";
 	std::string level_file = "trace";
-	std::string pattern    = "[%Y.%m.%d %H:%M:%S.%e] [%^%L%$] %v";
+	std::string pattern    = "%Y%m%d_%H%M%S.%e %^%L%$ %n: %v";
 
 	uint rotate_size    = 5 * 1024 * 1024;
 	uint rotate_count   = 4;
