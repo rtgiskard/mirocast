@@ -8,6 +8,7 @@ src = files([
   'src/log.cc',
   'src/main.cc',
   'src/utils.cc',
+  'src/wfd_p2p.cc',
   ])
 
 deps = [
@@ -15,6 +16,12 @@ deps = [
   dependency('spdlog', default_options: ['compile_library=true', 'tests=false']),
   dependency('tomlplusplus'),
   dependency('argparse'),
+  dependency('glib-2.0', fallback: 'glib'),
+  dependency('gstreamer-1.0', fallback: 'gstreamer'),
+  dependency('libnm', version: '>=1.30.6'),
+  dependency('avahi-client'),
+  dependency('avahi-gobject'),
+  dependency('gio-2.0', version: '>= 2.50'),
   ]
 
 exe = executable('mirocast',

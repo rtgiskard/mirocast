@@ -8,14 +8,22 @@ int main(int argc, char ** argv) {
 	init_log(config.log);
 	auto logger = spdlog::default_logger();
 
-	logger->info("========");
+	logger->debug(">> start");
 
 	switch (config.op) {
-	case OP_RUN:
-		logger->info("mode: OP_RUN");
+	case OP_RUN: {
+		logger->info("mode: run");
+
+		auto wfd_p2p = WFD_P2P();
+
+		wfd_p2p.init_nm_client();
+		wfd_p2p.get_wifi_device();
+
 		break;
+	}
+
 	case OP_TEST:
-		logger->info("mode: OP_TEST");
+		logger->info("mode: test");
 		break;
 	case OP_DUMP_CONFIG:
 		config.dump();
