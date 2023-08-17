@@ -2,14 +2,15 @@
 #include <chrono>
 #include <fmt/core.h>
 
+// spdlog switch might be defined there
+#include "log.h"
+
 // spdlog
 #include <spdlog/common.h>
 #include <spdlog/spdlog.h>
 #include <spdlog/async.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/sinks/rotating_file_sink.h>
-
-#include "log.h"
 
 // init_spdlog set default to async logger with multi sink (stdout, rotating_file)
 void init_log(const LogSettings & setting) {

@@ -3,13 +3,14 @@
 
 #include <chrono>
 #include <thread>
+
+#include "log.h"
+
 #include <spdlog/spdlog.h>
 #include <spdlog/stopwatch.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/async.h>
-
-#include "log.h"
 
 void bench_logger(int howmany, std::shared_ptr<spdlog::logger> log) {
 	using std::chrono::duration;
