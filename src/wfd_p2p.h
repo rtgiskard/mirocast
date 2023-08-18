@@ -23,6 +23,10 @@ class WFD_P2P {
 	bool         stop();
 	bool         init_nm_client();
 	const char * get_wifi_device();
+
+	bool is_p2p_supported();
+
+	void wfd_ref_only();
 };
 
 #endif

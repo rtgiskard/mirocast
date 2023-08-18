@@ -41,3 +41,9 @@ const char * WFD_P2P::get_wifi_device() {
 	}
 	return NULL;
 }
+
+bool WFD_P2P::is_p2p_supported() {
+
+}
+
+void WFD_P2P::wfd_ref_only() {}

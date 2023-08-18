@@ -18,6 +18,7 @@ int main(int argc, char ** argv) {
 
 		wfd_p2p.init_nm_client();
 		wfd_p2p.get_wifi_device();
+		wfd_p2p.wfd_ref_only();
 
 		break;
 	}
