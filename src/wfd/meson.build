@@ -24,7 +24,7 @@ wfd_server_deps = [
   dependency('gstreamer-rtsp-server-1.0', version: '>= 1.14'),
 ]
 
-wfd_server = static_library(
+wfd_server = shared_library(
   'wfd-server',
   wfd_server_sources,
   dependencies: wfd_server_deps,
