@@ -8,7 +8,7 @@
 
 class WFD_P2P {
   private:
-	NMClient * client;
+	NMClient * nm_cli;
 
 	std::shared_ptr<spdlog::logger> logger;
 

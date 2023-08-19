@@ -5,6 +5,7 @@ src = files([
   'main.cc',
   'utils.cc',
   'wfd_p2p.cc',
+  'service.cc',
   ])
 
 deps = [

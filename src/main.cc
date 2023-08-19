@@ -10,19 +10,13 @@ int main(int argc, char ** argv) {
 
 	logger->debug(">> start");
 
+	auto service = MrService();
+
 	switch (config.op) {
-	case OP_RUN: {
+	case OP_RUN:
 		logger->info("mode: run");
-
-		auto wfd_p2p = WFD_P2P();
-
-		wfd_p2p.init_nm_client();
-		wfd_p2p.get_wifi_device();
-		wfd_p2p.wfd_ref_only();
-
+		service.run();
 		break;
-	}
-
 	case OP_TEST:
 		logger->info("mode: test");
 		break;
