@@ -3,30 +3,37 @@
 
 #include <string>
 #include <NetworkManager.h>
+#include <systemd/sd-bus.h>
 
 #include "log.h"
 
-class WFD_P2P {
+class WpaS {
   private:
-	NMClient * nm_cli;
+	std::shared_ptr<spdlog::logger> logger;
+
+  public:
+	WpaS();
+};
+
+class WfdP2P {
+  private:
+	NMClient * nm_cli  = nullptr;
+	WpaS *     wpa_cli = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
 
   public:
-	WFD_P2P();
+	WfdP2P();
 
 	bool set_name(std::string name);
 	bool scan();
 	bool connect();
 	bool disconnect();
+	bool stop();
 
-	bool         stop();
 	bool         init_nm_client();
-	const char * get_wifi_device();
-
-	bool is_p2p_supported();
-
-	void wfd_ref_only();
+	bool         is_p2p_supported();
+	const char * get_wifi_p2p_device();
 };
 
 #endif

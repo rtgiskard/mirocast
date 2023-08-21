@@ -1,22 +1,39 @@
 #ifndef INCLUDE_SERVICE_H
 #define INCLUDE_SERVICE_H
 
-#include <string>
-#include <NetworkManager.h>
+#include <vector>
+#include <systemd/sd-bus.h>
+#include <systemd/sd-event.h>
 
 #include "wfd/wfd-client.h"
 #include "log.h"
+#include "wfd_p2p.h"
 
 class MrService {
   private:
-	WfdClient * wfd_cli;
+	WfdP2P wfd_p2p;
+	WpaS   wpas;
 
-	std::shared_ptr<spdlog::logger> logger;
+	WfdClient * wfd_cli = nullptr;
+	sd_event *  event   = nullptr;
+	sd_bus *    bus     = nullptr;
+
+	// attached signal handler event sources
+	std::vector<sd_event_source *> signal_sources;
 
   public:
-	MrService();
+	std::shared_ptr<spdlog::logger> logger;
 
-	bool run();
+	MrService();
+	~MrService();
+
+	bool init();
+	int  run();
+	bool exit();
+
+	char * get_hostname();
+
+	bool attach_signal_handler(sd_event * event, std::vector<int> signals);
 };
 
 #endif
