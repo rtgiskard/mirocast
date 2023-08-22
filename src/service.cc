@@ -4,9 +4,7 @@
 #include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>
 
-#include "log.h"
 #include "service.h"
-#include "wfd_p2p.h"
 
 // signals to handle
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGQUIT, SIGHUP, SIGPIPE};
@@ -14,7 +12,7 @@ static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGQUIT, SIGHUP, SIGPI
 int signal_handler(sd_event_source * s, const struct signalfd_siginfo * si, void * ud) {
 	// TODO: not triggered
 	MrService * service = static_cast<MrService *>(ud);
-	service->logger->info("get signal: {}({})", strsignal(si->ssi_signo), si->ssi_signo);
+	spdlog::info("get signal: {}({})", strsignal(si->ssi_signo), si->ssi_signo);
 	service->exit();
 	return 0;
 }
@@ -72,18 +70,7 @@ bool MrService::init() {
 		return false;
 	}
 
-	r = sd_bus_default_system(&bus);
-	if (r < 0) {
-		logger->error("failed to connect to system bus");
-		return false;
-	}
-
-	r = sd_bus_attach_event(bus, event, 0);
-	if (r < 0) {
-		logger->error("failed to attach dbus connection to event loop");
-		return false;
-	}
-
+	dbus.init_and_attach_event(event);
 	attach_signal_handler(event, SIGNALS);
 
 	return true;
@@ -95,7 +82,7 @@ int MrService::run() {
 	wfd_p2p.init_nm_client();
 	wfd_p2p.get_wifi_p2p_device();
 
-	logger->info("hostname: {}", get_hostname());
+	logger->info("hostname: {}", dbus.get_hostname());
 
 	// run the event loop
 	return sd_event_loop(event);
@@ -107,11 +94,13 @@ bool MrService::exit() {
 
 	logger->debug("exit");
 
+	// dbus detach first
+	dbus.detach_event();
+
 	// stop the loop
 	sd_event_exit(event, 0);
 
 	// release ref
-	sd_bus_unref(bus);
 	sd_event_unref(event);
 	if (!wfd_cli)
 		g_object_unref(wfd_cli);
@@ -122,37 +111,7 @@ bool MrService::exit() {
 
 	// reset
 	event   = nullptr;
-	bus     = nullptr;
 	wfd_cli = nullptr;
 
 	return true;
-}
-
-char * MrService::get_hostname() {
-	sd_bus_error     err  = SD_BUS_ERROR_NULL;
-	sd_bus_message * rep  = nullptr;
-	const char *     name = nullptr;
-
-	int r = sd_bus_call_method(bus,
-	                           "org.freedesktop.hostname1",
-	                           "/org/freedesktop/hostname1",
-	                           "org.freedesktop.DBus.Properties",
-	                           "Get",
-	                           &err,
-	                           &rep,
-	                           "ss",
-	                           "org.freedesktop.hostname1",
-	                           "Hostname");
-	if (r < 0)
-		return nullptr;
-
-	r = sd_bus_message_enter_container(rep, 'v', "s");
-	if (r < 0)
-		return nullptr;
-
-	r = sd_bus_message_read(rep, "s", &name);
-	if (r < 0)
-		name = "undefined";
-
-	return name ? strdup(name) : nullptr;
 }

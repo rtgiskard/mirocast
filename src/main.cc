@@ -1,4 +1,7 @@
-#include "main.h"
+#include "log.h"
+#include "args.h"
+#include "config.h"
+#include "service.h"
 
 int main(int argc, char ** argv) {
 

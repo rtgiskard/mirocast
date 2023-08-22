@@ -1,7 +1,3 @@
-#include <systemd/sd-bus.h>
-#include <systemd/sd-event.h>
-
-#include "log.h"
 #include "wfd_p2p.h"
 
 WpaS::WpaS() {

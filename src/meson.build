@@ -3,7 +3,7 @@ src = files([
   'config.cc',
   'log.cc',
   'main.cc',
-  'utils.cc',
+  'dbus.cc',
   'wfd_p2p.cc',
   'service.cc',
   ])
