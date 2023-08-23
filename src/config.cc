@@ -6,9 +6,7 @@
 #include "const.h"
 #include "config.h"
 
-bool Config::load(const std::string & path) {
-
-	using namespace std::string_view_literals;
+bool Config::load(SView path) {
 
 	toml::table tbl;
 
@@ -42,7 +40,7 @@ bool Config::load(const std::string & path) {
 	return true;
 }
 
-void Config::dump(const std::string & path) {
+void Config::dump(SView path) {
 	auto tbl_log = toml::table{
 		{"dir",            log.dir           },
 		{"level_term",     log.level_term    },
@@ -62,15 +60,14 @@ void Config::dump(const std::string & path) {
 
 	const auto path_out = (path == "" ? path_dump : path);
 
-	auto logger = spdlog::default_logger();
-	logger->info("dump config: {}", path_out);
+	spdlog::info("dump config: {}", path_out);
 
 	if (path_out == "-") {
 		std::cout << "--------\n"
 				  << "# config: " << path_load << "\n"
 				  << tbl << "\n--------" << std::endl;
 	} else {
-		std::fstream s(path_out, s.binary | s.trunc | s.out);
+		std::fstream s(path_out.data(), s.binary | s.trunc | s.out);
 		if (!s.is_open()) {
 			std::cerr << "* failed to open: " << path_out << '\n';
 		} else {

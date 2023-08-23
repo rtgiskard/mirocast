@@ -1,10 +1,10 @@
 #ifndef INCLUDE_WFD_P2P_H
 #define INCLUDE_WFD_P2P_H
 
-#include <string>
 #include <NetworkManager.h>
 #include <systemd/sd-bus.h>
 
+#include "types.h"
 #include "log.h"
 
 class WpaS {
@@ -25,7 +25,7 @@ class WfdP2P {
   public:
 	WfdP2P();
 
-	bool set_name(std::string name);
+	bool set_name(SView name);
 	bool scan();
 	bool connect();
 	bool disconnect();

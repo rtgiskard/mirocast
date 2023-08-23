@@ -5,7 +5,6 @@
 // make sure this is defined before include spdlog.h
 #define SPGLOG_ACTIVE_LEVEL SPDLOG_LEVEL_DEBUG
 
-#include <string>
 #include <spdlog/spdlog.h>
 
 struct LogSettings {

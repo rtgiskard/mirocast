@@ -5,6 +5,7 @@
 #include <map>
 #include <argparse/argparse.hpp>
 
+#include "types.h"
 #include "log.h"
 
 enum Operation {
@@ -26,8 +27,8 @@ struct Config {
 
 	LogSettings log;
 
-	bool load(const std::string & path);
-	void dump(const std::string & path = "");
+	bool load(SView path);
+	void dump(SView path = "");
 };
 
 Config get_config_with_args(argparse::ArgumentParser & parser);

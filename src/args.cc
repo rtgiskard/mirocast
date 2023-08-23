@@ -18,6 +18,7 @@ T verify_choice(const T & value, const std::vector<T> & choices = {},
 argparse::ArgumentParser parse_args(int argc, char ** argv) {
 	argparse::ArgumentParser parser("mirocast", "0.1");
 
+	// NOTE: attention with the .default_value(""s): get<std::string>()
 	using namespace std::string_literals;
 
 	parser.add_argument("-c", "--config")
