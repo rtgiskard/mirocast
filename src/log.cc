@@ -18,10 +18,8 @@ void init_log(const LogSettings & setting) {
 		// use multi sink: stdout, rotating_file
 		auto stdout_sink   = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
 		auto rotating_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
-			fmt::format("{}/{}.log", setting.dir, setting.name),
-			setting.rotate_size,
-			setting.rotate_count,
-			false);
+			fmt::format("{}/{}.log", setting.dir, setting.name), setting.rotate_size,
+			setting.rotate_count, false);
 
 		spdlog::sinks_init_list sink_list = {stdout_sink, rotating_sink};
 
@@ -36,11 +34,9 @@ void init_log(const LogSettings & setting) {
 		else {
 			// queue with max 4k items 1 backing thread
 			spdlog::init_thread_pool(4096, 1);
-			logger =
-				std::make_shared<spdlog::async_logger>("main",
-			                                           sink_list,
-			                                           spdlog::thread_pool(),
-			                                           spdlog::async_overflow_policy::block);
+			logger = std::make_shared<spdlog::async_logger>(
+				"main", sink_list, spdlog::thread_pool(),
+				spdlog::async_overflow_policy::block);
 		}
 
 		// set log level for every sink
