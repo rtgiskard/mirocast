@@ -55,27 +55,41 @@ bool DbusUtils::detach_event() {
 	return true;
 }
 
-bool DbusUtils::call(SView dest, SView path, SView interface, SView member,
-                     sd_bus_message * reply, SView types, ...) {
-	return false;
+int DbusUtils::call(SView dest, SView path, SView interface, SView member,
+                    sd_bus_message *& reply, SView types, ...) {
+
+	sd_bus_error err = SD_BUS_ERROR_NULL;
+
+	// pass the variadic params with libc:va_*
+	va_list ap;
+	va_start(ap, types);
+	int r = sd_bus_call_methodv(bus, dest.data(), path.data(), interface.data(),
+	                            member.data(), &err, &reply, types.data(), ap);
+	va_end(ap);
+
+	if (r < 0) {
+		logger->error("failed to call method: {}:{}:{}", path, interface, member);
+	}
+
+	return r;
 }
 
 char * DbusUtils::get_hostname() {
-	sd_bus_error     err  = SD_BUS_ERROR_NULL;
-	sd_bus_message * rep  = nullptr;
-	const char *     name = nullptr;
+	const char *     name  = nullptr;
+	sd_bus_message * reply = nullptr;
 
-	int r = sd_bus_call_method(bus, "org.freedesktop.hostname1", "/org/freedesktop/hostname1",
-	                           DBUS_IF_PROPERTIES, "Get", &err, &rep, "ss",
-	                           "org.freedesktop.hostname1", "Hostname");
+	int r =
+		call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", DBUS_IF_PROPERTIES,
+	         "Get", reply, "ss", "org.freedesktop.hostname1", "Hostname");
+
 	if (r < 0)
 		return nullptr;
 
-	r = sd_bus_message_enter_container(rep, 'v', "s");
+	r = sd_bus_message_enter_container(reply, 'v', "s");
 	if (r < 0)
 		return nullptr;
 
-	r = sd_bus_message_read(rep, "s", &name);
+	r = sd_bus_message_read(reply, "s", &name);
 	if (r < 0)
 		name = "undefined";
 
