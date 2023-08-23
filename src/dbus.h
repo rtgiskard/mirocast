@@ -4,6 +4,7 @@
 #include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>
 
+#include "types.h"
 #include "log.h"
 
 class DbusUtils {
@@ -18,6 +19,10 @@ class DbusUtils {
 
 	bool init_and_attach_event(sd_event * event);
 	bool detach_event();
+
+	// wrap the dbus call
+	bool call(SView dest, SView path, SView interface, SView member, sd_bus_message * reply,
+	          SView types, ...);
 
 	// common
 	char * get_hostname();
