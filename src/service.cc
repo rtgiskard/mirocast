@@ -41,8 +41,9 @@ bool MrService::attach_signal_handler(sd_event * event, std::vector<int> signals
 			continue;
 		}
 
-		signal_sources.push_back(ss);
 		sd_event_source_set_priority(ss, 100);
+		sd_event_source_set_floating(ss, true); // ref dir: event -> source (floating)
+		sd_event_source_unref(ss);              // release the temporary ev source
 	}
 
 	return true;
@@ -51,12 +52,6 @@ bool MrService::attach_signal_handler(sd_event * event, std::vector<int> signals
 bool MrService::init() {
 	logger->debug("init");
 	int r;
-
-	r = sd_event_new(&event);
-	if (r < 0) {
-		logger->error("failed to allocate event loop");
-		return false;
-	}
 
 	r = sd_event_default(&event);
 	if (r < 0) {
@@ -102,7 +97,7 @@ bool MrService::exit() {
 
 	// release ref
 	sd_event_unref(event);
-	if (!wfd_cli)
+	if (wfd_cli)
 		g_object_unref(wfd_cli);
 
 	// release signal sources

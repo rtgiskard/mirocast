@@ -1,6 +1,7 @@
 #ifndef INCLUDE_DBUS_H
 #define INCLUDE_DBUS_H
 
+#include <string>
 #include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>
 
@@ -22,10 +23,10 @@ class DbusUtils {
 
 	// wrap the dbus call
 	int call(SView dest, SView path, SView interface, SView member, sd_bus_message *& reply,
-	          SView types, ...);
+	         SView types, ...);
 
 	// common
-	char * get_hostname();
+	std::string get_hostname();
 
 	// wpa_supplicant
 	bool wpas_is_p2p_capable();

@@ -1,0 +1,5 @@
+== valgrind
+
+	#export all_proxy='socks5://[::1]:22224/'
+	export DEBUGINFOD_URLS="https://debuginfod.archlinux.org/"
+	valgrind ./build/src/mirocast run

@@ -77,9 +77,11 @@ int DbusUtils::call(SView dest, SView path, SView interface, SView member,
 	return r;
 }
 
-char * DbusUtils::get_hostname() {
+std::string DbusUtils::get_hostname() {
 	const char *     name  = nullptr;
 	sd_bus_message * reply = nullptr;
+
+	std::string name_ret;
 
 	int r =
 		call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", DBUS_IF_PROPERTIES,
@@ -94,12 +96,14 @@ char * DbusUtils::get_hostname() {
 
 	r = sd_bus_message_read(reply, "s", &name);
 	if (r < 0)
-		name = "undefined";
+		logger->warn("dbus message extract failed!");
+	else
+		name_ret = name;
 
 	// free the message
 	sd_bus_message_unref(reply);
 
-	return name ? strdup(name) : nullptr;
+	return name_ret;
 }
 
 bool DbusUtils::wpas_is_p2p_capable() { return false; }
