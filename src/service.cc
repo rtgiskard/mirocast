@@ -30,7 +30,7 @@ bool MrService::attach_signal_handler(sd_event * event, std::vector<int> signals
 		// register signal handler to event loop
 		int r = sd_event_add_signal(event, &ss, sig, service_on_signal, this);
 		if (r < 0) {
-			logger->warn("failed to register signal handler: {}({})", strsignal(sig), sig);
+			logger->warn("register signal {}: {}", strsignal(sig), strerror(-r));
 			continue;
 		}
 
@@ -56,13 +56,13 @@ bool MrService::init() {
 
 	r = sd_event_default(&event);
 	if (r < 0) {
-		logger->error("failed to allocate default event loop");
+		logger->error("allocate default evloop: {}", strerror(-r));
 		return false;
 	}
 
 	r = sd_event_set_watchdog(event, true);
 	if (r < 0) {
-		logger->error("failed to set service watchdog");
+		logger->error("evloop set watchdog: {}", strerror(-r));
 		return false;
 	}
 
@@ -79,7 +79,9 @@ int MrService::run() {
 	wfd_p2p.get_wifi_p2p_device();
 
 	logger->info("hostname: {}", dbus.get_hostname());
+	logger->info("wifi p2p: {}", dbus.wpas_is_p2p_capable());
 
+	// exit after 2s
 	timeout_add(2e6, service_timeout_exit, this);
 
 	// run the event loop

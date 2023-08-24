@@ -2,8 +2,9 @@
 
 const uint   DBUS_CALL_TIMEOUT_US = 4 * 1000 * 1000; // unit: us
 const char * DBUS_IF_PROPERTIES   = "org.freedesktop.DBus.Properties";
+const char * WPAS_DBUS_NAME       = "fi.w1.wpa_supplicant1";
 const char * WPAS_DBUS_PATH       = "/fi/w1/wpa_supplicant1";
-const char * WPAS_DBUS_INTERFACE  = "fi.w1.wpa_supplicant1";
+const char * WPAS_DBUS_INTERFACE  = WPAS_DBUS_NAME;
 
 DbusUtils::DbusUtils() {
 	// log with sub category
@@ -20,18 +21,18 @@ DbusUtils::~DbusUtils() {
 }
 
 bool DbusUtils::init_and_attach_event(sd_event * event) {
-	logger->debug("init and attach to event loop");
+	logger->debug("init and attach to evloop");
 	int r;
 
 	r = sd_bus_default_system(&bus);
 	if (r < 0) {
-		logger->error("failed to connect to system bus");
+		logger->error("connect to system bus: {}", strerror(-r));
 		return false;
 	}
 
 	r = sd_bus_attach_event(bus, event, 0);
 	if (r < 0) {
-		logger->error("failed to attach dbus connection to event loop");
+		logger->error("attach to evloop: {}", strerror(-r));
 		return false;
 	}
 
@@ -45,13 +46,14 @@ bool DbusUtils::detach_event() {
 	if (!bus)
 		return true;
 
-	logger->debug("detach from event loop");
+	logger->debug("detach from evloop");
 
 	int r = sd_bus_detach_event(bus);
 	if (r < 0) {
-		logger->warn("dbus failed to detach from event");
+		logger->error("detach from evloop: {}", strerror(-r));
 		return false;
 	}
+
 	return true;
 }
 
@@ -65,15 +67,11 @@ int DbusUtils::call(SView dest, SView path, SView interface, SView member,
 	va_start(ap, types);
 	int r = sd_bus_call_methodv(bus, dest.data(), path.data(), interface.data(),
 	                            member.data(), &err, &reply, types.data(), ap);
+	if (r < 0)
+		logger->error("method: {}:{}, {}", path, member, strerror(-r));
 	va_end(ap);
 
-	if (r < 0) {
-		logger->error("failed to call method: {}:{}:{}", path, interface, member);
-	}
-
-	// release
 	sd_bus_error_free(&err);
-
 	return r;
 }
 
@@ -85,24 +83,51 @@ std::string DbusUtils::get_hostname() {
 	int r =
 		call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", DBUS_IF_PROPERTIES,
 	         "Get", reply, "ss", "org.freedesktop.hostname1", "Hostname");
-
 	if (r < 0)
 		return nullptr;
 
 	r = sd_bus_message_enter_container(reply, 'v', "s");
 	if (r < 0)
-		return nullptr;
+		logger->warn("dbus message extract: {}", strerror(-r));
+	else {
+		r = sd_bus_message_read(reply, "s", &name);
+		if (r < 0)
+			logger->warn("dbus message extract: {}", strerror(-r));
+		else
+			name_ret = static_cast<std::string>(name); // cast and copy
+	}
 
-	r = sd_bus_message_read(reply, "s", &name);
-	if (r < 0)
-		logger->warn("dbus message extract failed!");
-	else
-		name_ret = static_cast<std::string>(name);
-
-	// free the message
 	sd_bus_message_unref(reply);
-
 	return name_ret;
 }
 
-bool DbusUtils::wpas_is_p2p_capable() { return false; }
+bool DbusUtils::wpas_is_p2p_capable() {
+	std::vector<std::string> caps;
+
+	sd_bus_message * reply = nullptr;
+	char **          attrs = nullptr;
+
+	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Get", reply, "ss",
+	             WPAS_DBUS_INTERFACE, "Capabilities");
+	if (r < 0)
+		goto error;
+
+	r = sd_bus_message_enter_container(reply, 'v', "as");
+	if (r < 0) {
+		logger->warn("dbus message extract: {}", strerror(-r));
+		goto error;
+	}
+
+	r = sd_bus_message_read_strv(reply, &attrs);
+	if (r < 0) {
+		logger->warn("dbus message extract: {}", strerror(-r));
+		goto error;
+	}
+
+	for (char ** attr = attrs; *attr; ++attr)
+		caps.emplace_back(*attr);
+
+error:
+	sd_bus_message_unref(reply);
+	return (std::ranges::find(caps, "p2p") != caps.end());
+}
