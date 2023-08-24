@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <csignal>
 #include <string>
 #include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>
@@ -15,17 +14,19 @@ MrService::MrService() {
 	logger = spdlog::default_logger()->clone("service");
 }
 
-MrService::~MrService() { exit(); }
+MrService::~MrService() {
+	if (is_running())
+		exit();
+}
+
+bool MrService::is_running() { return event; }
 
 bool MrService::attach_signal_handler(sd_event * event, std::vector<int> signals) {
-	sigset_t          mask;
 	sd_event_source * ss;
 
 	for (auto sig : signals) {
 		// block signal before attach the handler
-		sigemptyset(&mask);
-		sigaddset(&mask, sig);
-		sigprocmask(SIG_BLOCK, &mask, NULL);
+		sig |= SD_EVENT_SIGNAL_PROCMASK;
 
 		// register signal handler to event loop
 		int r = sd_event_add_signal(event, &ss, sig, service_on_signal, this);
@@ -51,10 +52,14 @@ bool MrService::timeout_add(uint timeout_us, sd_event_time_handler_t handler,
 }
 
 bool MrService::init() {
-	logger->debug("init");
-	int r;
+	logger->debug(">> init ..");
 
-	r = sd_event_default(&event);
+	if (event) {
+		logger->warn("already init");
+		return false;
+	}
+
+	int r = sd_event_default(&event);
 	if (r < 0) {
 		logger->error("allocate default evloop: {}", strerror(-r));
 		return false;
@@ -66,33 +71,51 @@ bool MrService::init() {
 		return false;
 	}
 
-	dbus.init_and_attach_event(event);
 	attach_signal_handler(event, SIGNALS);
+
+	dbus.init_and_attach_event(event);
+	wfd_p2p.init_nm_client();
 
 	return true;
 }
 
 int MrService::run() {
-	logger->debug("run");
+	logger->debug(">> run ..");
 
-	wfd_p2p.init_nm_client();
-	wfd_p2p.get_wifi_p2p_device();
-
-	logger->info("hostname: {}", dbus.get_hostname());
-	logger->info("wifi p2p: {}", dbus.wpas_is_p2p_capable());
+	logger->info("to be implemented");
 
 	// exit after 2s
-	timeout_add(2e6, service_timeout_exit, this);
+	// timeout_add(2e6, service_timeout_exit, this);
 
 	// run the event loop
 	return sd_event_loop(event);
 }
 
+int MrService::test() {
+	logger->debug(">> test ..");
+
+	auto hostname    = dbus.get_hostname();
+	auto p2p_capable = dbus.wpas_is_p2p_capable(); // wpas requires root privilege
+
+	logger->info("--------");
+	logger->info("hostname: {}", hostname);
+	logger->info("wifi p2p support: {}", p2p_capable);
+
+	if (p2p_capable) {
+		auto p2p_device = wfd_p2p.get_wifi_p2p_device();
+		logger->info("wifi p2p device: {}", p2p_device);
+	}
+	logger->info("--------");
+
+	// run event loop once, wait ev with timeout 2s
+	return sd_event_run(event, 2e6);
+}
+
 bool MrService::exit() {
+	logger->debug(">> exit ..");
+
 	if (!event)
 		return true;
-
-	logger->debug("exit");
 
 	// dbus detach first
 	dbus.detach_event();

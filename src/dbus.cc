@@ -22,9 +22,13 @@ DbusUtils::~DbusUtils() {
 
 bool DbusUtils::init_and_attach_event(sd_event * event) {
 	logger->debug("init and attach to evloop");
-	int r;
 
-	r = sd_bus_default_system(&bus);
+	if (bus) {
+		logger->warn("already init");
+		return false;
+	}
+
+	int r = sd_bus_default_system(&bus);
 	if (r < 0) {
 		logger->error("connect to system bus: {}", strerror(-r));
 		return false;

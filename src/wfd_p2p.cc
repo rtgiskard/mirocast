@@ -11,7 +11,12 @@ WfdP2P::WfdP2P() {
 }
 
 bool WfdP2P::init_nm_client() {
-	logger->debug("init nm client ..");
+	logger->debug("init nm client");
+
+	if (nm_cli) {
+		logger->warn("already init");
+		return false;
+	}
 
 	GError * error = nullptr;
 	nm_cli         = nm_client_new(nullptr, &error);
@@ -36,10 +41,8 @@ const char * WfdP2P::get_wifi_p2p_device() {
 
 		switch (nm_device_get_device_type(device)) {
 		case NM_DEVICE_TYPE_WIFI_P2P:
-			logger->debug("get wifi p2p device");
 			return nm_device_get_iface(device);
 		case NM_DEVICE_TYPE_WIFI:
-			logger->debug("get wifi device");
 			break;
 		default:
 			continue;

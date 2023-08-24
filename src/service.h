@@ -23,14 +23,17 @@ class MrService {
 	std::vector<sd_event_source *> ev_pool;
 
   public:
+	std::shared_ptr<spdlog::logger> logger;
+
 	MrService();
 	~MrService();
 
-	std::shared_ptr<spdlog::logger> logger;
-
 	bool init();
 	int  run();
+	int  test();
 	bool exit();
+
+	bool is_running();
 
 	bool timeout_add(uint timeout_us, sd_event_time_handler_t handler, void * userdata);
 	bool attach_signal_handler(sd_event * event, std::vector<int> signals);

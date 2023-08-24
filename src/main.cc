@@ -25,6 +25,8 @@ int main(int argc, char ** argv) {
 		service.run();
 		break;
 	case OP_TEST:
+		service.init();
+		service.test();
 		break;
 	case OP_DUMP_CONFIG:
 		config.dump();
