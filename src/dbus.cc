@@ -71,6 +71,9 @@ int DbusUtils::call(SView dest, SView path, SView interface, SView member,
 		logger->error("failed to call method: {}:{}:{}", path, interface, member);
 	}
 
+	// release
+	sd_bus_error_free(&err);
+
 	return r;
 }
 
@@ -92,6 +95,9 @@ char * DbusUtils::get_hostname() {
 	r = sd_bus_message_read(reply, "s", &name);
 	if (r < 0)
 		name = "undefined";
+
+	// free the message
+	sd_bus_message_unref(reply);
 
 	return name ? strdup(name) : nullptr;
 }
