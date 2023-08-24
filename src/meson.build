@@ -6,6 +6,7 @@ src = files([
   'dbus.cc',
   'wfd_p2p.cc',
   'service.cc',
+  'handler.cc',
   ])
 
 deps = [

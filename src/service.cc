@@ -4,18 +4,11 @@
 #include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>
 
+#include "handler.h"
 #include "service.h"
 
 // signals to handle
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGQUIT, SIGHUP, SIGPIPE};
-
-int signal_handler(sd_event_source * s, const struct signalfd_siginfo * si, void * ud) {
-	// TODO: not triggered
-	MrService * service = static_cast<MrService *>(ud);
-	spdlog::info("get signal: {}({})", strsignal(si->ssi_signo), si->ssi_signo);
-	service->exit();
-	return 0;
-}
 
 MrService::MrService() {
 	// log with sub category
@@ -35,18 +28,26 @@ bool MrService::attach_signal_handler(sd_event * event, std::vector<int> signals
 		sigprocmask(SIG_BLOCK, &mask, NULL);
 
 		// register signal handler to event loop
-		int r = sd_event_add_signal(event, &ss, sig, signal_handler, this);
+		int r = sd_event_add_signal(event, &ss, sig, service_on_signal, this);
 		if (r < 0) {
 			logger->warn("failed to register signal handler: {}({})", strsignal(sig), sig);
 			continue;
 		}
 
-		sd_event_source_set_priority(ss, 100);
+		sd_event_source_set_priority(ss, 100);  // low-priority to allow others handle first
 		sd_event_source_set_floating(ss, true); // ref dir: event -> source (floating)
 		sd_event_source_unref(ss);              // release the temporary ev source
 	}
 
 	return true;
+}
+
+bool MrService::timeout_add(uint timeout_us, sd_event_time_handler_t handler,
+                            void * userdata) {
+	// timeout with default accuracy(250ms)
+	int r = sd_event_add_time_relative(event, nullptr, CLOCK_MONOTONIC, timeout_us, 0,
+	                                   handler, userdata);
+	return r < 0;
 }
 
 bool MrService::init() {
@@ -55,7 +56,7 @@ bool MrService::init() {
 
 	r = sd_event_default(&event);
 	if (r < 0) {
-		logger->error("failed to set default event loop");
+		logger->error("failed to allocate default event loop");
 		return false;
 	}
 
@@ -79,6 +80,8 @@ int MrService::run() {
 
 	logger->info("hostname: {}", dbus.get_hostname());
 
+	timeout_add(2e6, service_timeout_exit, this);
+
 	// run the event loop
 	return sd_event_loop(event);
 }
@@ -94,19 +97,18 @@ bool MrService::exit() {
 
 	// stop the loop
 	sd_event_exit(event, 0);
-
-	// release ref
 	sd_event_unref(event);
-	if (wfd_cli)
+	event = nullptr;
+
+	// free wfd_cli
+	if (wfd_cli) {
 		g_object_unref(wfd_cli);
+		wfd_cli = nullptr;
+	}
 
 	// release signal sources
-	std::ranges::for_each(signal_sources, sd_event_source_unref);
-	signal_sources.clear();
-
-	// reset
-	event   = nullptr;
-	wfd_cli = nullptr;
+	std::ranges::for_each(ev_pool, sd_event_source_unref);
+	ev_pool.clear();
 
 	return true;
 }

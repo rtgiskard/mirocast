@@ -78,10 +78,9 @@ int DbusUtils::call(SView dest, SView path, SView interface, SView member,
 }
 
 std::string DbusUtils::get_hostname() {
+	std::string      name_ret;
 	const char *     name  = nullptr;
 	sd_bus_message * reply = nullptr;
-
-	std::string name_ret;
 
 	int r =
 		call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", DBUS_IF_PROPERTIES,
@@ -98,7 +97,7 @@ std::string DbusUtils::get_hostname() {
 	if (r < 0)
 		logger->warn("dbus message extract failed!");
 	else
-		name_ret = name;
+		name_ret = static_cast<std::string>(name);
 
 	// free the message
 	sd_bus_message_unref(reply);
