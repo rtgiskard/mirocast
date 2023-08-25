@@ -1,0 +1,104 @@
+= miracast 协议笔记
+
+== 部分名词定义: 2.1
+
+UIBC:: User Input Back Channel, 用户控制指令回传
+MICE:: Miracast over Infrastructure, 使用 AP 基础设施进行通讯
+WFD:: Wi-Fi Display (no longer in use), or Miracast
+IE:: Information Element
+GO:: P2P Group Owner
+
+== 会话: 4
+
+=== 参考模型：4.1
+
+- WFD 连接建立, 会话管理
+. WFD Device Discovery: miracast 设备发现
+. WFD Service Discovery: miracast 协议发现
+. Device Selection: 设备选择
+. WFD Connection Setup: 连接准备，传输层
+. WFD Capability Negotiation: RTSP 消息交换，协商 A/V 载荷
+. WFD Session Establishment: 建立连接会话，确认协商结果
+. User Input Back Channel Setup: 可选，用户输入的控制信息传输通道
+. Link Content Protection Setup: 可选，会话密钥，传输加密
+. Payload Control: 载荷传输
+. WFD Source and WFD Sink standby: 待机，就绪等会话状态维护
+. WFD Session Teardown: 会话终止
+
+=== 4.3 WFD R1 Discovery
+
+- 服务发现
+
+使用 WFD IE, spec v1.0 定义，已不推荐
+
+- 设备发现
+
+. WFD 设备应当在全部频段中包含 WFD IE 信息 (其中包含设备类型和状态)
+. MICE 设备应当在响应中发送 P2P IE, WFD IE, P2P SSID 信息
+
+=== 4.4 WFD R2 Discovery
+
+使用 mDNS/DNS-SD 进行组播发现：mDNS/DNS-SD (browser + responder)
+
+- WFD R2 discovery over a BSS infrastructure Connection
+. 设备默认作为 mDNS/DNS-SD responder
+. 作为 responder 时如果收到收到支持的 mDNS 服务查询，则应当激活 brower 支持以发送查询请求
+
+==== 4.4.1 WFD R2 Service Discovery (服务发现)
+
+- mDNS service name:
+. R2 primary source: displaysrc
+. R2 primary sink: display
+
+==== 4.4.2 WFD R2 Device Discovery (设备发现)
+
+基于 Wi-Fi Direct Probe Request/Response frames with WFD IE and no Service Hash(s).
+
+
+=== 4.5 WFD Connection Setup (连接建立)
+
+WFD R2 设备支持两种方式：
+
+. Wi-Fi Direct (p2p)
+. Wi-Fi infrastructure (ap)
+
+当设备成功完成 setup，视作设备已配对
+
+建立连接前，应当检查发现的设备信息中的 Session Availability bits
+
+==== 4.5.1.2 Connectivity Scheme Resolution for WFD R2 Device
+
+如果想建立 MICE 会话连接，应当在 AP 网络中发起 mDNS 查询;
+如果要建立 P2P 会话连接，则需要在 P2P 接口发送帧探测请求;
+
+=== 4.5.2 Establishing a WFD Connection using Wi-Fi Direct
+
+需要建立 P2P 连接时，应当先创建 Wi-Fi Direct group，IP 地址分配由 GO 进行
+
+=== 4.5.4 Establishing a TCP connection
+
+. TCP 连接应当由 WFD-Sink 发起，sink 作为客户端，source 为服务端
+. 7236 端口用于建立和管理会话 (RTSP)
+
+
+== 4.6 WFD Capability Negotiation （能力协商）
+
+RTSP 协商发生在会话建立前
+
+[Figure 14. Time-line of a WFD session]
+
+
+== 部分注意项
+
+. 媒体格式: `MPEG2-TS`
+. WFD sink - WFD source 仅讨论单会话支持
+
+- Primary Sink:
+. 接受 MPEG2-TS: A + V, V, A(may)
+
+- 编解码支持: Spec 3.4.2
+
+== ref
+
+. https://www.wi-fi.org/file/miracast-specification[Miracast Spec]
+. https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-mice/9598ca72-d937-466c-95f6-70401bb10bdb[Miracast MICE]
