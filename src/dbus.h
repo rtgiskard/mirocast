@@ -30,6 +30,8 @@ class DbusUtils {
 
 	// wpa_supplicant
 	bool wpas_is_p2p_capable();
+	bool wpas_p2p_find(SView mode);
+	bool wpas_p2p_config();
 };
 
 #endif

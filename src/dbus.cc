@@ -2,9 +2,12 @@
 
 const uint   DBUS_CALL_TIMEOUT_US = 4 * 1000 * 1000; // unit: us
 const char * DBUS_IF_PROPERTIES   = "org.freedesktop.DBus.Properties";
-const char * WPAS_DBUS_NAME       = "fi.w1.wpa_supplicant1";
-const char * WPAS_DBUS_PATH       = "/fi/w1/wpa_supplicant1";
-const char * WPAS_DBUS_INTERFACE  = WPAS_DBUS_NAME;
+
+const char * WPAS_DBUS_NAME         = "fi.w1.wpa_supplicant1";
+const char * WPAS_DBUS_PATH         = "/fi/w1/wpa_supplicant1";
+const char * WPAS_DBUS_IF           = WPAS_DBUS_NAME;
+const char * WPAS_DBUS_PATH_DEV_P2P = "/fi/w1/wpa_supplicant1/Interfaces/0";
+const char * WPAS_DBUS_IF_DEV_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
 
 DbusUtils::DbusUtils() {
 	// log with sub category
@@ -112,7 +115,7 @@ bool DbusUtils::wpas_is_p2p_capable() {
 	char **          attrs = nullptr;
 
 	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Get", reply, "ss",
-	             WPAS_DBUS_INTERFACE, "Capabilities");
+	             WPAS_DBUS_IF, "Capabilities");
 	if (r < 0)
 		goto error;
 
@@ -134,4 +137,19 @@ bool DbusUtils::wpas_is_p2p_capable() {
 error:
 	sd_bus_message_unref(reply);
 	return (std::ranges::find(caps, "p2p") != caps.end());
+}
+
+bool DbusUtils::wpas_p2p_find(SView mode) {
+
+	sd_bus_message * reply = nullptr;
+
+	// TODO: p2p_find
+	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "Find", reply,
+	             "a{sv}",
+	             ""
+	             "progressive");
+	if (r < 0)
+		return false;
+
+	return true;
 }

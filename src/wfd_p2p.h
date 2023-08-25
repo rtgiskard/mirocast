@@ -7,6 +7,10 @@
 #include "types.h"
 #include "log.h"
 
+struct P2PDevConfig {
+	std::string name;
+};
+
 class WpaS {
   private:
 	std::shared_ptr<spdlog::logger> logger;

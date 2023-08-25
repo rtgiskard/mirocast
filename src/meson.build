@@ -1,12 +1,13 @@
 src = files([
   'args.cc',
   'config.cc',
+  'dbus.cc',
+  'handler.cc',
   'log.cc',
   'main.cc',
-  'dbus.cc',
-  'wfd_p2p.cc',
+  'mdns.cc',
   'service.cc',
-  'handler.cc',
+  'wfd_p2p.cc',
   ])
 
 deps = [
@@ -20,7 +21,6 @@ deps = [
   dependency('libnm', version: '>=1.16.0'),
   dependency('gstreamer-1.0', fallback: 'gstreamer'),
   dependency('avahi-client'),
-  dependency('avahi-gobject'),
   ]
 
 subdir('wfd')

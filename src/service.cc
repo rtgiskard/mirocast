@@ -74,6 +74,7 @@ bool MrService::init() {
 	attach_signal_handler(event, SIGNALS);
 
 	dbus.init_and_attach_event(event);
+	mdns.init_with_event(event);
 	wfd_p2p.init_nm_client();
 
 	return true;
@@ -86,6 +87,7 @@ int MrService::run() {
 
 	// exit after 2s
 	// timeout_add(2e6, service_timeout_exit, this);
+	mdns.test();
 
 	// run the event loop
 	return sd_event_loop(event);
@@ -106,6 +108,8 @@ int MrService::test() {
 		logger->info("wifi p2p device: {}", p2p_device);
 	}
 	logger->info("--------");
+
+	mdns.test();
 
 	// run event loop once, wait ev with timeout 2s
 	return sd_event_run(event, 2e6);

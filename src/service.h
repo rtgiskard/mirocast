@@ -8,6 +8,7 @@
 
 #include "log.h"
 #include "dbus.h"
+#include "mdns.h"
 #include "wfd_p2p.h"
 
 class MrService {
@@ -15,6 +16,7 @@ class MrService {
 	WfdP2P    wfd_p2p;
 	WpaS      wpas;
 	DbusUtils dbus;
+	MDnsUtils mdns;
 
 	WfdClient * wfd_cli = nullptr;
 	sd_event *  event   = nullptr;
