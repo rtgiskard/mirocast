@@ -8,6 +8,10 @@
 #include "types.h"
 #include "log.h"
 
+struct P2PDevConfig {
+	std::string name;
+};
+
 class DbusUtils {
   private:
 	sd_bus * bus = nullptr;
@@ -29,9 +33,14 @@ class DbusUtils {
 	std::string get_hostname();
 
 	// wpa_supplicant
-	bool wpas_is_p2p_capable();
-	bool wpas_p2p_find(SView mode);
-	bool wpas_p2p_config();
+	bool        wpas_is_p2p_capable();
+	std::string wpas_p2p_get_interface();
+	bool        wpas_p2p_find(SView mode = "progressive");
+	bool        wpas_p2p_set_name(SView name);
+	bool        wpas_p2p_set_config(P2PDevConfig conf);
+	bool        wpas_p2p_listen();
+	bool        wpas_p2p_connect(SView name);
+	bool        wpas_p2p_disconnect();
 };
 
 #endif

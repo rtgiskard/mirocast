@@ -5,11 +5,12 @@
 
 #include "handler.h"
 #include "service.h"
+#include "wfd_p2p.h"
 
 // signals to handle
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGQUIT, SIGHUP, SIGPIPE};
 
-MrService::MrService() {
+MrService::MrService() : wfd_p2p{&dbus} {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("service");
 }

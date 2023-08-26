@@ -1,11 +1,6 @@
 #include "wfd_p2p.h"
 
-WpaS::WpaS() {
-	// log with sub category
-	logger = spdlog::default_logger()->clone("wpas");
-}
-
-WfdP2P::WfdP2P() {
+WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("wfd_p2p");
 }
@@ -49,4 +44,35 @@ const char * WfdP2P::get_wifi_p2p_device() {
 		}
 	}
 	return nullptr;
+}
+
+bool WfdP2P::scan() {
+	assert(dbus);
+	dbus->wpas_p2p_find();
+	return true;
+}
+
+bool WfdP2P::set_name(SView name) {
+	assert(dbus);
+	return dbus->wpas_p2p_set_name(name);
+}
+
+bool WfdP2P::connect(SView name) {
+	assert(dbus);
+	return dbus->wpas_p2p_connect(name);
+}
+
+bool WfdP2P::disconnect() {
+	assert(dbus);
+	return dbus->wpas_p2p_disconnect();
+}
+
+bool WfdP2P::start() {
+	assert(dbus);
+	return dbus->wpas_p2p_listen();
+}
+
+bool WfdP2P::stop() {
+	// TODO: handle stop
+	return true;
 }

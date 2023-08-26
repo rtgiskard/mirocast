@@ -13,10 +13,9 @@
 
 class MrService {
   private:
-	WfdP2P    wfd_p2p;
-	WpaS      wpas;
 	DbusUtils dbus;
 	MDnsUtils mdns;
+	WfdP2P    wfd_p2p;
 
 	WfdClient * wfd_cli = nullptr;
 	sd_event *  event   = nullptr;

@@ -140,16 +140,92 @@ error:
 }
 
 bool DbusUtils::wpas_p2p_find(SView mode) {
-
 	sd_bus_message * reply = nullptr;
 
 	// TODO: p2p_find
 	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "Find", reply,
-	             "a{sv}",
-	             ""
-	             "progressive");
-	if (r < 0)
+	             "a{sv}", "DiscoveryType", mode);
+	if (r < 0) {
+		logger->error("p2p find: {}", strerror(-r));
 		return false;
+	}
+
+	return true;
+}
+
+std::string DbusUtils::wpas_p2p_get_interface() {
+	sd_bus_message * reply = nullptr;
+	std::string      ifname;
+
+	// TODO: parse interface name
+	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Get", reply, "sv",
+	             WPAS_DBUS_IF, "Interfaces");
+
+	if (r < 0) {
+		logger->error("p2p get interface: {}", strerror(-r));
+		return "";
+	}
+
+	return ifname;
+}
+
+bool DbusUtils::wpas_p2p_set_name(SView name) {
+	// TODO: set name via set_config
+	return true;
+}
+
+bool DbusUtils::wpas_p2p_set_config(P2PDevConfig conf) {
+	sd_bus_message * reply = nullptr;
+
+	// TODO: set wfdies, byte
+	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Set", reply, "sv",
+	             WPAS_DBUS_IF, "WFDIEs", "");
+	if (r < 0) {
+		logger->error("p2p set WFDIEs: {}", strerror(-r));
+		return false;
+	}
+
+	return true;
+}
+
+bool DbusUtils::wpas_p2p_listen() {
+	sd_bus_message * reply = nullptr;
+
+	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P,
+	             "ExtendedListen", reply, "a{sv}", "period", 60000, "interval", 60000);
+	if (r < 0) {
+		logger->error("p2p listen: {}", strerror(-r));
+		return false;
+	}
+
+	return true;
+}
+
+bool DbusUtils::wpas_p2p_connect(SView name) {
+	sd_bus_message * reply = nullptr;
+
+	// TODO: find peer by name, test empty pin
+	int r =
+		call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "Connect", reply,
+	         "a{sv}", "peer", name, "authorize_only", false, "wps_method", "pin", "pin", "");
+	if (r < 0) {
+		logger->error("p2p connect: {}", strerror(-r));
+		return false;
+	}
+
+	return true;
+}
+
+bool DbusUtils::wpas_p2p_disconnect() {
+	sd_bus_message * reply = nullptr;
+
+	// TODO: find peer by name, test empty pin
+	int r = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "Disconnect",
+	             reply, "");
+	if (r < 0) {
+		logger->error("p2p disconnect: {}", strerror(-r));
+		return false;
+	}
 
 	return true;
 }

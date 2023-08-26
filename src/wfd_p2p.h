@@ -6,32 +6,22 @@
 
 #include "types.h"
 #include "log.h"
-
-struct P2PDevConfig {
-	std::string name;
-};
-
-class WpaS {
-  private:
-	std::shared_ptr<spdlog::logger> logger;
-
-  public:
-	WpaS();
-};
+#include "dbus.h"
 
 class WfdP2P {
   private:
-	NMClient * nm_cli  = nullptr;
-	WpaS *     wpa_cli = nullptr;
+	NMClient *  nm_cli = nullptr;
+	DbusUtils * dbus   = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
 
   public:
-	WfdP2P();
+	WfdP2P(DbusUtils * dbus);
 
 	bool set_name(SView name);
 	bool scan();
-	bool connect();
+	bool start();
+	bool connect(SView name);
 	bool disconnect();
 	bool stop();
 
