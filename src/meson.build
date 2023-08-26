@@ -11,7 +11,8 @@ src = files([
 
 deps = [
   dependency('fmt'),
-  dependency('spdlog', default_options: ['compile_library=true', 'tests=false']),
+  dependency('spdlog', version: '>=1.12',
+    default_options: ['compile_library=true', 'tests=false']),
   dependency('tomlplusplus'),
   dependency('argparse'),
   dependency('glib-2.0', version: '>= 2.50'),
