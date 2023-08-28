@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <map>
 #include <toml++/toml.h>
+#include <spdlog/spdlog.h>
 
 #include "const.h"
 #include "config.h"
@@ -37,6 +38,10 @@ bool Config::load(SView path) {
 	log.flush_interval = tbl["log"]["flush_interval"].value_or(1);
 	log.sync           = tbl["log"]["sync"].value_or(true);
 
+	service.name   = tbl["service"]["name"].value_or(service.name);
+	service.port   = tbl["service"]["port"].value_or(service.port);
+	service.player = tbl["service"]["player"].value_or(service.player);
+
 	return true;
 }
 
@@ -52,10 +57,17 @@ void Config::dump(SView path) {
 		{"pattern",        log.pattern       },
 	};
 
+	auto tbl_service = toml::table{
+		{"name",   service.name  },
+		{"player", service.player},
+		{"port",   service.port  },
+	};
+
 	auto tbl = toml::table{
-		{"name",    name   },
-		{"version", version},
-		{"log",     tbl_log},
+		{"name",    name       },
+		{"version", version    },
+		{"log",     tbl_log    },
+		{"service", tbl_service},
 	};
 
 	const auto path_out = (path == "" ? path_dump : path);
@@ -97,6 +109,9 @@ Config get_config_with_args(argparse::ArgumentParser & parser) {
 
 	if (parser.is_used("--log-level"))
 		config.log.level_term = parser.get<std::string>("--log-level");
+
+	if (parser.is_used("--port"))
+		config.service.port = parser.get<int>("port");
 
 	return config;
 }

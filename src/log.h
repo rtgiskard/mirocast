@@ -7,18 +7,7 @@
 
 #include <spdlog/spdlog.h>
 
-struct LogSettings {
-	std::string name       = "main";
-	std::string dir        = "./logs";
-	std::string level_term = "info";
-	std::string level_file = "trace";
-	std::string pattern    = "%Y%m%d_%H%M%S.%e %^%L%$ %n: %v";
-
-	uint rotate_size    = 5 * 1024 * 1024;
-	uint rotate_count   = 4;
-	uint flush_interval = 1;
-	bool sync           = true;
-};
+#include "config.h"
 
 void init_log(const LogSettings & setting);
 

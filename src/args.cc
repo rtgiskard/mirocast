@@ -44,6 +44,11 @@ argparse::ArgumentParser parse_args(int argc, char ** argv) {
 		.metavar("OUTPUT")
 		.help("dump config to the output, write stdout if '-'");
 
+	parser.add_argument("-p", "--port")
+		.default_value(7236)
+		.metavar("PORT")
+		.help("rtsp port to initiate with");
+
 	parser.add_argument("op")
 		.help(fmt::format("operations: {}", std::vector(CHOICE_OPERATIONS)))
 		.action([](const std::string & value) {
@@ -53,10 +58,8 @@ argparse::ArgumentParser parse_args(int argc, char ** argv) {
 	try {
 		parser.parse_args(argc, argv);
 	} catch (const std::runtime_error & err) {
-		if (!parser.is_used("op"))
-			std::cerr << "* missing args: 'op'" << std::endl;
-		else
-			std::cerr << err.what() << std::endl;
+		std::cerr << err.what() << std::endl;
+		std::cerr << "\n" << parser;
 		std::exit(1);
 	}
 

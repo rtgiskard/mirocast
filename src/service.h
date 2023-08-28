@@ -6,6 +6,7 @@
 
 #include "wfd/wfd-client.h"
 
+#include "config.h"
 #include "log.h"
 #include "dbus.h"
 #include "mdns.h"
@@ -13,6 +14,8 @@
 
 class MrService {
   private:
+	ServiceSettings conf;
+
 	DbusUtils dbus;
 	MDnsUtils mdns;
 	WfdP2P    wfd_p2p;
