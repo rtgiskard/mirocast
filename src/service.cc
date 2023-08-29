@@ -125,6 +125,9 @@ bool MrService::exit() {
 	if (!event)
 		return true;
 
+	// free mdns before event
+	mdns.free_client();
+
 	// dbus detach first
 	dbus.detach_event();
 

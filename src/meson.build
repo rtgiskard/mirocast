@@ -8,6 +8,9 @@ src = files([
   'mdns.cc',
   'service.cc',
   'wfd_p2p.cc',
+
+  'mdns/avahi_api_func.cc',
+  'mdns/avahi_sdevent.cc',
   ])
 
 deps = [

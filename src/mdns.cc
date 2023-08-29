@@ -1,3 +1,4 @@
+#include <cassert>
 #include <avahi-common/alternative.h>
 #include <avahi-common/malloc.h>
 
@@ -11,30 +12,19 @@ const char * MCAST_ADDR_IP4   = "224.0.0.251";
 const char * MCAST_ADDR_IP6   = "FF02:FB";
 const int    MCAST_PORT       = 7236;
 
-AvahiSimplePoll * MDnsUtils::simple_poll = nullptr;
-const AvahiPoll * MDnsUtils::poll_api    = nullptr;
-AvahiEntryGroup * MDnsUtils::group       = nullptr;
-AvahiClient *     MDnsUtils::cli         = nullptr;
-std::string       MDnsUtils::name        = MCAST_ENTRY_NAME;
+AvahiClient *      MDnsUtils::cli    = nullptr;
+AvahiEntryGroup *  MDnsUtils::group  = nullptr;
+AvahiSDEventPoll * MDnsUtils::evpoll = nullptr;
+std::string        MDnsUtils::name   = MCAST_ENTRY_NAME;
 
 MDnsUtils::MDnsUtils() {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("mdns");
 }
 
-MDnsUtils::~MDnsUtils() { free_client(); }
-
-bool MDnsUtils::setup_avahi_poll_api(sd_event * event) {
-	// TODO: pool along with sd_event
-	// simple poll for example only
-
-	simple_poll = avahi_simple_poll_new();
-	assert(simple_poll);
-
-	poll_api = avahi_simple_poll_get(simple_poll);
-	assert(poll_api);
-
-	return true;
+MDnsUtils::~MDnsUtils() {
+	if (evpoll)
+		free_client();
 }
 
 void MDnsUtils::on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void * d) {
@@ -88,8 +78,8 @@ void MDnsUtils::on_cli_state_change(AvahiClient * cli, AvahiClientState s, void 
 			avahi_client_free(cli);
 
 			// recreate the client
-			mdns->cli = avahi_client_new(poll_api, AVAHI_CLIENT_NO_FAIL, on_cli_state_change,
-			                             mdns, NULL);
+			mdns->cli = avahi_client_new(&evpoll->api, AVAHI_CLIENT_NO_FAIL,
+			                             on_cli_state_change, mdns, NULL);
 
 			break;
 		}
@@ -115,14 +105,17 @@ void MDnsUtils::on_cli_state_change(AvahiClient * cli, AvahiClientState s, void 
 }
 
 bool MDnsUtils::init_with_event(sd_event * event) {
-	// check and init poll_api, the poll_api should only be init once
-	if (!poll_api && !setup_avahi_poll_api(event))
-		return false;
+	// init poll_api should only be init once
+	if (!evpoll) {
+		evpoll = new AvahiSDEventPoll(event);
+		assert(evpoll);
+	}
 
 	int err;
 
 	// NO_FAIL flag: deal with daemon restarts
-	cli = avahi_client_new(poll_api, AVAHI_CLIENT_NO_FAIL, on_cli_state_change, this, &err);
+	cli =
+		avahi_client_new(&evpoll->api, AVAHI_CLIENT_NO_FAIL, on_cli_state_change, this, &err);
 	if (!cli) {
 		logger->error("avahi client: {}", avahi_strerror(err));
 		return false;
@@ -137,24 +130,24 @@ bool MDnsUtils::init_with_event(sd_event * event) {
 }
 
 bool MDnsUtils::free_client() {
+	logger->info("free client");
+
 	// 1. free entry group before client
 	if (group) {
 		avahi_entry_group_free(group);
 		group = nullptr;
 	}
 
-	// 2. free client before poll api
+	// 2. free client before evpoll
 	if (cli) {
 		avahi_client_free(cli);
 		cli = nullptr;
 	}
 
 	// 3. free the api
-	if (poll_api) {
-		avahi_simple_poll_quit(simple_poll);
-		avahi_simple_poll_free(simple_poll);
-		simple_poll = nullptr;
-		poll_api    = nullptr;
+	if (evpoll) {
+		delete evpoll;
+		evpoll = nullptr;
 	}
 
 	return true;
@@ -218,8 +211,6 @@ bool MDnsUtils::test() {
 		logger->info("domain: {}", avahi_client_get_domain_name(cli));
 		logger->info("fqdn: {}", avahi_client_get_host_name_fqdn(cli));
 	}
-
-	avahi_simple_poll_loop(simple_poll);
 
 	return true;
 }

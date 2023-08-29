@@ -8,6 +8,8 @@
 #include <avahi-common/simple-watch.h>
 #include <systemd/sd-event.h>
 
+#include "mdns/avahi_sdevent.h"
+
 #include "types.h"
 #include "log.h"
 
@@ -16,19 +18,16 @@ class MDnsUtils {
 	std::shared_ptr<spdlog::logger> logger;
 
   public:
-	static const AvahiPoll * poll_api;
-	static AvahiSimplePoll * simple_poll;
-	static AvahiEntryGroup * group;
-
-	static std::string name;
-
-	// avahi client over dbus
-	static AvahiClient * cli;
-
 	MDnsUtils();
 	~MDnsUtils();
 
-	static bool setup_avahi_poll_api(sd_event * event);
+	// avahi client over dbus
+	static AvahiClient *      cli;
+	static AvahiEntryGroup *  group;
+	static AvahiSDEventPoll * evpoll;
+
+	static std::string name;
+
 	static void on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d);
 	static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void * d);
 
