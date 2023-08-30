@@ -84,14 +84,15 @@ bool MrService::init() {
 int MrService::run() {
 	logger->debug(">> run ..");
 
-	logger->info("to be implemented");
-
 	// exit after 2s
-	timeout_add(2e6, service_timeout_exit, this);
+	// timeout_add(2e6, service_timeout_exit, this);
+
 	mdns.test();
 
 	// TODO: init client on p2p connect
-	wfd_cli = wfd_client_new();
+	// . how to free it
+	// . work with glib mainloop only
+	// wfd_cli = wfd_client_new();
 
 	// run the event loop
 	return sd_event_loop(event);

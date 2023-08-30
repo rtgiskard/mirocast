@@ -1,6 +1,7 @@
 #include <cassert>
 #include <avahi-common/alternative.h>
 #include <avahi-common/malloc.h>
+#include <avahi-common/error.h>
 
 #include "mdns.h"
 

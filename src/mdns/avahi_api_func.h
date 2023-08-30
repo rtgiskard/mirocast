@@ -1,6 +1,7 @@
 #ifndef INCLUDE_AVAHI_API_FUNC_H
 #define INCLUDE_AVAHI_API_FUNC_H
 
+#include <sys/epoll.h>
 #include <avahi-common/watch.h>
 
 #include "avahi_sdevent.h"
@@ -8,8 +9,6 @@
 struct AvahiWatch {
 	AvahiSDEventPoll * ep;
 	sd_event_source *  ev_source;
-
-	struct pollfd pollfd;
 
 	AvahiWatchCallback callback;
 	void *             userdata;

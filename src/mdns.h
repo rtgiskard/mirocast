@@ -3,9 +3,7 @@
 
 #include <string>
 #include <avahi-client/client.h>
-#include <avahi-common/error.h>
 #include <avahi-client/publish.h>
-#include <avahi-common/simple-watch.h>
 #include <systemd/sd-event.h>
 
 #include "mdns/avahi_sdevent.h"
