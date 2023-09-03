@@ -8,9 +8,6 @@ src = files([
   'mdns.cc',
   'service.cc',
   'wfd_p2p.cc',
-
-  'mdns/avahi_api_func.cc',
-  'mdns/avahi_sdevent.cc',
   ])
 
 deps = [
@@ -19,11 +16,10 @@ deps = [
     default_options: ['compile_library=true', 'tests=false']),
   dependency('tomlplusplus'),
   dependency('argparse'),
-  dependency('glib-2.0', version: '>= 2.50'),
-  dependency('libsystemd', version: '>=242'),
+  dependency('gio-2.0', version: '>= 2.50'),
   dependency('libnm', version: '>=1.16.0'),
-  dependency('gstreamer-1.0', fallback: 'gstreamer'),
   dependency('avahi-client'),
+  dependency('gstreamer-1.0', fallback: 'gstreamer'),
   ]
 
 subdir('wfd')

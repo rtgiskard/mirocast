@@ -1,7 +1,5 @@
 #include <algorithm>
-#include <string>
-#include <systemd/sd-bus.h>
-#include <systemd/sd-event.h>
+#include <glib-unix.h>
 
 #include "handler.h"
 #include "service.h"
@@ -20,62 +18,36 @@ MrService::~MrService() {
 		exit();
 }
 
-bool MrService::is_running() { return event; }
+bool MrService::is_running() {
+	if (!loop)
+		return false;
 
-bool MrService::attach_signal_handler(sd_event * event, std::vector<int> signals) {
-	sd_event_source * ss;
+	return g_main_loop_is_running(loop);
+}
 
+bool MrService::attach_signal_handler(std::vector<int> signals) {
 	for (auto sig : signals) {
-		// block signal before attach the handler
-		sig |= SD_EVENT_SIGNAL_PROCMASK;
-
-		// register signal handler to event loop
-		int r = sd_event_add_signal(event, &ss, sig, service_on_signal, this);
-		if (r < 0) {
-			logger->warn("register signal {}: {}", strsignal(sig), strerror(-r));
-			continue;
-		}
-
-		sd_event_source_set_priority(ss, 100);  // low-priority to allow others handle first
-		sd_event_source_set_floating(ss, true); // ref dir: event -> source (floating)
-		sd_event_source_unref(ss);              // release the temporary ev source
+		auto ud = new SigData{.sig = sig, .service = this};
+		g_unix_signal_add(sig, service_on_signal, ud);
 	}
 
 	return true;
 }
 
-bool MrService::timeout_add(uint timeout_us, sd_event_time_handler_t handler,
-                            void * userdata) {
-	// timeout with default accuracy(250ms)
-	int r = sd_event_add_time_relative(event, nullptr, CLOCK_MONOTONIC, timeout_us, 0,
-	                                   handler, userdata);
-	return r < 0;
-}
-
 bool MrService::init() {
 	logger->debug(">> init ..");
 
-	if (event) {
+	if (loop) {
 		logger->warn("already init");
 		return false;
 	}
 
-	int r = sd_event_default(&event);
-	if (r < 0) {
-		logger->error("allocate default evloop: {}", strerror(-r));
-		return false;
-	}
+	loop = g_main_loop_new(nullptr, false);
 
-	r = sd_event_set_watchdog(event, true);
-	if (r < 0) {
-		logger->error("evloop set watchdog: {}", strerror(-r));
-		return false;
-	}
+	attach_signal_handler(SIGNALS);
 
-	attach_signal_handler(event, SIGNALS);
-
-	dbus.init_and_attach_event(event);
-	mdns.init_with_event(event);
+	// dbus.init_and_attach_event(event);
+	// mdns.init_with_event(event);
 	wfd_p2p.init_nm_client();
 
 	return true;
@@ -84,8 +56,11 @@ bool MrService::init() {
 int MrService::run() {
 	logger->debug(">> run ..");
 
+	if (is_running())
+		return 0;
+
 	// exit after 2s
-	// timeout_add(2e6, service_timeout_exit, this);
+	g_timeout_add(2000, service_timeout_exit, this);
 
 	mdns.test();
 
@@ -95,7 +70,8 @@ int MrService::run() {
 	// wfd_cli = wfd_client_new();
 
 	// run the event loop
-	return sd_event_loop(event);
+	g_main_loop_run(loop);
+	return 0;
 }
 
 int MrService::test() {
@@ -116,14 +92,17 @@ int MrService::test() {
 
 	mdns.test();
 
+	g_timeout_add(2000, service_timeout_exit, this);
+
 	// run event loop once, wait ev with timeout 2s
-	return sd_event_run(event, 2e6);
+	g_main_loop_run(loop);
+	return true;
 }
 
 bool MrService::exit() {
 	logger->debug(">> exit ..");
 
-	if (!event)
+	if (!loop)
 		return true;
 
 	// free mdns before event
@@ -133,9 +112,9 @@ bool MrService::exit() {
 	dbus.detach_event();
 
 	// stop the loop
-	sd_event_exit(event, 0);
-	sd_event_unref(event);
-	event = nullptr;
+	g_main_loop_quit(loop);
+	g_main_loop_unref(loop);
+	loop = nullptr;
 
 	// free wfd_cli
 	if (wfd_cli) {
@@ -144,8 +123,12 @@ bool MrService::exit() {
 	}
 
 	// release signal sources
-	std::ranges::for_each(ev_pool, sd_event_source_unref);
-	ev_pool.clear();
+	for (auto source : sources) {
+		auto sid = g_source_get_id(source);
+		g_source_remove(sid);
+		g_source_unref(source);
+	}
+	sources.clear();
 
 	return true;
 }

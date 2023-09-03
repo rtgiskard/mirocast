@@ -3,8 +3,12 @@
 
 #include "service.h"
 
-int service_on_signal(sd_event_source * s, const struct signalfd_siginfo * si, void * ud);
+struct SigData {
+	int         sig;
+	MrService * service;
+};
 
-int service_timeout_exit(sd_event_source * s, uint64_t usec, void * ud);
+gboolean service_on_signal(void * ud);
+gboolean service_timeout_exit(void * ud);
 
 #endif

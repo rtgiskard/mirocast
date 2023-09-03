@@ -1,20 +1,23 @@
 #include "handler.h"
 
-int service_on_signal(sd_event_source * s, const struct signalfd_siginfo * si, void * ud) {
+gboolean service_on_signal(void * ud) {
 	assert(ud != nullptr);
+	auto sd = static_cast<SigData *>(ud);
 
-	// TODO: not triggered
-	MrService * service = static_cast<MrService *>(ud);
-	service->logger->info("get signal: {}({})", strsignal(si->ssi_signo), si->ssi_signo);
-	service->exit();
-	return 0;
+	if (sd->service->is_running()) {
+		sd->service->logger->info("get signal: {}({})", strsignal(sd->sig), sd->sig);
+		sd->service->exit();
+	}
+
+	delete sd;
+	return G_SOURCE_REMOVE;
 }
 
-int service_timeout_exit(sd_event_source * s, uint64_t usec, void * ud) {
+gboolean service_timeout_exit(void * ud) {
 	assert(ud != nullptr);
+	auto service = static_cast<MrService *>(ud);
 
-	MrService * service = static_cast<MrService *>(ud);
 	service->logger->info("on service timeout exit");
 	service->exit();
-	return 0;
+	return G_SOURCE_REMOVE;
 }

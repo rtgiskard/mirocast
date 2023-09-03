@@ -2,7 +2,6 @@
 #define INCLUDE_SERVICE_H
 
 #include <vector>
-#include <systemd/sd-event.h>
 
 #include "wfd/wfd-client.h"
 
@@ -21,10 +20,9 @@ class MrService {
 	WfdP2P    wfd_p2p;
 
 	WfdClient * wfd_cli = nullptr;
-	sd_event *  event   = nullptr;
+	GMainLoop * loop    = nullptr;
 
-	// attached signal handler event sources
-	std::vector<sd_event_source *> ev_pool;
+	std::vector<GSource *> sources;
 
   public:
 	std::shared_ptr<spdlog::logger> logger;
@@ -39,8 +37,7 @@ class MrService {
 
 	bool is_running();
 
-	bool timeout_add(uint timeout_us, sd_event_time_handler_t handler, void * userdata);
-	bool attach_signal_handler(sd_event * event, std::vector<int> signals);
+	bool attach_signal_handler(std::vector<int> signals);
 };
 
 #endif
