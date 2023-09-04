@@ -2,7 +2,6 @@
 #define INCLUDE_WFD_P2P_H
 
 #include <NetworkManager.h>
-#include <systemd/sd-bus.h>
 
 #include "types.h"
 #include "log.h"

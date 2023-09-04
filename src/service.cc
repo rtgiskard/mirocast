@@ -6,7 +6,7 @@
 #include "wfd_p2p.h"
 
 // signals to handle
-static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGQUIT, SIGHUP, SIGPIPE};
+static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGHUP};
 
 MrService::MrService() : wfd_p2p{&dbus} {
 	// log with sub category
@@ -46,8 +46,8 @@ bool MrService::init() {
 
 	attach_signal_handler(SIGNALS);
 
-	// dbus.init_and_attach_event(event);
-	// mdns.init_with_event(event);
+	dbus.init();
+	mdns.init();
 	wfd_p2p.init_nm_client();
 
 	return true;
@@ -58,9 +58,6 @@ int MrService::run() {
 
 	if (is_running())
 		return 0;
-
-	// exit after 2s
-	g_timeout_add(2000, service_timeout_exit, this);
 
 	mdns.test();
 
@@ -92,7 +89,8 @@ int MrService::test() {
 
 	mdns.test();
 
-	g_timeout_add(2000, service_timeout_exit, this);
+	// exit after 4s
+	g_timeout_add(4000, service_timeout_exit, this);
 
 	// run event loop once, wait ev with timeout 2s
 	g_main_loop_run(loop);
@@ -109,7 +107,7 @@ bool MrService::exit() {
 	mdns.free_client();
 
 	// dbus detach first
-	dbus.detach_event();
+	dbus.detach();
 
 	// stop the loop
 	g_main_loop_quit(loop);

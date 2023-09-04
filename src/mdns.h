@@ -2,11 +2,9 @@
 #define INCLUDE_MDNS_H
 
 #include <string>
+#include <avahi-glib/glib-watch.h>
 #include <avahi-client/client.h>
 #include <avahi-client/publish.h>
-#include <systemd/sd-event.h>
-
-#include "mdns/avahi_sdevent.h"
 
 #include "types.h"
 #include "log.h"
@@ -20,9 +18,9 @@ class MDnsUtils {
 	~MDnsUtils();
 
 	// avahi client over dbus
-	static AvahiClient *      cli;
-	static AvahiEntryGroup *  group;
-	static AvahiSDEventPoll * evpoll;
+	static AvahiClient *     cli;
+	static AvahiGLibPoll *   gpoll;
+	static AvahiEntryGroup * group;
 
 	static std::string name;
 
@@ -32,7 +30,7 @@ class MDnsUtils {
 	static bool register_service(MDnsUtils * mdns, AvahiClient * cli);
 	static bool setup_browser(MDnsUtils * mdns);
 
-	bool init_with_event(sd_event * event);
+	bool init();
 	bool free_client();
 
 	bool test();

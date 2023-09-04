@@ -2,8 +2,7 @@
 #define INCLUDE_DBUS_H
 
 #include <string>
-#include <systemd/sd-bus.h>
-#include <systemd/sd-event.h>
+#include <gio/gio.h>
 
 #include "types.h"
 #include "log.h"
@@ -14,7 +13,10 @@ struct P2PDevConfig {
 
 class DbusUtils {
   private:
-	sd_bus * bus = nullptr;
+	GDBusConnection * bus = nullptr;
+
+	GDBusProxy * proxy_wpas    = nullptr;
+	GDBusProxy * proxy_p2p_dev = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
 
@@ -22,12 +24,16 @@ class DbusUtils {
 	DbusUtils();
 	~DbusUtils();
 
-	bool init_and_attach_event(sd_event * event);
-	bool detach_event();
+	bool init();
+	bool load_proxies();
+	bool detach();
+
+	// the callback
+	static void on_dbus_get_cb(GObject * src, GAsyncResult * res, gpointer userdata);
 
 	// wrap the dbus call
-	int call(SView dest, SView path, SView interface, SView member, sd_bus_message *& reply,
-	         SView types, ...);
+	GVariant * call(SView dest, SView path, SView interface, SView member, GVariant * params,
+	                SView types);
 
 	// common
 	std::string get_hostname();
