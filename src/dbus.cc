@@ -3,11 +3,15 @@
 const uint   DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
 const char * DBUS_IF_PROPERTIES   = "org.freedesktop.DBus.Properties";
 
-const char * WPAS_DBUS_NAME         = "fi.w1.wpa_supplicant1";
-const char * WPAS_DBUS_PATH         = "/fi/w1/wpa_supplicant1";
-const char * WPAS_DBUS_IF           = WPAS_DBUS_NAME;
-const char * WPAS_DBUS_PATH_DEV_P2P = "/fi/w1/wpa_supplicant1/Interfaces/0";
-const char * WPAS_DBUS_IF_DEV_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
+const char * WPAS_DBUS_NAME       = "fi.w1.wpa_supplicant1";
+const char * WPAS_DBUS_PATH       = "/fi/w1/wpa_supplicant1";
+const char * WPAS_DBUS_IF         = WPAS_DBUS_NAME;
+const char * WPAS_DBUS_IF_DEV_P2P = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
+
+static void mfree_v(GVariant * v) {
+	if (v)
+		g_variant_unref(v);
+}
 
 DbusUtils::DbusUtils() {
 	// log with sub category
@@ -58,10 +62,20 @@ bool DbusUtils::load_proxies() {
 
 	g_dbus_proxy_set_default_timeout(proxy_wpas, DBUS_CALL_TIMEOUT_MS);
 
+	if (!wpas_is_p2p_capable()) {
+		logger->warn("p2p capability not found!");
+		return false;
+	}
+
 	// TODO: get interface path dynamic
+	auto if_path = wpas_p2p_get_interface();
+	if (!if_path.size()) {
+		logger->warn("p2p interface not found!");
+		return false;
+	}
 
 	proxy_p2p_dev = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
-	                                      WPAS_DBUS_PATH, WPAS_DBUS_IF, NULL, &err);
+	                                      if_path.c_str(), WPAS_DBUS_IF_DEV_P2P, NULL, &err);
 	if (err) {
 		logger->error("p2p device proxy: {}", err->message);
 		g_error_free(err);
@@ -119,6 +133,7 @@ std::string DbusUtils::get_hostname() {
 	gchar *     name = nullptr;
 	std::string s_name;
 
+	// get property with underlying dbus connection call
 	vret = call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", DBUS_IF_PROPERTIES,
 	            "Get", g_variant_new("(ss)", "org.freedesktop.hostname1", "Hostname"), "(v)");
 
@@ -128,8 +143,8 @@ std::string DbusUtils::get_hostname() {
 	GVariant * tmp = nullptr;
 	g_variant_get(vret, "(v)", &tmp);
 	g_variant_get(tmp, "s", &name);
-	g_variant_unref(tmp);
-	g_variant_unref(vret);
+	mfree_v(tmp);
+	mfree_v(vret);
 
 	s_name = name;
 	g_free(name);
@@ -138,122 +153,180 @@ std::string DbusUtils::get_hostname() {
 }
 
 bool DbusUtils::wpas_is_p2p_capable() {
-	std::vector<std::string> caps;
+	assert(proxy_wpas);
 
-	GVariant * vret  = nullptr;
-	char **    attrs = nullptr;
+	GVariant * vprop = nullptr;
 
-	vret = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Get",
-	            g_variant_new("(ss)", WPAS_DBUS_IF, "Capabilities"), "(v)");
-	if (!vret)
+	vprop = g_dbus_proxy_get_cached_property(proxy_wpas, "Capabilities");
+	if (!vprop) {
+		logger->warn("failed to get capabilities");
 		return false;
+	}
 
-	GVariant * tmp = nullptr;
-	g_variant_get(vret, "(v)", &tmp);
-	g_variant_get(tmp, "^as", &attrs);
-	g_variant_unref(tmp);
-	g_variant_unref(vret);
+	char ** attrs = nullptr;
+	g_variant_get(vprop, "^a&s", &attrs);
 
+	bool got = false;
 	for (char ** attr = attrs; *attr; ++attr)
-		caps.emplace_back(*attr);
+		// TODO: Invalid read of size 1
+		if (std::strcmp(*attr, "p2p") == 0) {
+			got = true;
+			break;
+		}
 
+	mfree_v(vprop);
 	g_free(attrs);
 
-	return (std::ranges::find(caps, "p2p") != caps.end());
-}
-
-bool DbusUtils::wpas_p2p_find(SView mode) {
-	GVariant * vret = nullptr;
-
-	vret = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "Find",
-	            g_variant_new("a{sv}", "DiscoveryType", mode), "s");
-	if (!vret)
-		return false;
-
-	g_variant_get(vret, "()");
-	g_variant_unref(vret);
-
-	return true;
+	return got;
 }
 
 std::string DbusUtils::wpas_p2p_get_interface() {
-	GVariant *  vret = nullptr;
-	std::string ifname;
+	assert(proxy_wpas);
 
-	// TODO: parse interface name
-	vret = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Get",
-	            g_variant_new("sv", WPAS_DBUS_IF, "Interfaces"), "sv");
+	GVariant * vprop = nullptr;
 
-	if (!vret)
+	vprop = g_dbus_proxy_get_cached_property(proxy_wpas, "Interfaces");
+	if (!vprop) {
+		logger->warn("failed to get interfaces");
 		return "";
+	}
 
-	g_variant_get(vret, "()");
-	g_variant_unref(vret);
+	const char ** interfaces = nullptr;
+	g_variant_get(vprop, "^a&o", &interfaces);
+
+	// TODO: use the first p2p interface
+	std::string ifname;
+	if (*interfaces)
+		ifname = *interfaces;
+
+	mfree_v(vprop);
+	g_free(interfaces);
 
 	return ifname;
 }
 
+bool DbusUtils::wpas_p2p_find(SView mode) {
+	assert(proxy_p2p_dev);
+
+	GError *   err    = nullptr;
+	GVariant * vret   = nullptr;
+	GVariant * params = g_variant_new("a{sv}", "DiscoveryType", mode);
+
+	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Find", params, G_DBUS_CALL_FLAGS_NONE, -1,
+	                              NULL, &err);
+	if (err) {
+		logger->error("p2p find: {}", err->message);
+		return false;
+	}
+
+	mfree_v(params);
+	mfree_v(vret);
+
+	return true;
+}
+
 bool DbusUtils::wpas_p2p_set_name(SView name) {
+	assert(proxy_p2p_dev);
 	// TODO: set name via set_config
 	return true;
 }
 
 bool DbusUtils::wpas_p2p_set_config(P2PDevConfig conf) {
-	GVariant * vret = nullptr;
+	assert(proxy_p2p_dev);
+
+	GVariant * params = g_variant_new("ay", 200);
 
 	// TODO: set wfdies, byte
-	vret = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Set",
-	            g_variant_new("sv", WPAS_DBUS_IF, "WFDIEs", ""), "sv");
-	if (!vret)
-		return false;
+	g_dbus_proxy_set_cached_property(proxy_wpas, "WFDIEs", params);
 
 	return true;
 }
 
 bool DbusUtils::wpas_p2p_listen() {
+	assert(proxy_p2p_dev);
+	bool pass = true;
+
+	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
 
-	vret =
-		call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "ExtendedListen",
-	         g_variant_new("a{sv}", "period", 60000, "interval", 60000), "s");
-	if (!vret)
-		return false;
+	GVariant * params = g_variant_new("a{sv}", "period", 60000, "interval", 60000);
 
-	return true;
+	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "ExtendedListen", params,
+	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
+	if (err) {
+		logger->error("p2p listen: {}", err->message);
+		pass = false;
+		g_error_free(err);
+	}
+
+	mfree_v(params);
+	mfree_v(vret);
+
+	return pass;
 }
 
 bool DbusUtils::wpas_p2p_connect(SView name) {
+	assert(proxy_p2p_dev);
+	bool pass = true;
+
+	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
 
 	// TODO: find peer by name, test empty pin
-	vret = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "Connect",
-	            g_variant_new("a{sv}", "peer", name, "authorize_only", false, "wps_method",
-	                          "pin", "pin", ""),
-	            "s");
-	if (!vret)
-		return false;
+	GVariant * params =
+		g_variant_new("a{sv}", "peer", g_variant_new("s", name), "authorize_only",
+	                  g_variant_new("b", false), "wps_method", g_variant_new("s", "pin"),
+	                  "pin", g_variant_new("s", ""));
 
-	return true;
+	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Disconnect", params, G_DBUS_CALL_FLAGS_NONE,
+	                              -1, NULL, &err);
+	if (err) {
+		logger->error("p2p connect {}: {}", name, err->message);
+		pass = false;
+		g_error_free(err);
+	}
+
+	if (vret) {
+		char * _gpin = nullptr;
+		g_variant_get(vret, "s", &_gpin);
+		logger->info("connect: generated pin: {}", _gpin);
+		g_free(_gpin);
+	}
+
+	mfree_v(params);
+	mfree_v(vret);
+
+	return pass;
 }
 
 bool DbusUtils::wpas_p2p_disconnect() {
-	GVariant * vret = nullptr;
+	assert(proxy_p2p_dev);
+	bool pass = true;
 
-	// TODO: find peer by name, test empty pin
-	vret = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH_DEV_P2P, WPAS_DBUS_IF_DEV_P2P, "Disconnect",
-	            g_variant_new(""), "s");
-	if (!vret)
-		return false;
+	GError *   err    = nullptr;
+	GVariant * vret   = nullptr;
+	GVariant * params = g_variant_new("()");
+	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Disconnect", params, G_DBUS_CALL_FLAGS_NONE,
+	                              -1, NULL, &err);
+	if (err) {
+		logger->error("p2p disconnect: {}", err->message);
+		pass = false;
+		g_error_free(err);
+	}
 
-	return true;
+	mfree_v(params);
+	mfree_v(vret);
+
+	return pass;
 }
 
 bool DbusUtils::test() {
-	auto p2p_capable = wpas_is_p2p_capable(); // wpas requires root privilege
+	load_proxies();
 
 	logger->info("--------");
+	logger->info("p2p capability: {}", wpas_is_p2p_capable());
+	logger->info("p2p opath: {}", wpas_p2p_get_interface());
 	logger->info("hostname: {}", get_hostname());
-	logger->info("wifi p2p support: {}", p2p_capable);
 	logger->info("--------");
 
 	return true;
