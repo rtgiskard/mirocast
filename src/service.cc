@@ -48,7 +48,7 @@ bool MrService::init() {
 
 	dbus.init();
 	mdns.init();
-	wfd_p2p.init_nm_client();
+	wfd_p2p.init();
 
 	return true;
 }
@@ -74,20 +74,9 @@ int MrService::run() {
 int MrService::test() {
 	logger->debug(">> test ..");
 
-	auto hostname    = dbus.get_hostname();
-	auto p2p_capable = dbus.wpas_is_p2p_capable(); // wpas requires root privilege
-
-	logger->info("--------");
-	logger->info("hostname: {}", hostname);
-	logger->info("wifi p2p support: {}", p2p_capable);
-
-	if (p2p_capable) {
-		auto p2p_device = wfd_p2p.get_wifi_p2p_device();
-		logger->info("wifi p2p device: {}", p2p_device);
-	}
-	logger->info("--------");
-
+	dbus.test();
 	mdns.test();
+	wfd_p2p.test();
 
 	// exit after 4s
 	g_timeout_add(4000, service_timeout_exit, this);

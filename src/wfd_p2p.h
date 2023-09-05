@@ -1,6 +1,7 @@
 #ifndef INCLUDE_WFD_P2P_H
 #define INCLUDE_WFD_P2P_H
 
+#include <string>
 #include <NetworkManager.h>
 
 #include "types.h"
@@ -17,6 +18,9 @@ class WfdP2P {
   public:
 	WfdP2P(DbusUtils * dbus);
 
+	bool init();
+	bool test();
+
 	bool set_name(SView name);
 	bool scan();
 	bool start();
@@ -24,9 +28,8 @@ class WfdP2P {
 	bool disconnect();
 	bool stop();
 
-	bool         init_nm_client();
-	bool         is_p2p_supported();
-	const char * get_wifi_p2p_device();
+	bool        is_p2p_supported();
+	std::string get_wifi_p2p_device();
 };
 
 #endif

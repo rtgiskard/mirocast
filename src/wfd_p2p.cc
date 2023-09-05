@@ -5,7 +5,7 @@ WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 	logger = spdlog::default_logger()->clone("wfd_p2p");
 }
 
-bool WfdP2P::init_nm_client() {
+bool WfdP2P::init() {
 	logger->debug("init nm client");
 
 	if (nm_cli) {
@@ -24,10 +24,11 @@ bool WfdP2P::init_nm_client() {
 	return true;
 }
 
-const char * WfdP2P::get_wifi_p2p_device() {
+std::string WfdP2P::get_wifi_p2p_device() {
+	// TODO: DBG: nullptr as string
 	if (!nm_cli) {
 		logger->warn("nm client not ready!");
-		return nullptr;
+		return "";
 	}
 
 	auto devices = nm_client_get_devices(nm_cli);
@@ -43,7 +44,7 @@ const char * WfdP2P::get_wifi_p2p_device() {
 			continue;
 		}
 	}
-	return nullptr;
+	return "";
 }
 
 bool WfdP2P::scan() {
@@ -74,5 +75,12 @@ bool WfdP2P::start() {
 
 bool WfdP2P::stop() {
 	// TODO: handle stop
+	return true;
+}
+
+bool WfdP2P::test() {
+	auto p2p_device = get_wifi_p2p_device();
+	logger->info("wifi p2p device: {}", p2p_device);
+
 	return true;
 }

@@ -23,18 +23,6 @@ DbusUtils::~DbusUtils() {
 	}
 }
 
-void DbusUtils::on_dbus_get_cb(GObject * src, GAsyncResult * res, gpointer userdata) {
-	auto     utils = (DbusUtils *)userdata;
-	GError * err   = nullptr;
-
-	utils->logger->debug("get system bus");
-	utils->bus = g_bus_get_finish(res, &err);
-	if (err) {
-		utils->logger->error("failed to get system bus: {}", err->message);
-		g_error_free(err);
-	}
-}
-
 bool DbusUtils::init() {
 	logger->debug("init");
 
@@ -43,8 +31,16 @@ bool DbusUtils::init() {
 		return false;
 	}
 
-	g_bus_get(G_BUS_TYPE_SYSTEM, nullptr, on_dbus_get_cb, this);
+	GError * err = nullptr;
 
+	bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, &err);
+	if (err) {
+		logger->error("failed to get system bus: {}", err->message);
+		g_error_free(err);
+		return false;
+	}
+
+	assert(bus);
 	return true;
 }
 
@@ -119,19 +115,26 @@ GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member
 }
 
 std::string DbusUtils::get_hostname() {
-	GVariant *   vret = nullptr;
-	const char * name = nullptr;
+	GVariant *  vret = nullptr;
+	gchar *     name = nullptr;
+	std::string s_name;
 
 	vret = call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", DBUS_IF_PROPERTIES,
-	            "Get", g_variant_new("(ss)", "org.freedesktop.hostname1", "Hostname"), "s");
+	            "Get", g_variant_new("(ss)", "org.freedesktop.hostname1", "Hostname"), "(v)");
 
 	if (!vret)
 		return "";
 
-	g_variant_get(vret, "s", &name);
+	GVariant * tmp = nullptr;
+	g_variant_get(vret, "(v)", &tmp);
+	g_variant_get(tmp, "s", &name);
+	g_variant_unref(tmp);
 	g_variant_unref(vret);
 
-	return name;
+	s_name = name;
+	g_free(name);
+
+	return s_name;
 }
 
 bool DbusUtils::wpas_is_p2p_capable() {
@@ -141,15 +144,20 @@ bool DbusUtils::wpas_is_p2p_capable() {
 	char **    attrs = nullptr;
 
 	vret = call(WPAS_DBUS_NAME, WPAS_DBUS_PATH, DBUS_IF_PROPERTIES, "Get",
-	            g_variant_new("(ss)", WPAS_DBUS_IF, "Capabilities"), "as");
+	            g_variant_new("(ss)", WPAS_DBUS_IF, "Capabilities"), "(v)");
 	if (!vret)
 		return false;
 
-	g_variant_get(vret, "", &attrs);
+	GVariant * tmp = nullptr;
+	g_variant_get(vret, "(v)", &tmp);
+	g_variant_get(tmp, "^as", &attrs);
+	g_variant_unref(tmp);
 	g_variant_unref(vret);
 
 	for (char ** attr = attrs; *attr; ++attr)
 		caps.emplace_back(*attr);
+
+	g_free(attrs);
 
 	return (std::ranges::find(caps, "p2p") != caps.end());
 }
@@ -236,6 +244,17 @@ bool DbusUtils::wpas_p2p_disconnect() {
 	            g_variant_new(""), "s");
 	if (!vret)
 		return false;
+
+	return true;
+}
+
+bool DbusUtils::test() {
+	auto p2p_capable = wpas_is_p2p_capable(); // wpas requires root privilege
+
+	logger->info("--------");
+	logger->info("hostname: {}", get_hostname());
+	logger->info("wifi p2p support: {}", p2p_capable);
+	logger->info("--------");
 
 	return true;
 }

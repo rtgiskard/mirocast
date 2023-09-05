@@ -27,9 +27,7 @@ class DbusUtils {
 	bool init();
 	bool load_proxies();
 	bool detach();
-
-	// the callback
-	static void on_dbus_get_cb(GObject * src, GAsyncResult * res, gpointer userdata);
+	bool test();
 
 	// wrap the dbus call
 	GVariant * call(SView dest, SView path, SView interface, SView member, GVariant * params,
