@@ -3,3 +3,14 @@
 	#export all_proxy='socks5://[::1]:22224/'
 	export DEBUGINFOD_URLS="https://debuginfod.archlinux.org/"
 	valgrind ./build/src/mirocast run
+
+== wpa_supplicant
+
+- dbus 请求授权
+. 当前用户添加到 wheel 用户组（管理员）
+. dbus config 允许 wheel 用户组对响应接口的访问
+
+== dbus variant
+
+. https://docs.gtk.org/glib/gvariant-format-strings.html
+. https://docs.gtk.org/glib/gvariant-text.html
