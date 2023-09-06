@@ -8,6 +8,7 @@
 
 #include "types.h"
 #include "log.h"
+#include "config.h"
 
 class MDnsUtils {
   private:
@@ -23,6 +24,7 @@ class MDnsUtils {
 	static AvahiEntryGroup * group;
 
 	static std::string name;
+	static int         port;
 
 	static void on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d);
 	static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void * d);
@@ -30,7 +32,7 @@ class MDnsUtils {
 	static bool register_service(MDnsUtils * mdns, AvahiClient * cli);
 	static bool setup_browser(MDnsUtils * mdns);
 
-	bool init();
+	bool init(ServiceSettings conf);
 	bool free_client();
 
 	bool test();

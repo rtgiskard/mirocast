@@ -8,7 +8,7 @@
 // signals to handle
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGHUP};
 
-MrService::MrService() : wfd_p2p{&dbus} {
+MrService::MrService(ServiceSettings conf) : conf(conf), wfd_p2p{&dbus} {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("service");
 }
@@ -47,7 +47,7 @@ bool MrService::init() {
 	attach_signal_handler(SIGNALS);
 
 	dbus.init();
-	mdns.init();
+	mdns.init(conf);
 	wfd_p2p.init();
 
 	return true;

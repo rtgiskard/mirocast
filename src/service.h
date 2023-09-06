@@ -27,7 +27,7 @@ class MrService {
   public:
 	std::shared_ptr<spdlog::logger> logger;
 
-	MrService();
+	MrService(ServiceSettings conf);
 	~MrService();
 
 	bool init();

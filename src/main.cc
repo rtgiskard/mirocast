@@ -13,7 +13,7 @@ int main(int argc, char ** argv) {
 
 	logger->info("== PID: {}", getpid());
 
-	auto service = MrService();
+	auto service = MrService(config.service);
 
 	switch (config.op) {
 	case OP_RUN:

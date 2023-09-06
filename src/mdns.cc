@@ -16,7 +16,9 @@ const int    MCAST_PORT       = 7236;
 AvahiClient *     MDnsUtils::cli   = nullptr;
 AvahiGLibPoll *   MDnsUtils::gpoll = nullptr;
 AvahiEntryGroup * MDnsUtils::group = nullptr;
-std::string       MDnsUtils::name  = MCAST_ENTRY_NAME;
+
+std::string MDnsUtils::name = MCAST_ENTRY_NAME;
+int         MDnsUtils::port = MCAST_PORT;
 
 MDnsUtils::MDnsUtils() {
 	// log with sub category
@@ -39,7 +41,7 @@ void MDnsUtils::on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, v
 	case AVAHI_ENTRY_GROUP_COLLISION:
 		logger->warn("entry group: COLLISION({})", (int)s);
 		{
-			char * alt_name = avahi_alternative_service_name(MCAST_ENTRY_NAME);
+			char * alt_name = avahi_alternative_service_name(name.c_str());
 			name            = alt_name;
 			avahi_free(alt_name);
 		}
@@ -107,7 +109,12 @@ void MDnsUtils::on_cli_state_change(AvahiClient * cli, AvahiClientState s, void 
 	}
 }
 
-bool MDnsUtils::init() {
+bool MDnsUtils::init(ServiceSettings conf) {
+
+	if (conf.name != "")
+		name = conf.name;
+	if (conf.port > 0)
+		port = conf.port;
 
 	/* Optional: Tell avahi to use g_malloc and g_free */
 	avahi_set_allocator(avahi_glib_allocator());
@@ -176,13 +183,13 @@ bool MDnsUtils::register_service(MDnsUtils * mdns, AvahiClient * cli) {
 
 	// NOTE: multicast on all interface, all protocol, add txt data
 	auto ret = avahi_entry_group_add_service(
-		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0, MCAST_ENTRY_NAME,
-		MCAST_SINK_TYPE, NULL, NULL, MCAST_PORT, MCAST_TXT, NULL);
+		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0, name.c_str(),
+		MCAST_SINK_TYPE, NULL, NULL, port, MCAST_TXT, NULL);
 
 	if (ret < 0) {
 		if (ret == AVAHI_ERR_COLLISION) {
 			logger->warn("entry group collision: {}", avahi_strerror(ret));
-			char * alt_name = avahi_alternative_service_name(MCAST_ENTRY_NAME);
+			char * alt_name = avahi_alternative_service_name(name.c_str());
 			name            = alt_name;
 			avahi_free(alt_name);
 			logger->info("use alternative name: {}", name);
