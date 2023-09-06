@@ -12,9 +12,15 @@ src = files([
 
 deps = [
   dependency('fmt'),
-  dependency('spdlog', version: '>=1.12',
-    default_options: ['compile_library=true', 'tests=false']),
-  dependency('tomlplusplus'),
+  dependency('spdlog',
+    version: '>=1.12',
+    default_options: [
+      'compile_library=true',
+      'default_library=static',
+      'tests=false']),
+  dependency('tomlplusplus',
+    default_options: [
+      'default_library=static']),
   dependency('argparse'),
   dependency('gio-2.0', version: '>= 2.50'),
   dependency('libnm', version: '>=1.16.0'),
