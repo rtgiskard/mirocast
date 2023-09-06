@@ -216,9 +216,11 @@ bool MDnsUtils::test() {
 	auto state = avahi_client_get_state(cli);
 	if (state == AVAHI_CLIENT_S_RUNNING) {
 
+		logger->info("--------");
 		logger->info("hostname: {}", avahi_client_get_host_name(cli));
 		logger->info("domain: {}", avahi_client_get_domain_name(cli));
 		logger->info("fqdn: {}", avahi_client_get_host_name_fqdn(cli));
+		logger->info("--------");
 	}
 
 	return true;

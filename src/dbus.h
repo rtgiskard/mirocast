@@ -38,7 +38,7 @@ class DbusUtils {
 
 	// wpa_supplicant
 	bool        wpas_is_p2p_capable();
-	std::string wpas_p2p_get_interface();
+	std::string wpas_get_p2p_opath();
 	bool        wpas_p2p_find(SView mode = "progressive");
 	bool        wpas_p2p_set_name(SView name);
 	bool        wpas_p2p_set_config(P2PDevConfig conf);

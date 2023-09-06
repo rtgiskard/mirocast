@@ -79,8 +79,9 @@ bool WfdP2P::stop() {
 }
 
 bool WfdP2P::test() {
-	auto p2p_device = get_wifi_p2p_device();
-	logger->info("wifi p2p device: {}", p2p_device);
+	logger->info("--------");
+	logger->info("wifi p2p device: {}", get_wifi_p2p_device());
+	logger->info("--------");
 
 	return true;
 }

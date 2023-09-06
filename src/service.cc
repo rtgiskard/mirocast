@@ -59,12 +59,10 @@ int MrService::run() {
 	if (is_running())
 		return 0;
 
-	mdns.test();
-
 	// TODO: init client on p2p connect
 	// . how to free it
 	// . work with glib mainloop only
-	// wfd_cli = wfd_client_new();
+	wfd_cli = wfd_client_new();
 
 	// run the event loop
 	g_main_loop_run(loop);

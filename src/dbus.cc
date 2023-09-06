@@ -68,7 +68,7 @@ bool DbusUtils::load_proxies() {
 	}
 
 	// TODO: get interface path dynamic
-	auto if_path = wpas_p2p_get_interface();
+	auto if_path = wpas_get_p2p_opath();
 	if (!if_path.size()) {
 		logger->warn("p2p interface not found!");
 		return false;
@@ -180,7 +180,7 @@ bool DbusUtils::wpas_is_p2p_capable() {
 	return got;
 }
 
-std::string DbusUtils::wpas_p2p_get_interface() {
+std::string DbusUtils::wpas_get_p2p_opath() {
 	assert(proxy_wpas);
 
 	GVariant * vprop = nullptr;
@@ -325,7 +325,7 @@ bool DbusUtils::test() {
 
 	logger->info("--------");
 	logger->info("p2p capability: {}", wpas_is_p2p_capable());
-	logger->info("p2p opath: {}", wpas_p2p_get_interface());
+	logger->info("p2p opath: {}", wpas_get_p2p_opath());
 	logger->info("hostname: {}", get_hostname());
 	logger->info("--------");
 
