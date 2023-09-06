@@ -13,10 +13,6 @@ int main(int argc, char ** argv) {
 
 	logger->info("== PID: {}", getpid());
 
-	if (getuid() != 0) {
-		logger->warn("not run as root!");
-	}
-
 	auto service = MrService();
 
 	switch (config.op) {

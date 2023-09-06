@@ -30,6 +30,7 @@ link = [ wfd_server ]
 exe = executable('mirocast',
   sources: src,
   dependencies: deps,
-  link_with: link)
+  link_with: link,
+  install: true)
 
 test('main', exe, args: ['dump'])

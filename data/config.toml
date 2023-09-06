@@ -2,6 +2,11 @@
 name = 'mirocast'
 version = '0.1'
 
+[service]
+name = 'Mr.Mc'
+port = 7236
+player = ''
+
 [log]
 dir = './logs'
 flush_interval = 1
