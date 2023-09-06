@@ -3,12 +3,16 @@
 WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("wfd_p2p");
+
+	assert(dbus);
+
+	state = WFD_P2P_INIT;
 }
 
 bool WfdP2P::init() {
 	logger->debug("init nm client");
 
-	if (nm_cli) {
+	if (state != WFD_P2P_INIT) {
 		logger->warn("already init");
 		return false;
 	}
@@ -21,11 +25,18 @@ bool WfdP2P::init() {
 		nm_cli = nullptr;
 		return false;
 	}
+
+	// TODO: init client on p2p connect
+	// . how to free it
+	// . work with glib mainloop only
+	wfd_cli = wfd_client_new();
+
+	state = WFD_P2P_READY;
+
 	return true;
 }
 
 std::string WfdP2P::get_wifi_p2p_device() {
-	// TODO: DBG: nullptr as string
 	if (!nm_cli) {
 		logger->warn("nm client not ready!");
 		return "";
@@ -38,8 +49,6 @@ std::string WfdP2P::get_wifi_p2p_device() {
 		switch (nm_device_get_device_type(device)) {
 		case NM_DEVICE_TYPE_WIFI_P2P:
 			return nm_device_get_iface(device);
-		case NM_DEVICE_TYPE_WIFI:
-			break;
 		default:
 			continue;
 		}
@@ -48,33 +57,39 @@ std::string WfdP2P::get_wifi_p2p_device() {
 }
 
 bool WfdP2P::scan() {
-	assert(dbus);
 	dbus->wpas_p2p_find();
 	return true;
 }
 
 bool WfdP2P::set_name(SView name) {
-	assert(dbus);
+	//
 	return dbus->wpas_p2p_set_name(name);
 }
 
 bool WfdP2P::connect(SView name) {
-	assert(dbus);
-	return dbus->wpas_p2p_connect(name);
+	if (state == WFD_P2P_READY && dbus->wpas_p2p_connect(name)) {
+		state = WFD_P2P_CONNECTED;
+		return true;
+	}
+
+	return false;
 }
 
-bool WfdP2P::disconnect() {
-	assert(dbus);
-	return dbus->wpas_p2p_disconnect();
-}
+bool WfdP2P::disconnect() { return dbus->wpas_p2p_disconnect(); }
 
 bool WfdP2P::start() {
-	assert(dbus);
-	return dbus->wpas_p2p_listen();
+	if (state != WFD_P2P_READY)
+		return false;
+
+	P2PDevConfig conf;
+	dbus->wpas_p2p_set_config(conf);
+	dbus->wpas_p2p_listen();
+	return true;
 }
 
 bool WfdP2P::stop() {
-	// TODO: handle stop
+	if (state == WFD_P2P_CONNECTED)
+		disconnect();
 	return true;
 }
 

@@ -214,6 +214,8 @@ bool MDnsUtils::setup_browser(MDnsUtils * mdns) {
 	// setup mdns brower for wfd discovery
 	mdns->logger->info("setup browser service");
 
+	// TODO: spec: 4.4 WFD R2 discovery
+
 	return true;
 }
 

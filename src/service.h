@@ -3,8 +3,6 @@
 
 #include <vector>
 
-#include "wfd/wfd-client.h"
-
 #include "config.h"
 #include "log.h"
 #include "dbus.h"
@@ -19,8 +17,7 @@ class MrService {
 	MDnsUtils mdns;
 	WfdP2P    wfd_p2p;
 
-	WfdClient * wfd_cli = nullptr;
-	GMainLoop * loop    = nullptr;
+	GMainLoop * loop = nullptr;
 
 	std::vector<GSource *> sources;
 

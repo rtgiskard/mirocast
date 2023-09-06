@@ -6,10 +6,7 @@
 
 #include "types.h"
 #include "log.h"
-
-struct P2PDevConfig {
-	std::string name;
-};
+#include "wfd_types.h"
 
 class DbusUtils {
   private:

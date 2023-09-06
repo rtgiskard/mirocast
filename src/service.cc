@@ -59,10 +59,11 @@ int MrService::run() {
 	if (is_running())
 		return 0;
 
-	// TODO: init client on p2p connect
-	// . how to free it
-	// . work with glib mainloop only
-	wfd_cli = wfd_client_new();
+	// load dbus proxies
+	dbus.load_proxies();
+
+	// start
+	wfd_p2p.start();
 
 	// run the event loop
 	g_main_loop_run(loop);
@@ -90,6 +91,8 @@ bool MrService::exit() {
 	if (!loop)
 		return true;
 
+	wfd_p2p.stop();
+
 	// free mdns before event
 	mdns.free_client();
 
@@ -100,12 +103,6 @@ bool MrService::exit() {
 	g_main_loop_quit(loop);
 	g_main_loop_unref(loop);
 	loop = nullptr;
-
-	// free wfd_cli
-	if (wfd_cli) {
-		g_object_unref(wfd_cli);
-		wfd_cli = nullptr;
-	}
 
 	// release signal sources
 	for (auto source : sources) {

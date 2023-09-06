@@ -71,21 +71,25 @@ WFD R2 设备支持两种方式：
 如果想建立 MICE 会话连接，应当在 AP 网络中发起 mDNS 查询;
 如果要建立 P2P 会话连接，则需要在 P2P 接口发送帧探测请求;
 
-=== 4.5.2 Establishing a WFD Connection using Wi-Fi Direct
+==== 4.5.2 Establishing a WFD Connection using Wi-Fi Direct
 
 需要建立 P2P 连接时，应当先创建 Wi-Fi Direct group，IP 地址分配由 GO 进行
 
-=== 4.5.4 Establishing a TCP connection
+==== 4.5.4 Establishing a TCP connection
 
 . TCP 连接应当由 WFD-Sink 发起，sink 作为客户端，source 为服务端
 . 7236 端口用于建立和管理会话 (RTSP)
 
 
-== 4.6 WFD Capability Negotiation （能力协商）
+=== 4.6 WFD Capability Negotiation （能力协商）
 
 RTSP 协商发生在会话建立前
 
 [Figure 14. Time-line of a WFD session]
+
+=== 5.1 WFD Information Element
+
+WFD IE 格式定义
 
 
 == 部分注意项

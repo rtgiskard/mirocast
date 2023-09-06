@@ -208,18 +208,21 @@ std::string DbusUtils::wpas_get_p2p_opath() {
 bool DbusUtils::wpas_p2p_find(SView mode) {
 	assert(proxy_p2p_dev);
 
-	GError *   err    = nullptr;
-	GVariant * vret   = nullptr;
-	GVariant * params = g_variant_new("a{sv}", "DiscoveryType", mode);
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
 
-	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Find", params, G_DBUS_CALL_FLAGS_NONE, -1,
-	                              NULL, &err);
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "DiscoveryType",
+	                      g_variant_new_string(mode.data()));
+
+	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Find", g_variant_new("(a{sv})", &options),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
 	if (err) {
 		logger->error("p2p find: {}", err->message);
 		return false;
 	}
 
-	mfree_v(params);
 	mfree_v(vret);
 
 	return true;
@@ -233,6 +236,8 @@ bool DbusUtils::wpas_p2p_set_name(SView name) {
 
 bool DbusUtils::wpas_p2p_set_config(P2PDevConfig conf) {
 	assert(proxy_p2p_dev);
+
+	return true;
 
 	GVariant * params = g_variant_new("ay", 200);
 
@@ -249,17 +254,20 @@ bool DbusUtils::wpas_p2p_listen() {
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
 
-	GVariant * params = g_variant_new("a{sv}", "period", 60000, "interval", 60000);
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "period", g_variant_new_int32(60000));
+	g_variant_builder_add(&options, "{sv}", "interval", g_variant_new_int32(60000));
 
-	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "ExtendedListen", params,
-	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
+	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "ExtendedListen",
+	                              g_variant_new("(a{sv})", &options), G_DBUS_CALL_FLAGS_NONE,
+	                              -1, NULL, &err);
 	if (err) {
 		logger->error("p2p listen: {}", err->message);
 		pass = false;
 		g_error_free(err);
 	}
 
-	mfree_v(params);
 	mfree_v(vret);
 
 	return pass;
