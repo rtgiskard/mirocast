@@ -25,9 +25,7 @@ void bench_logger(int howmany, std::shared_ptr<spdlog::logger> log) {
 
 	auto logger_summary = spdlog::get("summary");
 	logger_summary->info(spdlog::fmt_lib::format("{:<30} Elapsed: {:0.2f} secs {:>16L}/sec",
-	                                             log->name(),
-	                                             delta,
-	                                             int(howmany / delta)));
+	                                             log->name(), delta, int(howmany / delta)));
 
 	spdlog::drop(log->name());
 }
@@ -37,9 +35,7 @@ TEST_CASE("spdlog_test") {
 
 	auto logger = spdlog::default_logger();
 
-	logger->info("Welcome to spdlog version {}.{}.{}  !",
-	             SPDLOG_VER_MAJOR,
-	             SPDLOG_VER_MINOR,
+	logger->info("Welcome to spdlog version {}.{}.{}  !", SPDLOG_VER_MAJOR, SPDLOG_VER_MINOR,
 	             SPDLOG_VER_PATCH);
 
 	logger->info("log level: {}", spdlog::level::to_string_view(logger->level()));
@@ -88,8 +84,8 @@ TEST_CASE("spdlog_bench") {
 	logger0->set_level(spdlog::level::off);
 	bench_logger(howmany * 20, logger0);
 
-	auto logger1 = spdlog::rotating_logger_mt(
-		"rotating_mt", "logs/bench_sync_rotating.log", 1024 * 1024 * 10, 5);
+	auto logger1 = spdlog::rotating_logger_mt("rotating_mt", "logs/bench_sync_rotating.log",
+	                                          1024 * 1024 * 10, 5);
 	bench_logger(howmany, logger1);
 
 	auto logger2 = spdlog::create_async<spdlog::sinks::rotating_file_sink_mt>(

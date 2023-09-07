@@ -25,9 +25,7 @@ TEST_CASE("toml") {
 	std::string_view library_author         = config["library"]["authors"][0].value_or(""sv);
 	int64_t          depends_on_cpp_version = config["dependencies"]["cpp"].value_or(0);
 
-	fmt::print("name: {}, author: {}, ver: {}",
-	           library_name,
-	           library_author,
+	fmt::print("name: {}, author: {}, ver: {}", library_name, library_author,
 	           depends_on_cpp_version);
 
 	// modify the data

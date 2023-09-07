@@ -37,7 +37,8 @@ static uint64_t abs_timeval_to_rel_us(const timeval * tv) {
 template <typename T>
 concept WT = std::same_as<T, AvahiWatch> || std::same_as<T, AvahiTimeout>;
 
-template <WT T> static void free_list_node(T * node, std::list<T *> & nodes) {
+template <WT T>
+static void free_list_node(T * node, std::list<T *> & nodes) {
 	// release sd event source
 	if (node->ev_source) {
 		sd_event_source_set_enabled(node->ev_source, SD_EVENT_OFF);
