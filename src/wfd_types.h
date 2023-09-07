@@ -11,7 +11,7 @@ struct P2PDevConfig {
 	int         throughput;
 };
 
-struct ElDeviceInfoR2 {
+struct ElR2DeviceInfoField {
 	uint16_t type : 2; // 0x01: WFD R2 Primary Sink
 	uint16_t rsvd : 14;
 };
@@ -48,14 +48,22 @@ struct WfdIE {
 	std::vector<WfdSubElement *> subs;
 };
 
-template <typename T>
-inline void set_and_move(std::byte *& ptr, T value) {
-	*(T *)ptr  = value;
-	ptr       += sizeof(T);
+inline uint16_t get_bytes_length_subel(WfdSubElement * el) {
+	// calc: 1(id) + 2(len) + len(body)
+	return 3 + el->len;
 }
+
+inline uint16_t get_bytes_length_ie(WfdIE * ie) {
+	// calc: 1(id) + 1(len) + len(misc)
+	return 2 + ie->len;
+}
+
+template <typename T>
+void set_and_move_to_be(std::byte *& ptr, const T & value);
 
 WfdIE *         gen_wfd_info_element(const P2PDevConfig * conf);
 WfdSubElement * gen_el_device_info(const P2PDevConfig * conf);
+WfdSubElement * gen_el_device_info_r2();
 
 bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes);
 bool subelement_to_bytes(WfdSubElement * el, std::byte *& bytes);
