@@ -6,6 +6,7 @@
 
 #include "wfd/wfd-client.h"
 
+#include "config.h"
 #include "types.h"
 #include "log.h"
 #include "dbus.h"
@@ -25,22 +26,27 @@ class WfdP2P {
 
 	std::shared_ptr<spdlog::logger> logger;
 
-	WfdP2PState state;
+	P2PDevConfig conf;
+	WfdP2PState  state;
 
   public:
 	WfdP2P(DbusUtils * dbus);
 
-	bool init();
+	void load_settings(const ServiceSettings & settings);
+
+	bool init(const ServiceSettings & settings);
 	bool test();
 
-	bool set_name(SView name);
 	bool scan();
 	bool start();
 	bool connect(SView name);
 	bool disconnect();
 	bool stop();
 
-	std::string get_wifi_p2p_device();
+	bool                     check_and_update_conf();
+	std::string              get_wifi_p2p_device();
+	std::vector<std::byte[6]> get_active_wifi_bssids();
+	std::vector<std::byte[6]> get_active_wifi_macaddrs();
 };
 
 #endif

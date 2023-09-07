@@ -48,7 +48,7 @@ bool MrService::init() {
 
 	dbus.init();
 	mdns.init(conf);
-	wfd_p2p.init();
+	wfd_p2p.init(conf);
 
 	return true;
 }
@@ -72,6 +72,9 @@ int MrService::run() {
 
 int MrService::test() {
 	logger->debug(">> test ..");
+
+	dbus.load_proxies();
+	wfd_p2p.start();
 
 	dbus.test();
 	mdns.test();

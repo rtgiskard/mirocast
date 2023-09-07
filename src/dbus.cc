@@ -1,3 +1,5 @@
+#include <spdlog/fmt/bin_to_hex.h>
+
 #include "dbus.h"
 #include "wfd_types.h"
 
@@ -95,6 +97,9 @@ bool DbusUtils::load_proxies() {
 
 bool DbusUtils::setup_p2p(P2PDevConfig & conf) {
 	logger->info("setup p2p ..");
+
+	// scan
+	wpas_p2p_find();
 
 	// config setup
 	wpas_p2p_set_IE(conf);
@@ -266,6 +271,7 @@ bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
 	}
 
 	assert(bytes);
+	logger->trace("ie bytes: {}", spdlog::to_hex(bytes, bytes + get_bytes_length_ie(ie)));
 	g_dbus_proxy_set_cached_property(proxy_wpas, "WFDIEs",
 	                                 g_variant_new_ay(bytes, get_bytes_length_ie(ie)));
 
@@ -289,6 +295,8 @@ bool DbusUtils::wpas_p2p_set_config(P2PDevConfig & conf) {
 	                      g_variant_new_string(conf.name.c_str()));
 	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
 	                      g_variant_new_ay(dev_type, sizeof(dev_type)));
+
+	logger->trace("dev type: {}", spdlog::to_hex(dev_type, dev_type + sizeof(dev_type)));
 
 	g_dbus_proxy_set_cached_property(proxy_p2p_dev, "P2PDeviceConfig",
 	                                 g_variant_new("(a{sv})", &options));

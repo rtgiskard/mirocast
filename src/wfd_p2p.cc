@@ -12,8 +12,18 @@ WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 	state = WFD_P2P_INIT;
 }
 
-bool WfdP2P::init() {
+void WfdP2P::load_settings(const ServiceSettings & settings) {
+	conf.name = settings.name;
+	conf.port = settings.port;
+
+	conf.throughput = 1000;
+}
+
+bool WfdP2P::init(const ServiceSettings & settings) {
 	logger->debug("init nm client");
+
+	// update conf with the service settings
+	load_settings(settings);
 
 	if (state != WFD_P2P_INIT) {
 		logger->warn("already init");
@@ -23,9 +33,14 @@ bool WfdP2P::init() {
 	GError * error = nullptr;
 	nm_cli         = nm_client_new(nullptr, &error);
 	if (!nm_cli) {
-		logger->warn("failed to connect to NetworkManager: {}", error->message);
+		logger->warn("failed to init nm client: {}", error->message);
 		g_error_free(error);
 		nm_cli = nullptr;
+		return false;
+	}
+
+	if (!nm_client_get_nm_running(nm_cli)) {
+		logger->error("nm daemon not running");
 		return false;
 	}
 
@@ -59,14 +74,21 @@ std::string WfdP2P::get_wifi_p2p_device() {
 	return "";
 }
 
+std::vector<std::byte[6]> WfdP2P::get_active_wifi_bssids() {
+	std::vector<std::byte[6]> bssids;
+
+	return bssids;
+}
+
+std::vector<std::byte[6]> WfdP2P::get_active_wifi_macaddrs() {
+	std::vector<std::byte[6]> macaddrs;
+
+	return macaddrs;
+}
+
 bool WfdP2P::scan() {
 	dbus->wpas_p2p_find();
 	return true;
-}
-
-bool WfdP2P::set_name(SView name) {
-	//
-	return dbus->wpas_p2p_set_name(name);
 }
 
 bool WfdP2P::connect(SView name) {
@@ -84,9 +106,13 @@ bool WfdP2P::start() {
 	if (state != WFD_P2P_READY)
 		return false;
 
-	P2PDevConfig conf;
-	dbus->wpas_p2p_set_config(conf);
-	dbus->wpas_p2p_listen();
+	if (!check_and_update_conf()) {
+		logger->warn("failed to check update p2p dev config");
+		return false;
+	}
+
+	dbus->setup_p2p(conf);
+
 	return true;
 }
 
@@ -102,14 +128,16 @@ bool WfdP2P::stop() {
 	return true;
 }
 
-bool WfdP2P::test() {
+bool WfdP2P::check_and_update_conf() {
+	// TODO: scan conf
+	conf.throughput = 1000;
+	conf.cp_state   = CS_NONE;
 
-	auto conf = P2PDevConfig{
-		.name       = "abcd.dcba",
-		.port       = 7236,
-		.throughput = 1000,
-		.cp_state   = CS_NONE,
-	};
+	return true;
+}
+
+bool WfdP2P::test() {
+	check_and_update_conf();
 
 	WfdIE * ie = gen_wfd_info_element(&conf);
 	assert(ie);
