@@ -11,7 +11,12 @@ struct P2PDevConfig {
 	int         throughput;
 };
 
-struct SubElDeviceInfoField {
+struct ElDeviceInfoR2 {
+	uint16_t type : 2; // 0x01: WFD R2 Primary Sink
+	uint16_t rsvd : 14;
+};
+
+struct ElDeviceInfoField {
 	uint16_t type          : 2; // 0b01: as Primary Sink
 	uint16_t cs_src        : 1; // 0b0: Coupled Sink Operation support by WFD source
 	uint16_t cs_sink       : 1; // 0b1: Coupled Sink Operation support by WFD sink
@@ -52,8 +57,8 @@ inline void set_and_move(std::byte *& ptr, T value) {
 WfdIE *         gen_wfd_info_element(const P2PDevConfig * conf);
 WfdSubElement * gen_el_device_info(const P2PDevConfig * conf);
 
-std::byte * info_element_to_bytes(WfdIE * ie);
-std::byte * subelement_to_bytes(WfdSubElement * el);
+bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes);
+bool subelement_to_bytes(WfdSubElement * el, std::byte *& bytes);
 
 void free_info_element(WfdIE * ie);
 void free_subelement(WfdSubElement * el);

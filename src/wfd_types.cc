@@ -32,24 +32,31 @@ void free_info_element(WfdIE * ie) {
 	delete ie;
 }
 
-std::byte * subelement_to_bytes(WfdSubElement * el) {
+bool subelement_to_bytes(WfdSubElement * el, std::byte *& bytes) {
+	// pass nullptr to malloc new bytes
 
-	auto bytes = new std::byte[get_bytes_length_subel(el)];
-	if (!bytes)
-		return nullptr;
+	if (!bytes) {
+		bytes = new std::byte[get_bytes_length_subel(el)];
+		if (!bytes)
+			return false;
+	}
 
 	auto ptr = bytes;
 	set_and_move<uint8_t>(ptr, el->id);
 	set_and_move<uint16_t>(ptr, el->len);
 	std::memcpy(ptr, &el->body, el->len);
 
-	return bytes;
+	return true;
 }
 
-std::byte * info_element_to_bytes(WfdIE * ie) {
-	auto bytes = new std::byte[get_bytes_length_ie(ie)];
-	if (!bytes)
-		return nullptr;
+bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes) {
+	// pass nullptr to malloc new bytes
+
+	if (!bytes) {
+		bytes = new std::byte[get_bytes_length_ie(ie)];
+		if (!bytes)
+			return false;
+	}
 
 	auto ptr = bytes;
 	set_and_move<uint8_t>(ptr, ie->id);
@@ -57,16 +64,12 @@ std::byte * info_element_to_bytes(WfdIE * ie) {
 	set_and_move<uint32_t>(ptr, ie->oui_type << 24 | ie->oui);
 
 	for (auto el : ie->subs) {
-		auto el_bytes = subelement_to_bytes(el);
-		auto el_len   = get_bytes_length_subel(el);
-
-		std::memcpy(ptr, el_bytes, el_len);
-		ptr += el_len;
-
-		delete el_bytes;
+		if (!subelement_to_bytes(el, ptr))
+			return false;
+		ptr += get_bytes_length_subel(el);
 	}
 
-	return bytes;
+	return true;
 }
 
 WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
@@ -85,7 +88,7 @@ WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
 		return nullptr;
 	}
 
-	auto info = SubElDeviceInfoField{
+	auto info = ElDeviceInfoField{
 		.type          = 0b01, // primary sink
 		.cs_sink       = 0b1,  // support coupled operation as wfd sink
 		.session_avail = 0b01, // session available
