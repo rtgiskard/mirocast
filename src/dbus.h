@@ -23,6 +23,7 @@ class DbusUtils {
 
 	bool init();
 	bool load_proxies();
+	bool setup_p2p(P2PDevConfig & conf);
 	bool detach();
 	bool test();
 
@@ -36,12 +37,14 @@ class DbusUtils {
 	// wpa_supplicant
 	bool        wpas_is_p2p_capable();
 	std::string wpas_get_p2p_opath();
-	bool        wpas_p2p_find(SView mode = "progressive");
-	bool        wpas_p2p_set_name(SView name);
-	bool        wpas_p2p_set_config(P2PDevConfig conf);
-	bool        wpas_p2p_listen();
-	bool        wpas_p2p_connect(SView name);
-	bool        wpas_p2p_disconnect();
+
+	bool wpas_p2p_find(SView mode = "progressive");
+	bool wpas_p2p_listen();
+	bool wpas_p2p_connect(SView name);
+	bool wpas_p2p_disconnect();
+
+	bool wpas_p2p_set_IE(P2PDevConfig & conf);
+	bool wpas_p2p_set_config(P2PDevConfig & conf);
 };
 
 #endif

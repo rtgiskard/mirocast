@@ -1,4 +1,5 @@
 #include "dbus.h"
+#include "wfd_types.h"
 
 const uint   DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
 const char * DBUS_IF_PROPERTIES   = "org.freedesktop.DBus.Properties";
@@ -11,6 +12,11 @@ const char * WPAS_DBUS_IF_DEV_P2P = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
 static void mfree_v(GVariant * v) {
 	if (v)
 		g_variant_unref(v);
+}
+
+template <typename T>
+static inline GVariant * g_variant_new_ay(const T * bytes, const uint len) {
+	return g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, bytes, len, sizeof(T));
 }
 
 DbusUtils::DbusUtils() {
@@ -83,6 +89,19 @@ bool DbusUtils::load_proxies() {
 	}
 
 	g_dbus_proxy_set_default_timeout(proxy_p2p_dev, DBUS_CALL_TIMEOUT_MS);
+
+	return true;
+}
+
+bool DbusUtils::setup_p2p(P2PDevConfig & conf) {
+	logger->info("setup p2p ..");
+
+	// config setup
+	wpas_p2p_set_IE(conf);
+	wpas_p2p_set_config(conf);
+
+	// extended listen
+	wpas_p2p_listen();
 
 	return true;
 }
@@ -206,6 +225,7 @@ std::string DbusUtils::wpas_get_p2p_opath() {
 }
 
 bool DbusUtils::wpas_p2p_find(SView mode) {
+	logger->info("wpas p2p find ..");
 	assert(proxy_p2p_dev);
 
 	GError *   err  = nullptr;
@@ -228,26 +248,56 @@ bool DbusUtils::wpas_p2p_find(SView mode) {
 	return true;
 }
 
-bool DbusUtils::wpas_p2p_set_name(SView name) {
-	assert(proxy_p2p_dev);
-	// TODO: set name via set_config
+bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
+	logger->info("wpas p2p set ie ..");
+	assert(proxy_wpas);
+
+	WfdIE * ie = gen_wfd_info_element(&conf);
+	assert(ie);
+
+	std::byte * bytes = nullptr;
+	if (!info_element_to_bytes(ie, bytes)) {
+		logger->warn("ie to bytes failed");
+		if (bytes) {
+			delete[] bytes;
+			bytes = nullptr;
+			return false;
+		}
+	}
+
+	assert(bytes);
+	g_dbus_proxy_set_cached_property(proxy_wpas, "WFDIEs",
+	                                 g_variant_new_ay(bytes, get_bytes_length_ie(ie)));
+
+	free_info_element(ie);
+	if (bytes)
+		delete[] bytes;
+
 	return true;
 }
 
-bool DbusUtils::wpas_p2p_set_config(P2PDevConfig conf) {
+bool DbusUtils::wpas_p2p_set_config(P2PDevConfig & conf) {
+	logger->info("wpas p2p set config ..");
 	assert(proxy_p2p_dev);
 
-	return true;
+	// NOTE: the dev type, ref: hostapd.conf
+	uint8_t dev_type[8] = {0x00, 0x01, 0x00, 0x50, 0xF2, 0x04, 0x00, 0x01};
 
-	GVariant * params = g_variant_new("ay", 200);
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "DeviceName",
+	                      g_variant_new_string(conf.name.c_str()));
+	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
+	                      g_variant_new_ay(dev_type, sizeof(dev_type)));
 
-	// TODO: set wfdies, byte
-	g_dbus_proxy_set_cached_property(proxy_wpas, "WFDIEs", params);
+	g_dbus_proxy_set_cached_property(proxy_p2p_dev, "P2PDeviceConfig",
+	                                 g_variant_new("(a{sv})", &options));
 
 	return true;
 }
 
 bool DbusUtils::wpas_p2p_listen() {
+	logger->info("wpas p2p listen ..");
 	assert(proxy_p2p_dev);
 	bool pass = true;
 
@@ -274,6 +324,7 @@ bool DbusUtils::wpas_p2p_listen() {
 }
 
 bool DbusUtils::wpas_p2p_connect(SView name) {
+	logger->info("wpas p2p connect ..");
 	assert(proxy_p2p_dev);
 	bool pass = true;
 
@@ -308,6 +359,7 @@ bool DbusUtils::wpas_p2p_connect(SView name) {
 }
 
 bool DbusUtils::wpas_p2p_disconnect() {
+	logger->info("wpas p2p disconnect ..");
 	assert(proxy_p2p_dev);
 	bool pass = true;
 
@@ -329,7 +381,10 @@ bool DbusUtils::wpas_p2p_disconnect() {
 }
 
 bool DbusUtils::test() {
-	load_proxies();
+	if (!proxy_wpas || !proxy_p2p_dev) {
+		logger->warn("dbus proxy not load");
+		return false;
+	}
 
 	logger->info("--------");
 	logger->info("p2p capability: {}", wpas_is_p2p_capable());
