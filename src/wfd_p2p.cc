@@ -1,4 +1,7 @@
+#include <spdlog/fmt/bin_to_hex.h>
+
 #include "wfd_p2p.h"
+#include "wfd_types.h"
 
 WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 	// log with sub category
@@ -90,13 +93,46 @@ bool WfdP2P::start() {
 bool WfdP2P::stop() {
 	if (state == WFD_P2P_CONNECTED)
 		disconnect();
+
+	if (wfd_cli) {
+		g_object_unref(wfd_cli);
+		wfd_cli = nullptr;
+	}
+
 	return true;
 }
 
 bool WfdP2P::test() {
+
+	auto conf = P2PDevConfig{
+		.name       = "abcd.dcba",
+		.port       = 7236,
+		.throughput = 1000,
+	};
+
+	WfdIE * ie = gen_wfd_info_element(&conf);
+	assert(ie);
+
+	std::byte * bytes = nullptr;
+	if (!info_element_to_bytes(ie, bytes)) {
+		logger->warn("ie to bytes failed");
+		if (bytes) {
+			delete[] bytes;
+			bytes = nullptr;
+			return false;
+		}
+	}
+
 	logger->info("--------");
+	logger->info("ie length: {}", (int)ie->len);
+	logger->info("ie bytes: {}", spdlog::to_hex(bytes, bytes + get_bytes_length_ie(ie)));
+
 	logger->info("wifi p2p device: {}", get_wifi_p2p_device());
 	logger->info("--------");
+
+	free_info_element(ie);
+	if (bytes)
+		delete[] bytes;
 
 	return true;
 }
