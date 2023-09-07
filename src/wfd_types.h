@@ -7,6 +7,8 @@
 
 struct P2PDevConfig {
 	std::string name;
+	int         port;
+	int         throughput;
 };
 
 struct SubElDeviceInfoField {
@@ -33,12 +35,12 @@ struct WfdSubElement {
 };
 
 struct WfdIE {
-	uint64_t id       : 8;
-	uint64_t len      : 8;
-	uint64_t oui      : 24;
-	uint64_t oui_type : 8;
+	uint64_t id       : 8;  // 0xdd: IEEE 802.11 vendor specific usage
+	uint64_t len      : 8;  // calc: 4 + sum_len(subs)
+	uint64_t oui      : 24; // 0x506f9a: Wi-Fi Alliance Specific OUI
+	uint64_t oui_type : 8;  // 0x0a: WFD IE version, Wi-Fi Alliance WFD v1.0
 
-	std::vector<WfdSubElement> subs;
+	std::vector<WfdSubElement *> subs;
 };
 
 template <typename T>
@@ -47,7 +49,13 @@ inline void set_and_move(std::byte *& ptr, T value) {
 	ptr       += sizeof(T);
 }
 
-std::byte * get_bytes_device_info(int & length, uint16_t port);
-std::byte * bytes_from_WfdIE(int & length, WfdIE & ie);
+WfdIE *         gen_wfd_info_element(const P2PDevConfig * conf);
+WfdSubElement * gen_el_device_info(const P2PDevConfig * conf);
+
+std::byte * info_element_to_bytes(WfdIE * ie);
+std::byte * subelement_to_bytes(WfdSubElement * el);
+
+void free_info_element(WfdIE * ie);
+void free_subelement(WfdSubElement * el);
 
 #endif
