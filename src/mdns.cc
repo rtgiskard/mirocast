@@ -1,14 +1,16 @@
 #include <cassert>
+#include <uuid/uuid.h>
 #include <avahi-common/alternative.h>
 #include <avahi-common/error.h>
 #include <avahi-glib/glib-malloc.h>
+
+#include <spdlog/fmt/bin_to_hex.h>
 
 #include "mdns.h"
 
 // wfd related definition
 const char * MCAST_SINK_TYPE  = "_display._tcp";
 const char * MCAST_ENTRY_NAME = "Mr.Mirocast";
-const char * MCAST_TXT        = "ver=0.1";
 const char * MCAST_ADDR_IP4   = "224.0.0.251";
 const char * MCAST_ADDR_IP6   = "FF02:FB";
 const int    MCAST_PORT       = 7236;
@@ -181,10 +183,17 @@ bool MDnsUtils::register_service(MDnsUtils * mdns, AvahiClient * cli) {
 		return false;
 	}
 
+	// TXT record: device name, uuid, ...
+	auto txt_devname          = "dev_name=" + name;
+	char txt_uuid[5 + 16 + 1] = "UUID=";
+	uuid_generate((unsigned char *)(txt_uuid + 5));
+	logger->debug("txt uuid: {}", spdlog::to_hex(txt_uuid, txt_uuid + 22));
+
 	// NOTE: multicast on all interface, all protocol, add txt data
 	auto ret = avahi_entry_group_add_service(
 		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0, name.c_str(),
-		MCAST_SINK_TYPE, NULL, NULL, port, MCAST_TXT, NULL);
+		MCAST_SINK_TYPE, NULL, NULL, port, "Type=p-sink", "ses_avail=1", "Hdcp=0",
+		"aud_psink=0", "aud_src=0", "proto_ver=2.0", txt_devname.c_str(), txt_uuid, NULL);
 
 	if (ret < 0) {
 		if (ret == AVAHI_ERR_COLLISION) {

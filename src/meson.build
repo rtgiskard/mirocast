@@ -23,6 +23,7 @@ deps = [
     default_options: [
       'default_library=static']),
   dependency('argparse'),
+  dependency('uuid'),
   dependency('gio-2.0', version: '>= 2.50'),
   dependency('libnm', version: '>=1.16.0'),
   dependency('avahi-client'),
