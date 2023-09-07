@@ -216,6 +216,8 @@ wfd_video_codec_free (WfdVideoCodec *self)
   g_assert (self);
   g_assert_cmpint (self->ref_count, ==, 0);
 
+  g_clear_pointer (&self->native, wfd_resolution_free);
+
   g_slice_free (WfdVideoCodec, self);
 }
 
