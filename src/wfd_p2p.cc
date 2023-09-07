@@ -108,6 +108,7 @@ bool WfdP2P::test() {
 		.name       = "abcd.dcba",
 		.port       = 7236,
 		.throughput = 1000,
+		.cp_state   = CS_NONE,
 	};
 
 	WfdIE * ie = gen_wfd_info_element(&conf);

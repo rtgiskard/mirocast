@@ -1,11 +1,13 @@
 #include <bit>
 #include <cstring>
+#include <cassert>
 
 #include "wfd_types.h"
 
 template <typename T>
 void set_and_move_to_be(std::byte *& ptr, const T & value) {
 	// bytes order use big-endian
+	assert(ptr);
 
 	if constexpr (std::endian::native == std::endian::big) {
 		// native big endian, just copy
@@ -91,15 +93,15 @@ bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes) {
 	return true;
 }
 
-WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
+static WfdSubElement * gen_subelement_base(uint id, uint len) {
 
 	auto el = new WfdSubElement;
 	if (!el)
 		return nullptr;
 
-	el->id   = 0x00;   // WFD Device Information
-	el->len  = 0x0006; // device info + port + throughput
-	el->body = new std::byte[el->len];
+	el->id   = id;
+	el->len  = len;
+	el->body = len > 0 ? new std::byte[len] : nullptr;
 
 	// check for malloc
 	if (el->len > 0 && !el->body) {
@@ -107,11 +109,19 @@ WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
 		return nullptr;
 	}
 
-	auto info = ElDeviceInfoField{
-		.type          = 0b01, // primary sink
-		.cs_sink       = 0b1,  // support coupled operation as wfd sink
-		.session_avail = 0b01, // session available
-		.discovery     = 0b1,  // support discovery
+	return el;
+}
+
+WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
+
+	auto el = gen_subelement_base(0x00, 0x0006);
+	assert(el);
+
+	auto info = DeviceInfoField{
+		.type      = 0b01, // primary sink
+		.cs_sink   = 0b1,  // coupled sink support
+		.available = 0b01, // session available
+		.discovery = 0b1,  // support discovery
 	};
 
 	std::byte * ptr = el->body;
@@ -124,22 +134,62 @@ WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
 
 WfdSubElement * gen_el_device_info_r2() {
 
-	auto el = new WfdSubElement;
-	if (!el)
-		return nullptr;
+	auto el = gen_subelement_base(0x0b, 0x0002);
+	assert(el);
 
-	el->id   = 11;     // WFD R2 Device Information
-	el->len  = 0x0002; // WFD R2 Device info field
-	el->body = new std::byte[el->len];
-
-	// check for malloc
-	if (el->len > 0 && !el->body) {
-		free_subelement(el);
-		return nullptr;
-	}
-
-	auto info = ElR2DeviceInfoField{
+	auto info = R2DeviceInfoField{
 		.type = 0b01, // R2 primary sink
+	};
+
+	std::byte * ptr = el->body;
+	set_and_move_to_be(ptr, info); // copy R2 device info
+
+	return el;
+}
+
+static WfdSubElement * gen_el_mac_only_with_id(uint id, std::byte * mac) {
+	auto el = gen_subelement_base(id, 0x0006);
+	assert(el);
+
+	// fill the mac data
+	std::memcpy(el->body, mac, 6);
+
+	return el;
+}
+
+WfdSubElement * gen_el_associated_bssid(std::byte * mac) {
+	return gen_el_mac_only_with_id(0x01, mac);
+}
+
+WfdSubElement * gen_el_alternative_macaddr(std::byte * mac) {
+	return gen_el_mac_only_with_id(0x0a, mac);
+}
+
+WfdSubElement * gen_el_coupled_sink_status(CoupledStatus state) {
+
+	auto el = gen_subelement_base(0x06, 0x0007);
+	assert(el);
+
+	auto info = CoupledSinkStatusField{
+		.status = (uint8_t)state,
+	};
+
+	std::byte * ptr = el->body;
+	set_and_move_to_be(ptr, info); // copy coupled sink status
+	std::memset(ptr, 0, 6);        // empty mac addr: available for coupling
+
+	return el;
+}
+
+WfdSubElement * gen_el_ext_caps() {
+
+	auto el = gen_subelement_base(0x07, 0x0002);
+	assert(el);
+
+	auto info = ExtendedCapabilityField{
+		.uibc    = 0b1, // +uibc
+		.prefer  = 0b1, // +prefer
+		.standby = 0b1, // +standby
 	};
 
 	std::byte * ptr = el->body;
@@ -149,9 +199,9 @@ WfdSubElement * gen_el_device_info_r2() {
 }
 
 WfdIE * gen_wfd_info_element(const P2PDevConfig * conf) {
+
 	auto ie = new WfdIE;
-	if (!ie)
-		return nullptr;
+	assert(ie);
 
 	ie->id       = 0xdd;     // IEEE 802.11 vendor specific usage
 	ie->len      = 4;        // calc: 4 + sum_len(subs)
@@ -160,6 +210,13 @@ WfdIE * gen_wfd_info_element(const P2PDevConfig * conf) {
 
 	ie->subs.push_back(gen_el_device_info(conf));
 	ie->subs.push_back(gen_el_device_info_r2());
+	ie->subs.push_back(gen_el_coupled_sink_status(conf->cp_state));
+	ie->subs.push_back(gen_el_ext_caps());
+
+	for (auto mac : conf->bssids)
+		ie->subs.push_back(gen_el_associated_bssid(mac));
+	for (auto mac : conf->macaddrs)
+		ie->subs.push_back(gen_el_alternative_macaddr(mac));
 
 	for (auto el : ie->subs)
 		ie->len += get_bytes_length_subel(el);

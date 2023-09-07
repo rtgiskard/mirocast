@@ -5,31 +5,56 @@
 #include <string>
 #include <vector>
 
-struct P2PDevConfig {
-	std::string name;
-	int         port;
-	int         throughput;
+enum CoupledStatus {
+	CS_NONE     = 0b00,
+	CS_COUPLED  = 0b01,
+	CS_TEARDOWN = 0b10,
+	CS_RESERVED = 0b11,
 };
 
-struct ElR2DeviceInfoField {
+struct P2PDevConfig {
+	std::string              name;
+	int                      port;
+	int                      throughput;
+	std::vector<std::byte *> bssids;   // ap/go bssid
+	std::vector<std::byte *> macaddrs; // wifi macaddr (which connect to an ap)
+	CoupledStatus            cp_state;
+};
+
+struct R2DeviceInfoField {
 	uint16_t type : 2; // 0x01: WFD R2 Primary Sink
 	uint16_t rsvd : 14;
 };
 
-struct ElDeviceInfoField {
-	uint16_t type          : 2; // 0b01: as Primary Sink
-	uint16_t cs_src        : 1; // 0b0: Coupled Sink Operation support by WFD source
-	uint16_t cs_sink       : 1; // 0b1: Coupled Sink Operation support by WFD sink
-	uint16_t session_avail : 2; // 0b01: session available
-	uint16_t discovery     : 1; // 0b1: service discovery support
-	uint16_t pc            : 1; // 0b0: prefer wifi direct
-	uint16_t cp            : 1; // 0b0: HDCP not supported
-	uint16_t time_sync     : 1; // 0b0: Time Synchronization using 802.1AS support
-	uint16_t audio_no      : 1; // 0b0: support audio render as primary sink
-	uint16_t audio_only    : 1; // 0b0: not audio only device
-	uint16_t tlds_pg       : 1; // 0b0: TDLS persistent group not intended
-	uint16_t tlds_pg_re    : 1; // 0b0: not re-invocation
-	uint16_t rsvd          : 2; // 0b00: reserved
+struct DeviceInfoField {
+	uint16_t type       : 2; // 0b01: as Primary Sink
+	uint16_t cs_src     : 1; // 0b0: Coupled Sink Operation support by WFD source
+	uint16_t cs_sink    : 1; // 0b1: Coupled Sink Operation support by WFD sink
+	uint16_t available  : 2; // 0b01: session available
+	uint16_t discovery  : 1; // 0b1: service discovery support
+	uint16_t pc         : 1; // 0b0: prefer wifi direct
+	uint16_t cp         : 1; // 0b0: HDCP not supported
+	uint16_t time_sync  : 1; // 0b0: Time Synchronization using 802.1AS support
+	uint16_t audio_no   : 1; // 0b0: support audio render as primary sink
+	uint16_t audio_only : 1; // 0b0: not audio only device
+	uint16_t tlds_pg    : 1; // 0b0: TDLS persistent group not intended
+	uint16_t tlds_pg_re : 1; // 0b0: not re-invocation
+	uint16_t rsvd       : 2; // 0b00: reserved
+};
+
+struct CoupledSinkStatusField {
+	uint8_t status : 2; // 0b00: not coupled/available for coupling
+	uint8_t rsvd   : 6;
+};
+
+struct ExtendedCapabilityField {
+	uint16_t uibc       : 1;
+	uint16_t i2c        : 1;
+	uint16_t prefer     : 1;
+	uint16_t standby    : 1;
+	uint16_t tdls       : 1;
+	uint16_t tdls_bssid : 1;
+	uint16_t rsvd       : 10;
 };
 
 struct WfdSubElement {
@@ -64,6 +89,10 @@ void set_and_move_to_be(std::byte *& ptr, const T & value);
 WfdIE *         gen_wfd_info_element(const P2PDevConfig * conf);
 WfdSubElement * gen_el_device_info(const P2PDevConfig * conf);
 WfdSubElement * gen_el_device_info_r2();
+WfdSubElement * gen_el_associated_bssid(std::byte * mac);
+WfdSubElement * gen_el_alternative_macaddr(std::byte * mac);
+WfdSubElement * gen_el_coupled_sink_status(CoupledStatus state);
+WfdSubElement * gen_el_ext_caps();
 
 bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes);
 bool subelement_to_bytes(WfdSubElement * el, std::byte *& bytes);
