@@ -185,9 +185,14 @@ bool MDnsUtils::register_service(MDnsUtils * mdns, AvahiClient * cli) {
 
 	// TXT record: device name, uuid, ...
 	auto txt_devname          = "dev_name=" + name;
-	char txt_uuid[5 + 16 + 1] = "UUID=";
-	uuid_generate((unsigned char *)(txt_uuid + 5));
-	logger->debug("txt uuid: {}", spdlog::to_hex(txt_uuid, txt_uuid + 22));
+	char txt_uuid[5 + 16 + 1] = "UUID="; // uuid buffer, end with '\0'
+	char uuid_str[37];                   // buffer for uuid str, 36 + 1('\0')
+
+	auto ptr = (uuid_t *)(txt_uuid + 5); // pointer to write in place
+	uuid_generate(*ptr);                 // generate uuid in the buffer
+	uuid_unparse(*ptr, uuid_str);        // unparse uuid to string
+	logger->debug("txt uuid str: {}", uuid_str);
+	logger->trace("txt uuid hex: {}", spdlog::to_hex(txt_uuid, txt_uuid + 22));
 
 	// NOTE: multicast on all interface, all protocol, add txt data
 	auto ret = avahi_entry_group_add_service(
