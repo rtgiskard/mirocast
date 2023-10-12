@@ -29,7 +29,10 @@ class DbusUtils {
 
 	// wrap the dbus call
 	GVariant * call(SView dest, SView path, SView interface, SView member, GVariant * params,
-	                SView types);
+	                SView types = "(v)");
+
+	bool       proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * value);
+	GVariant * proxy_get_property(GDBusProxy * proxy, SView prop);
 
 	// common
 	std::string get_hostname();

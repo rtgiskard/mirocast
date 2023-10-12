@@ -3,8 +3,7 @@
 #include "dbus.h"
 #include "wfd_types.h"
 
-const uint   DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
-const char * DBUS_IF_PROPERTIES   = "org.freedesktop.DBus.Properties";
+const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
 
 const char * WPAS_DBUS_NAME       = "fi.w1.wpa_supplicant1";
 const char * WPAS_DBUS_PATH       = "/fi/w1/wpa_supplicant1";
@@ -152,14 +151,52 @@ GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member
 	return vret;
 }
 
+bool DbusUtils::proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * value) {
+
+	auto name = g_dbus_proxy_get_interface_name(proxy);
+
+	GError * err = nullptr;
+	g_dbus_proxy_call_sync(proxy, "org.freedesktop.DBus.Properties.Set",
+	                       g_variant_new("(ssv)", name, prop.data(), value),
+	                       G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &err);
+
+	if (err) {
+		logger->error("failed to set property: {}", err->message);
+		g_error_free(err);
+		return false;
+	}
+
+	return true;
+}
+
+GVariant * DbusUtils::proxy_get_property(GDBusProxy * proxy, SView prop) {
+
+	auto name = g_dbus_proxy_get_interface_name(proxy);
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	vret = g_dbus_proxy_call_sync(proxy, "org.freedesktop.DBus.Properties.Get",
+	                              g_variant_new("(ss)", name, prop.data()),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &err);
+
+	if (err) {
+		logger->error("failed to set property: {}", err->message);
+		g_error_free(err);
+	}
+
+	return vret;
+}
+
 std::string DbusUtils::get_hostname() {
 	GVariant *  vret = nullptr;
 	gchar *     name = nullptr;
 	std::string s_name;
 
 	// get property with underlying dbus connection call
-	vret = call("org.freedesktop.hostname1", "/org/freedesktop/hostname1", DBUS_IF_PROPERTIES,
-	            "Get", g_variant_new("(ss)", "org.freedesktop.hostname1", "Hostname"), "(v)");
+	vret = call("org.freedesktop.hostname1", "/org/freedesktop/hostname1",
+	            "org.freedesktop.DBus.Properties", "Get",
+	            g_variant_new("(ss)", "org.freedesktop.hostname1", "Hostname"));
 
 	if (!vret)
 		return "";
@@ -181,7 +218,7 @@ bool DbusUtils::wpas_is_p2p_capable() {
 
 	GVariant * vprop = nullptr;
 
-	vprop = g_dbus_proxy_get_cached_property(proxy_wpas, "Capabilities");
+	vprop = proxy_get_property(proxy_wpas, "Capabilities");
 	if (!vprop) {
 		logger->warn("failed to get capabilities");
 		return false;
@@ -209,7 +246,7 @@ std::string DbusUtils::wpas_get_p2p_opath() {
 
 	GVariant * vprop = nullptr;
 
-	vprop = g_dbus_proxy_get_cached_property(proxy_wpas, "Interfaces");
+	vprop = proxy_get_property(proxy_wpas, "Interfaces");
 	if (!vprop) {
 		logger->warn("failed to get interfaces");
 		return "";
@@ -272,8 +309,8 @@ bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
 
 	assert(bytes);
 	logger->trace("ie bytes: {}", spdlog::to_hex(bytes, bytes + get_bytes_length_ie(ie)));
-	g_dbus_proxy_set_cached_property(proxy_wpas, "WFDIEs",
-	                                 g_variant_new_ay(bytes, get_bytes_length_ie(ie)));
+	proxy_set_property(proxy_wpas, "WFDIEs",
+	                   g_variant_new_ay(bytes, get_bytes_length_ie(ie)));
 
 	free_info_element(ie);
 	if (bytes)
@@ -298,8 +335,7 @@ bool DbusUtils::wpas_p2p_set_config(P2PDevConfig & conf) {
 
 	logger->trace("dev type: {}", spdlog::to_hex(dev_type, dev_type + sizeof(dev_type)));
 
-	g_dbus_proxy_set_cached_property(proxy_p2p_dev, "P2PDeviceConfig",
-	                                 g_variant_new("(a{sv})", &options));
+	proxy_set_property(proxy_p2p_dev, "P2PDeviceConfig", g_variant_new("(a{sv})", &options));
 
 	return true;
 }

@@ -2,6 +2,7 @@ src_test = files([
   'test.cc',
   'test_log.cc',
   'test_toml.cc',
+  'test_dbus.cc',
 
   '../src/log.cc',
   ])
