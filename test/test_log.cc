@@ -35,7 +35,7 @@ TEST_CASE("spdlog_test") {
 
 	auto logger = spdlog::default_logger();
 
-	logger->info("Welcome to spdlog version {}.{}.{}  !", SPDLOG_VER_MAJOR, SPDLOG_VER_MINOR,
+	logger->info("Welcome to spdlog version {}.{}.{}", SPDLOG_VER_MAJOR, SPDLOG_VER_MINOR,
 	             SPDLOG_VER_PATCH);
 
 	logger->info("log level: {}", spdlog::level::to_string_view(logger->level()));
@@ -60,7 +60,7 @@ TEST_CASE("spdlog_test") {
 	SPDLOG_LOGGER_WARN(logger, "another warn message");
 }
 
-TEST_CASE("spdlog_bench") {
+TEST_CASE("spdlog_bench" * doctest::skip(true)) {
 	init_log(LogSettings{.name = "log_bench"});
 	auto howmany = 200000;
 

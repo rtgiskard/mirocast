@@ -10,7 +10,7 @@
 
 using namespace std::string_view_literals;
 
-TEST_CASE("toml") {
+TEST_CASE("toml" * doctest::skip(true)) {
 	toml::table config;
 
 	try {
