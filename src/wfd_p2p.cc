@@ -143,7 +143,8 @@ bool WfdP2P::test() {
 	assert(ie);
 
 	std::byte * bytes = nullptr;
-	if (!info_element_to_bytes(ie, bytes)) {
+	uint32_t    size  = info_element_to_bytes(ie, bytes, true);
+	if (!size) {
 		logger->warn("ie to bytes failed");
 		if (bytes) {
 			delete[] bytes;
@@ -154,7 +155,7 @@ bool WfdP2P::test() {
 
 	logger->info("--------");
 	logger->info("ie length: {}", (int)ie->len);
-	logger->info("ie bytes: {}", spdlog::to_hex(bytes, bytes + get_bytes_length_ie(ie)));
+	logger->info("ie bytes: {}", spdlog::to_hex(bytes, bytes + size));
 
 	logger->info("wifi p2p device: {}", get_wifi_p2p_device());
 	logger->info("--------");

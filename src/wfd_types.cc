@@ -1,6 +1,7 @@
 #include <bit>
 #include <cstring>
 #include <cassert>
+#include <algorithm>
 
 #include "wfd_types.h"
 
@@ -44,13 +45,16 @@ void free_info_element(WfdIE * ie) {
 	delete ie;
 }
 
-bool subelement_to_bytes(WfdSubElement * el, std::byte *& bytes) {
+uint32_t subelement_to_bytes(WfdSubElement * el, std::byte *& bytes) {
 	// pass nullptr to malloc new bytes
 
+	uint32_t size = get_bytes_length_subel(el);
+	assert(size > 0);
+
 	if (!bytes) {
-		bytes = new std::byte[get_bytes_length_subel(el)];
+		bytes = new std::byte[size];
 		if (!bytes)
-			return false;
+			return 0;
 	}
 
 	auto ptr = bytes;
@@ -58,28 +62,34 @@ bool subelement_to_bytes(WfdSubElement * el, std::byte *& bytes) {
 	set_and_move_to_be<uint16_t>(ptr, el->len);
 	std::memcpy(ptr, el->body, el->len);
 
-	return true;
+	return size;
 }
 
-bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes) {
+uint32_t info_element_to_bytes(WfdIE * ie, std::byte *& bytes, bool only_subs) {
 	// pass nullptr to malloc new bytes
 
+	uint32_t size = only_subs ? (ie->len - 4) : get_bytes_length_ie(ie);
+	assert(size > 0);
+
 	if (!bytes) {
-		bytes = new std::byte[get_bytes_length_ie(ie)];
+		bytes = new std::byte[size];
 		if (!bytes)
-			return false;
+			return 0;
 	}
 
 	auto ptr = bytes;
-	set_and_move_to_be<uint8_t>(ptr, ie->id);
-	set_and_move_to_be<uint8_t>(ptr, ie->len);
 
-	// NOTE: this is little endian, oui_type byte should be after
-	// oui bytes, so move oui_type to the higher part of uin32_t:
-	// . 0x78 << 24 | 0x123456 == 0x78123456 -> 56 34 12 78 (o)
-	// . 0x123456 << 8 | 0x78 == 0x12345678 -> 78 56 34 12 (x)
-	// now that there is conversion, just treat it as big-endian
-	set_and_move_to_be<uint32_t>(ptr, (ie->oui << 8) | ie->oui_type);
+	if (!only_subs) {
+		set_and_move_to_be<uint8_t>(ptr, ie->id);
+		set_and_move_to_be<uint8_t>(ptr, ie->len);
+
+		// NOTE: for little endian, oui_type byte should be after oui bytes,
+		// so move oui_type to the higher part of uin32_t:
+		// . 0x78 << 24 | 0x123456 == 0x78123456 -> 56 34 12 78 (o)
+		// . 0x123456 << 8 | 0x78 == 0x12345678 -> 78 56 34 12 (x)
+		// now that there is conversion, just treat it as big-endian
+		set_and_move_to_be<uint32_t>(ptr, (ie->oui << 8) | ie->oui_type);
+	}
 
 	for (auto el : ie->subs) {
 		// write in place to ptr
@@ -90,7 +100,7 @@ bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes) {
 		ptr += get_bytes_length_subel(el);
 	}
 
-	return true;
+	return size;
 }
 
 static WfdSubElement * gen_subelement_base(uint id, uint len) {
@@ -212,6 +222,10 @@ WfdIE * gen_wfd_info_element(const P2PDevConfig * conf) {
 	ie->subs.push_back(gen_el_device_info_r2());
 	ie->subs.push_back(gen_el_coupled_sink_status(conf->cp_state));
 	ie->subs.push_back(gen_el_ext_caps());
+
+	// sort the sub elem by id, not neccessary, it's auto sorted on server side
+	std::ranges::sort(
+		ie->subs, [](WfdSubElement * a, WfdSubElement * b) { return (a->id) <= (b->id); });
 
 	for (auto mac : conf->bssids)
 		ie->subs.push_back(gen_el_associated_bssid(mac));

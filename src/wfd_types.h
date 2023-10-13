@@ -13,8 +13,8 @@ enum CoupledStatus {
 };
 
 struct P2PDevConfig {
-	std::string              name;
-	int                      port;
+	std::string name;
+	int         port;
 
 	int                      throughput;
 	std::vector<std::byte *> bssids;   // ap/go bssid
@@ -95,8 +95,8 @@ WfdSubElement * gen_el_alternative_macaddr(std::byte * mac);
 WfdSubElement * gen_el_coupled_sink_status(CoupledStatus state);
 WfdSubElement * gen_el_ext_caps();
 
-bool info_element_to_bytes(WfdIE * ie, std::byte *& bytes);
-bool subelement_to_bytes(WfdSubElement * el, std::byte *& bytes);
+uint32_t info_element_to_bytes(WfdIE * ie, std::byte *& bytes, bool only_subs = false);
+uint32_t subelement_to_bytes(WfdSubElement * el, std::byte *& bytes);
 
 void free_info_element(WfdIE * ie);
 void free_subelement(WfdSubElement * el);
