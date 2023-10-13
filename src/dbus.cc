@@ -152,7 +152,6 @@ GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member
 }
 
 bool DbusUtils::proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * value) {
-
 	auto name = g_dbus_proxy_get_interface_name(proxy);
 
 	GError * err = nullptr;
@@ -161,7 +160,7 @@ bool DbusUtils::proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * va
 	                       G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &err);
 
 	if (err) {
-		logger->error("failed to set property: {}", err->message);
+		logger->error("failed to set property {}: {}", prop, err->message);
 		g_error_free(err);
 		return false;
 	}
@@ -181,16 +180,19 @@ GVariant * DbusUtils::proxy_get_property(GDBusProxy * proxy, SView prop) {
 	                              G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &err);
 
 	if (err) {
-		logger->error("failed to set property: {}", err->message);
+		logger->error("failed to get property {}: {}", prop, err->message);
 		g_error_free(err);
 	}
 
-	return vret;
+	GVariant * v = nullptr;
+	g_variant_get(vret, "(v)", &v);
+	g_variant_unref(vret);
+
+	return v;
 }
 
 std::string DbusUtils::get_hostname() {
 	GVariant *  vret = nullptr;
-	gchar *     name = nullptr;
 	std::string s_name;
 
 	// get property with underlying dbus connection call
@@ -203,12 +205,9 @@ std::string DbusUtils::get_hostname() {
 
 	GVariant * tmp = nullptr;
 	g_variant_get(vret, "(v)", &tmp);
-	g_variant_get(tmp, "s", &name);
+	s_name = g_variant_get_string(tmp, NULL);
 	mfree_v(tmp);
 	mfree_v(vret);
-
-	s_name = name;
-	g_free(name);
 
 	return s_name;
 }
@@ -297,8 +296,10 @@ bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
 	WfdIE * ie = gen_wfd_info_element(&conf);
 	assert(ie);
 
+	// NOTE: looks like the property want only sub element bytes
 	std::byte * bytes = nullptr;
-	if (!info_element_to_bytes(ie, bytes)) {
+	uint32_t    size  = info_element_to_bytes(ie, bytes, true);
+	if (!size) {
 		logger->warn("ie to bytes failed");
 		if (bytes) {
 			delete[] bytes;
@@ -308,9 +309,8 @@ bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
 	}
 
 	assert(bytes);
-	logger->trace("ie bytes: {}", spdlog::to_hex(bytes, bytes + get_bytes_length_ie(ie)));
-	proxy_set_property(proxy_wpas, "WFDIEs",
-	                   g_variant_new_ay(bytes, get_bytes_length_ie(ie)));
+	logger->trace("ie bytes: {}", spdlog::to_hex(bytes, bytes + size));
+	proxy_set_property(proxy_wpas, "WFDIEs", g_variant_new_ay(bytes, size));
 
 	free_info_element(ie);
 	if (bytes)
@@ -324,7 +324,8 @@ bool DbusUtils::wpas_p2p_set_config(P2PDevConfig & conf) {
 	assert(proxy_p2p_dev);
 
 	// NOTE: the dev type, ref: hostapd.conf
-	uint8_t dev_type[8] = {0x00, 0x01, 0x00, 0x50, 0xF2, 0x04, 0x00, 0x01};
+	uint8_t dev_type[] = {0x00, 0x01, 0x00, 0x50, 0xF2, 0x04, 0x00, 0x01};
+	logger->trace("dev type: {}", spdlog::to_hex(dev_type, dev_type + sizeof(dev_type)));
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
@@ -333,9 +334,8 @@ bool DbusUtils::wpas_p2p_set_config(P2PDevConfig & conf) {
 	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
 	                      g_variant_new_ay(dev_type, sizeof(dev_type)));
 
-	logger->trace("dev type: {}", spdlog::to_hex(dev_type, dev_type + sizeof(dev_type)));
-
-	proxy_set_property(proxy_p2p_dev, "P2PDeviceConfig", g_variant_new("(a{sv})", &options));
+	// set_property wants "a{sv}" rather than "(a{sv})"
+	proxy_set_property(proxy_p2p_dev, "P2PDeviceConfig", g_variant_builder_end(&options));
 
 	return true;
 }
