@@ -46,6 +46,7 @@ class DbusUtils {
 	bool wpas_p2p_connect(SView name);
 	bool wpas_p2p_disconnect();
 
+	void wpas_p2p_reset_IE();
 	bool wpas_p2p_set_IE(P2PDevConfig & conf);
 	bool wpas_p2p_set_config(P2PDevConfig & conf);
 };

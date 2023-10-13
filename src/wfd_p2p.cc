@@ -125,6 +125,8 @@ bool WfdP2P::stop() {
 		wfd_cli = nullptr;
 	}
 
+	dbus->wpas_p2p_reset_IE();
+
 	return true;
 }
 

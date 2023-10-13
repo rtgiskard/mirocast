@@ -319,6 +319,11 @@ bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
 	return true;
 }
 
+void DbusUtils::wpas_p2p_reset_IE() {
+	logger->info("wpas p2p reset ie ..");
+	proxy_set_property(proxy_wpas, "WFDIEs", g_variant_new_ay((std::byte *){}, 0));
+}
+
 bool DbusUtils::wpas_p2p_set_config(P2PDevConfig & conf) {
 	logger->info("wpas p2p set config ..");
 	assert(proxy_p2p_dev);
