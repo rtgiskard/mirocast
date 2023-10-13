@@ -154,16 +154,20 @@ GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member
 bool DbusUtils::proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * value) {
 	auto name = g_dbus_proxy_get_interface_name(proxy);
 
-	GError * err = nullptr;
-	g_dbus_proxy_call_sync(proxy, "org.freedesktop.DBus.Properties.Set",
-	                       g_variant_new("(ssv)", name, prop.data(), value),
-	                       G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &err);
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	vret = g_dbus_proxy_call_sync(proxy, "org.freedesktop.DBus.Properties.Set",
+	                              g_variant_new("(ssv)", name, prop.data(), value),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &err);
 
 	if (err) {
 		logger->error("failed to set property {}: {}", prop, err->message);
 		g_error_free(err);
 		return false;
 	}
+
+	g_variant_unref(vret);
 
 	return true;
 }
