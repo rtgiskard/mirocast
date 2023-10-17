@@ -78,8 +78,9 @@ WFD R2 设备支持两种方式：
 ==== 4.5.4 Establishing a TCP connection
 
 . TCP 连接应当由 WFD-Sink 发起，sink 作为客户端，source 为服务端
-. 7236 端口用于建立和管理会话 (RTSP)
-
+. R1: 默认 7236 端口用于建立和管理会话 (RTSP)，由 source 选择
+. R2: source 向 sink 的 mdns 声明端口(7250)发起 tcp 连接，后续控制端口
+	可 R2 COMMAND 指令修改，然后 sink 重新向 source 指定端口建立连接
 
 === 4.6 WFD Capability Negotiation （能力协商）
 

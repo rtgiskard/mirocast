@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <glib-unix.h>
 
 #include "handler.h"
@@ -80,8 +79,8 @@ int MrService::test() {
 	mdns.test();
 	wfd_p2p.test();
 
-	// exit after 4s
-	g_timeout_add(4000, service_timeout_exit, this);
+	// exit after 2s
+	g_timeout_add(2000, service_timeout_exit, this);
 
 	// run event loop once, wait ev with timeout 2s
 	g_main_loop_run(loop);

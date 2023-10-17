@@ -12,6 +12,14 @@ WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 	state = WFD_P2P_INIT;
 }
 
+WfdP2P::~WfdP2P() {
+	if (mice)
+		delete mice;
+
+	if (nm_cli)
+		g_object_unref(nm_cli);
+}
+
 void WfdP2P::load_settings(const ServiceSettings & settings) {
 	conf.name = settings.name;
 	conf.port = settings.port;
@@ -20,8 +28,6 @@ void WfdP2P::load_settings(const ServiceSettings & settings) {
 }
 
 bool WfdP2P::init(const ServiceSettings & settings) {
-	logger->debug("init nm client");
-
 	// update conf with the service settings
 	load_settings(settings);
 
@@ -30,12 +36,12 @@ bool WfdP2P::init(const ServiceSettings & settings) {
 		return false;
 	}
 
+	logger->debug("init nm client");
 	GError * error = nullptr;
 	nm_cli         = nm_client_new(nullptr, &error);
 	if (!nm_cli) {
 		logger->warn("failed to init nm client: {}", error->message);
 		g_error_free(error);
-		nm_cli = nullptr;
 		return false;
 	}
 
@@ -44,10 +50,8 @@ bool WfdP2P::init(const ServiceSettings & settings) {
 		return false;
 	}
 
-	// TODO: init client on p2p connect
-	// . how to free it
-	// . work with glib mainloop only
-	wfd_cli = wfd_client_new();
+	mice = new WfdMICE();
+	assert(mice);
 
 	state = WFD_P2P_READY;
 
@@ -75,12 +79,14 @@ std::string WfdP2P::get_wifi_p2p_device() {
 }
 
 std::vector<std::byte[6]> WfdP2P::get_active_wifi_bssids() {
+	// TODO: the ap macs for MICE
 	std::vector<std::byte[6]> bssids;
 
 	return bssids;
 }
 
 std::vector<std::byte[6]> WfdP2P::get_active_wifi_macaddrs() {
+	// TODO: alternative local wifi macs
 	std::vector<std::byte[6]> macaddrs;
 
 	return macaddrs;
@@ -113,6 +119,9 @@ bool WfdP2P::start() {
 
 	dbus->setup_p2p(conf);
 
+	// TODO: mice listen bind
+	mice->attach();
+
 	return true;
 }
 
@@ -120,12 +129,10 @@ bool WfdP2P::stop() {
 	if (state == WFD_P2P_CONNECTED)
 		disconnect();
 
-	if (wfd_cli) {
-		g_object_unref(wfd_cli);
-		wfd_cli = nullptr;
-	}
-
 	dbus->wpas_p2p_reset_IE();
+
+	if (mice)
+		mice->detach();
 
 	return true;
 }

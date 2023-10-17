@@ -8,6 +8,7 @@ src = files([
   'mdns.cc',
   'service.cc',
   'wfd_p2p.cc',
+  'wfd_mice.cc',
   'wfd_types.cc',
   ])
 

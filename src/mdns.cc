@@ -13,14 +13,14 @@ const char * MCAST_SINK_TYPE  = "_display._tcp";
 const char * MCAST_ENTRY_NAME = "Mr.Mirocast";
 const char * MCAST_ADDR_IP4   = "224.0.0.251";
 const char * MCAST_ADDR_IP6   = "FF02:FB";
-const int    MCAST_PORT       = 7236;
+const int    MCAST_PORT_MICE  = 7250;
 
 AvahiClient *     MDnsUtils::cli   = nullptr;
 AvahiGLibPoll *   MDnsUtils::gpoll = nullptr;
 AvahiEntryGroup * MDnsUtils::group = nullptr;
 
 std::string MDnsUtils::name = MCAST_ENTRY_NAME;
-int         MDnsUtils::port = MCAST_PORT;
+int         MDnsUtils::port = MCAST_PORT_MICE;
 
 MDnsUtils::MDnsUtils() {
 	// log with sub category
@@ -115,6 +115,8 @@ bool MDnsUtils::init(ServiceSettings conf) {
 
 	if (conf.name != "")
 		name = conf.name;
+
+	// TODO: MS-MICE force the use of 7250 as control port on the sink side
 	if (conf.port > 0)
 		port = conf.port;
 
