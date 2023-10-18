@@ -13,10 +13,12 @@ static bool connection_read_info(GSocketConnection * conn, std::string & addr, i
 		return false;
 	}
 	auto inet_addr = g_inet_socket_address_get_address((GInetSocketAddress *)socket_addr);
+	auto addr_c    = g_inet_address_to_string(inet_addr);
 
+	addr = addr_c; // convert to string
 	port = g_inet_socket_address_get_port((GInetSocketAddress *)socket_addr);
-	addr = g_inet_address_to_string(inet_addr);
 
+	g_free(addr_c);
 	g_object_unref(socket_addr);
 	return true;
 }
@@ -30,7 +32,7 @@ bool WfdMICE::launch_rtsp_client(SView addr, int port) {
 		wfd_cli = wfd_client_new();
 
 	auto url = GstRTSPUrl{
-		.transports = GST_RTSP_LOWER_TRANS_UDP,
+		.transports = GST_RTSP_LOWER_TRANS_TCP, // ref: MICE spec: 3.1.5.3
 		.family     = GST_RTSP_FAM_INET,
 		.host       = (gchar *)addr.data(),
 		.port       = (guint16)port,
@@ -40,7 +42,7 @@ bool WfdMICE::launch_rtsp_client(SView addr, int port) {
 	gst_rtsp_connection_create(&url, &conn);
 
 	gst_rtsp_client_set_connection((GstRTSPClient *)wfd_cli, conn);
-	gst_rtsp_client_attach((GstRTSPClient *)wfd_cli, nullptr);
+	gst_rtsp_client_attach((GstRTSPClient *)wfd_cli, nullptr); // TODO: memory leak
 
 	gst_rtsp_connection_connect_usec(conn, 1e4);
 
@@ -52,7 +54,7 @@ WfdMICE::WfdMICE() {
 	logger = spdlog::default_logger()->clone("wfd_mice");
 
 	// init gstreamer for gstreamer rtsp
-	gst_init(nullptr, nullptr);
+	gst_init(nullptr, nullptr); // TODO: memory leak
 }
 
 WfdMICE::~WfdMICE() { detach(); }
@@ -76,12 +78,11 @@ bool WfdMICE::on_incoming_cb(GSocketService * service, GSocketConnection * conne
 	g_io_channel_set_encoding(channel, nullptr, nullptr);
 
 	// add to watch
-	auto data = new ChannelWatchData{.mice = self, .conn = connection};
+	auto data = new ChannelWatchData{.mice = self, .conn = connection, .channel = channel};
 	g_io_add_watch(channel, G_IO_IN, (GIOFunc)on_r2_cmd_cb, data);
 
 	// ref manually to avoid disconnect the connection (glib auto unref after the cb)
 	g_object_ref(connection);
-	self->conns.push_back(connection);
 
 	return true;
 }
@@ -89,12 +90,11 @@ bool WfdMICE::on_incoming_cb(GSocketService * service, GSocketConnection * conne
 bool WfdMICE::on_r2_cmd_cb(GIOChannel * channel, GIOCondition condition, gpointer user_data) {
 	auto data = (ChannelWatchData *)user_data;
 	auto self = data->mice;
-	auto conn = data->conn;
 
 	// get connection addr and port
 	std::string addr;
 	int         port;
-	connection_read_info(conn, addr, port);
+	connection_read_info(data->conn, addr, port);
 
 	gsize     length = 0;
 	GError *  error  = nullptr;
@@ -109,12 +109,9 @@ bool WfdMICE::on_r2_cmd_cb(GIOChannel * channel, GIOCondition condition, gpointe
 	if (status == G_IO_STATUS_EOF) {
 		self->logger->info("connection removd: {}:{}", addr, port);
 
-		// remove the connection from vector
-		auto pos = std::ranges::find(self->conns, conn);
-		if (pos != self->conns.end()) {
-			self->conns.erase(pos);
-			g_object_unref(conn);
-		}
+		g_object_unref(data->conn);
+		g_io_channel_unref(data->channel);
+		delete data;
 
 		return G_SOURCE_REMOVE;
 	}
@@ -141,7 +138,7 @@ bool WfdMICE::on_r2_cmd_cb(GIOChannel * channel, GIOCondition condition, gpointe
 		self->logger->debug("recv r2 msg: {} {} {}", msg.size, msg.version, msg.cmd);
 
 		// handle the msg message
-		self->handle_r2_cmd(&msg, conn);
+		self->handle_r2_cmd(&msg, data->conn);
 
 		// avoid dead loop, just in case
 		assert(msg.size > 0);
@@ -163,21 +160,26 @@ uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& val
 	type = (uint8_t)ptr[0];
 	switch (type) {
 	case 0x00: // FRIENDLY_NAME
-		value = new char[length + 1];
+		// it's UTF-16 with BOM mark 0xff 0xfe, convert to utf8
+		{
+			glong   r_ct, w_ct;
+			gchar * name =
+				g_utf16_to_utf8((gunichar2 *)(ptr + 3), length / 2, &r_ct, &w_ct, nullptr);
 
-		// it's UTF-16, convert endian: bg -> le
-		for (int i = 0; i < length; i += 2)
-			std::swap(ptr[3 + i], ptr[4 + i]);
+			value = new char[w_ct + 1];
+			memcpy(value, name, w_ct);
+			((char *)value)[w_ct] = '\0';
 
-		memcpy(value, ptr + 3, length);
-		((char *)value)[length] = '\0';
+			g_free(name);
+		}
+
 		break;
 	case 0x02: // RTSP_PORT
 		// assume little endian, convert from big endian
 		std::swap(ptr[3], ptr[4]);
 		value = new uint16_t{*(uint16_t *)(ptr + 3)};
 		break;
-	case 0x04: // SOURCE_ID
+	case 0x03: // SOURCE_ID
 	default:
 		break;
 	}
@@ -203,7 +205,7 @@ void WfdMICE::on_cmd_source_ready(R2_Message * msg, GSocketConnection * conn) {
 		uint16_t size = read_tlv_source_ready(ptr, type, data);
 
 		if (type == 0x00) {
-			name = (char *)data; // TODO: UTF-16 -> string
+			name = (char *)data;
 			delete[] (char *)data;
 		} else if (type == 0x02) {
 			port = *(uint16_t *)data;
@@ -222,10 +224,9 @@ void WfdMICE::on_cmd_source_ready(R2_Message * msg, GSocketConnection * conn) {
 bool WfdMICE::handle_r2_cmd(R2_Message * msg, GSocketConnection * conn) {
 	switch (msg->cmd) {
 
-	case SOURCE_READY: {
+	case SOURCE_READY:
 		on_cmd_source_ready(msg, conn);
 		break;
-	}
 	default:
 		return false;
 	}
@@ -272,11 +273,6 @@ bool WfdMICE::attach(SView addr, int port) {
 }
 
 void WfdMICE::detach() {
-
-	for (auto conn : conns) {
-		g_object_unref(conn);
-	}
-	conns.clear();
 
 	if (wfd_cli) {
 		g_object_unref(wfd_cli);

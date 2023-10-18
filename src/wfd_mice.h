@@ -30,14 +30,13 @@ class WfdMICE;
 struct ChannelWatchData {
 	WfdMICE *           mice;
 	GSocketConnection * conn;
+	GIOChannel *        channel;
 };
 
 class WfdMICE {
   public:
 	WfdClient *      wfd_cli = nullptr;
 	GSocketService * server  = nullptr;
-
-	std::vector<GSocketConnection *> conns;
 
 	std::byte buffer[512];
 
