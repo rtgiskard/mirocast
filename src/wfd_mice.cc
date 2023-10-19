@@ -26,9 +26,7 @@ static bool connection_read_info(GSocketConnection * conn, std::string & addr, i
 bool WfdMICE::launch_rtsp_client(SView addr, int port) {
 
 	// TODO: init client on p2p connect
-	// . how to free it
-	// . work with glib mainloop only
-	if (wfd_cli)
+	if (!wfd_cli)
 		wfd_cli = wfd_client_new();
 
 	auto url = GstRTSPUrl{
@@ -40,11 +38,10 @@ bool WfdMICE::launch_rtsp_client(SView addr, int port) {
 
 	GstRTSPConnection * conn = nullptr;
 	gst_rtsp_connection_create(&url, &conn);
-
-	gst_rtsp_client_set_connection((GstRTSPClient *)wfd_cli, conn);
-	gst_rtsp_client_attach((GstRTSPClient *)wfd_cli, nullptr); // TODO: memory leak
-
 	gst_rtsp_connection_connect_usec(conn, 1e4);
+
+	// gst_rtsp_client_set_connection(GST_RTSP_CLIENT(wfd_cli), conn);
+	// gst_rtsp_client_attach(GST_RTSP_CLIENT(wfd_cli), nullptr); // TODO: memory leak
 
 	return true;
 }

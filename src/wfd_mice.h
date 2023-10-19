@@ -1,9 +1,9 @@
 #ifndef INCLUDE_WFD_MICE_H
 #define INCLUDE_WFD_MICE_H
 
-#include <cstdint>
 #include <vector>
 #include <gio/gio.h>
+
 #include "wfd/wfd-client.h"
 
 #include "types.h"
