@@ -45,7 +45,7 @@ class WfdMICE {
 	bool handle_r2_cmd(R2_Message * msg, GSocketConnection * conn);
 	uint read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& value);
 	void process_cmd_source_ready(R2_Message * msg, GSocketConnection * conn);
-	bool launch_rtsp_client(SView addr, int port);
+	bool launch_rtsp_connection(SView addr, int port);
 };
 
 struct MiceWatchData {

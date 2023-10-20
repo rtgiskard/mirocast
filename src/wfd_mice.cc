@@ -22,11 +22,11 @@ static bool connection_read_info(GSocketConnection * conn, std::string & addr, i
 	return true;
 }
 
-static bool on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
-                              gpointer user_data) {
+static gboolean on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
+                                  gpointer user_data) {
 	auto data   = (MiceWatchData *)user_data;
-	auto self   = data->mice;
-	auto logger = self->logger;
+	auto mice   = data->mice;
+	auto logger = data->mice->logger;
 
 	// get connection addr and port
 	std::string addr;
@@ -36,8 +36,8 @@ static bool on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
 	// TODO: what if read size larger than buffer
 	gsize     length = 0;
 	GError *  error  = nullptr;
-	GIOStatus status = g_io_channel_read_chars(channel, (gchar *)self->buffer,
-	                                           sizeof(self->buffer), &length, &error);
+	GIOStatus status = g_io_channel_read_chars(channel, (gchar *)mice->buffer,
+	                                           sizeof(mice->buffer), &length, &error);
 	if (error) {
 		logger->error("failed to read r2 cmd: {}", error->message);
 		g_error_free(error);
@@ -51,7 +51,7 @@ static bool on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
 
 	switch (status) {
 	case G_IO_STATUS_EOF:
-		logger->info("remove connection from: {}:{}", addr, port);
+		logger->info("closed connection from: {}:{}", addr, port);
 		release(data);
 		return G_SOURCE_REMOVE;
 	case G_IO_STATUS_ERROR:
@@ -62,7 +62,7 @@ static bool on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
 		logger->warn("channel read: again");
 		return G_SOURCE_CONTINUE;
 	case G_IO_STATUS_NORMAL:
-		self->process_buffer(length, data->conn);
+		mice->process_buffer(length, data->conn);
 		return G_SOURCE_CONTINUE;
 	default:
 		return G_SOURCE_CONTINUE;
@@ -71,14 +71,14 @@ static bool on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
 
 static bool on_incoming_cb(GSocketService * service, GSocketConnection * connection,
                            GObject * source_object, gpointer user_data) {
-	auto self = (WfdMICE *)user_data;
+	auto mice = (WfdMICE *)user_data;
 
 	// get addr and port
 	std::string addr;
 	int         port;
 	connection_read_info(connection, addr, port);
 
-	self->logger->info("incoming: {}:{}", addr, port);
+	mice->logger->info("incoming: {}:{}", addr, port);
 
 	// monitor socket with gio channel
 	GSocket *    socket  = g_socket_connection_get_socket(connection);
@@ -90,22 +90,23 @@ static bool on_incoming_cb(GSocketService * service, GSocketConnection * connect
 	// add to watch, ref connection to avoid auto unref after cb
 	g_object_ref(connection);
 	auto data = new MiceWatchData{
-		.mice    = self,
+		.mice    = mice,
 		.conn    = connection,
 		.channel = channel,
 	};
 
-	g_io_add_watch(channel, G_IO_IN, (GIOFunc)on_read_r2_cmd_cb, data);
+	auto condition = G_IO_IN | G_IO_HUP;
+	g_io_add_watch(channel, GIOCondition(condition), on_read_r2_cmd_cb, data);
 
 	return true;
 }
 
-WfdMICE::WfdMICE() { logger = spdlog::default_logger()->clone("wfd_mice"); }
+WfdMICE::WfdMICE() { logger = spdlog::default_logger()->clone("mice"); }
 
 WfdMICE::~WfdMICE() { detach(); }
 
 void WfdMICE::process_buffer(int length, GSocketConnection * conn) {
-	logger->trace("process buffer: len={} {}", length,
+	logger->trace("process buffer, data[{}]: {}", length,
 	              spdlog::to_hex(buffer, buffer + length));
 
 	// TODO: what if buffer has incomple message
@@ -134,10 +135,9 @@ void WfdMICE::process_buffer(int length, GSocketConnection * conn) {
 }
 
 bool WfdMICE::handle_r2_cmd(R2_Message * msg, GSocketConnection * conn) {
-	logger->debug("handle r2 cmd: {} {} {}", msg->size, msg->version, msg->cmd);
+	logger->debug("handle R2 cmd: {}, {}, {:#04x}", msg->size, msg->version, msg->cmd);
 
 	switch (msg->cmd) {
-
 	case SOURCE_READY:
 		process_cmd_source_ready(msg, conn);
 		break;
@@ -216,12 +216,12 @@ void WfdMICE::process_cmd_source_ready(R2_Message * msg, GSocketConnection * con
 		tlv_size -= size;
 	}
 
-	logger->info("peer {}: source ready", name);
-	launch_rtsp_client(conn_addr, port);
+	logger->info("peer({}, {}): source ready", name, conn_addr);
+	launch_rtsp_connection(conn_addr, port);
 }
 
-bool WfdMICE::launch_rtsp_client(SView addr, int port) {
-	logger->info("launch rtsp client: {}:{}", addr, port);
+bool WfdMICE::launch_rtsp_connection(SView addr, int port) {
+	logger->info("launch rtsp connection");
 
 	if (!rtsp_client)
 		rtsp_client = new WfdRTSP();
@@ -263,7 +263,7 @@ bool WfdMICE::attach(SView addr, int port) {
 
 	g_signal_connect(server, "incoming", G_CALLBACK(on_incoming_cb), this);
 
-	logger->info("mice on: {}:{}", addr, port);
+	logger->info("bind to: {}:{}", addr, port);
 	g_socket_service_start(server);
 
 	return true;

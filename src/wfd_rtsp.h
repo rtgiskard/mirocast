@@ -11,23 +11,20 @@
 
 class WfdRTSP {
   private:
-	GstElement * gst_elem;
-	guint        bus_watch_id;
-
-	// TODO: consider switch to GstRTSPWatch
-	GstRTSPConnection * conn;
-	gint64              timeout = 1e6; // us, timeout for rtsp connection
+	guint               bus_watch_id;
+	GstElement *        gst_elem = nullptr;
+	GstRTSPConnection * conn     = nullptr; // TODO: consider switch to GstRTSPWatch
+	gint64              timeout  = 1e6;     // us, timeout for rtsp connection
 
   public:
-	std::shared_ptr<spdlog::logger> logger;
-
-	std::byte   buffer[512];
-	WfdClient * wfd_cli = nullptr;
-
 	WfdRTSP();
 	~WfdRTSP();
 
-	bool connect(SView addr = "0.0.0.0", int port = 7250);
+	std::byte buffer[1024];
+
+	std::shared_ptr<spdlog::logger> logger;
+
+	bool connect(SView addr, int port);
 	bool disconnect();
 
 	bool read_message();
