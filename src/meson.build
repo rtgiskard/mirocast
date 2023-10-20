@@ -2,7 +2,6 @@ src = files([
   'args.cc',
   'config.cc',
   'dbus.cc',
-  'handler.cc',
   'log.cc',
   'main.cc',
   'mdns.cc',

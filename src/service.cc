@@ -1,6 +1,5 @@
 #include <glib-unix.h>
 
-#include "handler.h"
 #include "service.h"
 #include "wfd_p2p.h"
 
@@ -25,9 +24,30 @@ bool MrService::is_running() {
 }
 
 bool MrService::attach_signal_handler(std::vector<int> signals) {
+	// data wrapper for cb
+	struct SignalData {
+		int         sig;
+		MrService * service;
+	};
+
+	// the cb handler
+	auto on_signal_cb = [](void * data) {
+		assert(data != nullptr);
+		auto sd = static_cast<SignalData *>(data);
+
+		if (sd->service->is_running()) {
+			sd->service->logger->info("get signal: {}({})", strsignal(sd->sig), sd->sig);
+			sd->service->exit();
+		}
+
+		delete sd;
+		return G_SOURCE_REMOVE;
+	};
+
+	// attach handler
 	for (auto sig : signals) {
-		auto ud = new SigData{.sig = sig, .service = this};
-		g_unix_signal_add(sig, service_on_signal, ud);
+		auto data = new SignalData{.sig = sig, .service = this};
+		g_unix_signal_add(sig, on_signal_cb, data);
 	}
 
 	return true;
@@ -79,8 +99,18 @@ int MrService::test() {
 	mdns.test();
 	wfd_p2p.test();
 
+	// the timeout callback handler
+	auto on_timeout_exit = [](void * data) {
+		assert(data != nullptr);
+		auto service = static_cast<MrService *>(data);
+
+		service->logger->info("on service timeout exit");
+		service->exit();
+		return G_SOURCE_REMOVE;
+	};
+
 	// exit after 2s
-	g_timeout_add(2000, service_timeout_exit, this);
+	g_timeout_add(2000, on_timeout_exit, this);
 
 	// run event loop once, wait ev with timeout 2s
 	g_main_loop_run(loop);
