@@ -1,8 +1,16 @@
 #include "wfd_rtsp.h"
+#include "gst/rtsp/gstrtspconnection.h"
+
+static void on_rtsp_watch(GIOChannel * channel, GIOCondition condition, gpointer user_data) {
+	// handle rtsp connection stream
+}
 
 WfdRTSP::WfdRTSP() {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("wfd_rtsp");
+
+	// init gstreamer for gstreamer rtsp
+	gst_init(nullptr, nullptr); // TODO: memory leak
 }
 
 WfdRTSP::~WfdRTSP() {
@@ -12,12 +20,39 @@ WfdRTSP::~WfdRTSP() {
 		g_source_remove(bus_watch_id);
 		gst_object_unref(gst_elem);
 	}
-}
 
-static void on_recv_message() {}
+	if (wfd_cli) {
+		g_object_unref(wfd_cli);
+		wfd_cli = nullptr;
+	}
+}
 
 bool WfdRTSP::connect(SView addr, int port) {
 	// TODO: connect to rtsp control port of the source and negotiate
+	logger->info("rtsp connect to {}:{} ..", addr, port);
+
+	auto url = GstRTSPUrl{
+		.transports = GST_RTSP_LOWER_TRANS_TCP, // ref: MICE spec: 3.1.5.3
+		.family     = GST_RTSP_FAM_INET,
+		.host       = (gchar *)addr.data(),
+		.port       = (guint16)port,
+	};
+
+	gst_rtsp_connection_create(&url, &conn);
+	gst_rtsp_connection_connect_usec(conn, timeout);
+
+	// if (!wfd_cli)
+	//  wfd_cli = wfd_client_new();
+	//
+	// gst_rtsp_client_set_connection(GST_RTSP_CLIENT(wfd_cli), conn);
+	// gst_rtsp_client_attach(GST_RTSP_CLIENT(wfd_cli), nullptr); // TODO: memory leak
+	GSocket *    socket  = gst_rtsp_connection_get_read_socket(conn);
+	GIOChannel * channel = g_io_channel_unix_new(g_socket_get_fd(socket));
+
+	g_io_channel_set_encoding(channel, nullptr, nullptr);
+
+	auto data = new RtspWatchData{.rtsp = this, .channel = channel};
+	g_io_add_watch(channel, G_IO_IN, (GIOFunc)on_rtsp_watch, data);
 
 	return true;
 }
@@ -26,6 +61,23 @@ bool WfdRTSP::disconnect() {
 	if (gst_elem)
 		stop_player();
 
+	if (conn) {
+		gst_rtsp_connection_free(conn);
+		conn = nullptr;
+	}
+
+	return true;
+}
+
+bool WfdRTSP::read_message() {
+	// TODO: read message
+	gst_rtsp_connection_receive_usec(conn, nullptr, timeout);
+	return true;
+}
+
+bool WfdRTSP::send_message() {
+	// TODO: send message
+	gst_rtsp_connection_send_usec(conn, nullptr, timeout);
 	return true;
 }
 

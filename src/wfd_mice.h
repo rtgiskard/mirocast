@@ -8,6 +8,7 @@
 
 #include "types.h"
 #include "log.h"
+#include "wfd_rtsp.h"
 
 struct R2_Message {
 	uint16_t    size;
@@ -25,22 +26,14 @@ enum R2_CMD_Type {
 	PIN_RESPONSE,
 };
 
-class WfdMICE;
-
-struct ChannelWatchData {
-	WfdMICE *           mice;
-	GSocketConnection * conn;
-	GIOChannel *        channel;
-};
-
 class WfdMICE {
   public:
-	WfdClient *      wfd_cli = nullptr;
-	GSocketService * server  = nullptr;
-
-	std::byte buffer[512];
-
 	std::shared_ptr<spdlog::logger> logger;
+
+	GSocketService * server = nullptr;
+	std::byte        buffer[512];
+
+	WfdRTSP * rtsp_client = nullptr;
 
 	WfdMICE();
 	~WfdMICE();
@@ -48,18 +41,17 @@ class WfdMICE {
 	bool attach(SView addr = "0.0.0.0", int port = 7250);
 	void detach();
 
-	bool launch_rtsp_client(SView addr, int port);
+	void process_buffer(int length, GSocketConnection * conn);
 	bool handle_r2_cmd(R2_Message * msg, GSocketConnection * conn);
 	uint read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& value);
-	void on_cmd_source_ready(R2_Message * msg, GSocketConnection * conn);
+	void process_cmd_source_ready(R2_Message * msg, GSocketConnection * conn);
+	bool launch_rtsp_client(SView addr, int port);
+};
 
-	static bool on_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
-	                         gpointer user_data);
-	static bool on_incoming_cb(GSocketService * service, GSocketConnection * connection,
-	                           GObject * source_object, gpointer user_data);
-
-	// convert buffer data to message struct in place with respect to the endian
-	static bool message_from_buffer_in_place(std::byte * ptr);
+struct MiceWatchData {
+	WfdMICE *           mice;
+	GSocketConnection * conn;
+	GIOChannel *        channel;
 };
 
 #endif

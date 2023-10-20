@@ -14,6 +14,10 @@ class WfdRTSP {
 	GstElement * gst_elem;
 	guint        bus_watch_id;
 
+	// TODO: consider switch to GstRTSPWatch
+	GstRTSPConnection * conn;
+	gint64              timeout = 1e6; // us, timeout for rtsp connection
+
   public:
 	std::shared_ptr<spdlog::logger> logger;
 
@@ -26,11 +30,16 @@ class WfdRTSP {
 	bool connect(SView addr = "0.0.0.0", int port = 7250);
 	bool disconnect();
 
-	bool launch_player(SView url);
-	bool stop_player();
-
 	bool read_message();
 	bool send_message();
+
+	bool launch_player(SView url);
+	bool stop_player();
+};
+
+struct RtspWatchData {
+	WfdRTSP *    rtsp;
+	GIOChannel * channel;
 };
 
 #endif
