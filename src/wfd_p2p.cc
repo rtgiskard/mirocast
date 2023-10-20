@@ -119,7 +119,7 @@ bool WfdP2P::start() {
 
 	dbus->setup_p2p(conf);
 
-	// TODO: mice listen bind
+	// mice listen bind
 	mice->attach();
 
 	return true;

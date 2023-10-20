@@ -13,6 +13,9 @@ int main(int argc, char ** argv) {
 
 	logger->info("== PID: {}", getpid());
 
+	// init gstreamer for rtsp
+	gst_init(nullptr, nullptr); // TODO: memory leak
+
 	auto service = MrService(config.service);
 
 	switch (config.op) {
