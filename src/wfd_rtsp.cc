@@ -1,6 +1,8 @@
+#include "spdlog/fmt/bin_to_hex.h"
+
 #include "wfd_rtsp.h"
 
-static gboolean on_rtsp_read_cb(GIOChannel * channel, GIOCondition condition,
+static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
                                 gpointer user_data) {
 	auto data   = (RtspWatchData *)user_data;
 	auto rtsp   = data->rtsp;
@@ -10,9 +12,18 @@ static gboolean on_rtsp_read_cb(GIOChannel * channel, GIOCondition condition,
 	// . parse message
 	// . answer
 
-	logger->debug("on read: condition: {}", int(condition));
+	// try to read as rtsp message
+	GstRTSPMessage message = {};
+	if (rtsp->recv_message(&message)) {
+		logger->info("recv message");
+		return G_SOURCE_CONTINUE;
+	}
+
+	// fallback to the low level socket read
+	logger->debug("failed to recv message, fallback to socket read");
 
 	// TODO: what if read size larger than buffer
+
 	gsize     length = 0;
 	GError *  error  = nullptr;
 	GIOStatus status = g_io_channel_read_chars(channel, (gchar *)rtsp->buffer,
@@ -41,6 +52,8 @@ static gboolean on_rtsp_read_cb(GIOChannel * channel, GIOCondition condition,
 		logger->warn("channel read: again");
 		return G_SOURCE_CONTINUE;
 	case G_IO_STATUS_NORMAL:
+		logger->warn("read bytes on recv message: {}",
+		             spdlog::to_hex(rtsp->buffer, rtsp->buffer + length));
 		return G_SOURCE_CONTINUE;
 	default:
 		return G_SOURCE_CONTINUE;
@@ -100,7 +113,7 @@ bool WfdRTSP::connect(SView addr, int port) {
 	};
 
 	auto condition = G_IO_IN | G_IO_HUP;
-	g_io_add_watch(channel, GIOCondition(condition), on_rtsp_read_cb, data);
+	g_io_add_watch(channel, GIOCondition(condition), on_rtsp_recv_cb, data);
 
 	return true;
 }
@@ -117,16 +130,24 @@ bool WfdRTSP::disconnect() {
 	return true;
 }
 
-bool WfdRTSP::read_message() {
-	// TODO: read message
-	gst_rtsp_connection_receive_usec(conn, nullptr, timeout);
-	return true;
+bool WfdRTSP::recv_message(GstRTSPMessage * message) {
+	GstRTSPResult result = gst_rtsp_connection_receive_usec(conn, message, timeout);
+	switch (result) {
+	case GST_RTSP_OK:
+		return true;
+	default:
+		return false;
+	}
 }
 
-bool WfdRTSP::send_message() {
-	// TODO: send message
-	gst_rtsp_connection_send_usec(conn, nullptr, timeout);
-	return true;
+bool WfdRTSP::send_message(GstRTSPMessage * message) {
+	GstRTSPResult result = gst_rtsp_connection_send_usec(conn, message, timeout);
+	switch (result) {
+	case GST_RTSP_OK:
+		return true;
+	default:
+		return false;
+	}
 }
 
 /* gstreamer player */

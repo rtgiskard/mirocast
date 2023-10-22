@@ -21,15 +21,15 @@ class WfdRTSP {
 	WfdRTSP();
 	~WfdRTSP();
 
-	std::byte buffer[1024];
+	std::byte buffer[256]; // this buffer is only for exceptions
 
 	std::shared_ptr<spdlog::logger> logger;
 
 	bool connect(SView addr, int port);
 	bool disconnect();
 
-	bool read_message();
-	bool send_message();
+	bool recv_message(GstRTSPMessage * message);
+	bool send_message(GstRTSPMessage * message);
 
 	bool launch_player(SView url);
 	bool stop_player();
