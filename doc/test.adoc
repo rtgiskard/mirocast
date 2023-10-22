@@ -1,0 +1,19 @@
+== issues log
+
+	# gnome-network-display:
+	> (...): Gnd-ERROR **: ...: GStreamer element "pipewiresrc" could not be created!:
+	> install: gst-plugin-pipewire
+
+== test with external player:
+
+	# audio only
+	gst-launch-1.0 -v udpsrc port=7236 caps="application/x-rtp, media=video" ! \
+		rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! \
+		queue max-size-buffers=0 max-size-time=0 ! h264parse ! \
+		avdec_h264 ! videoconvert ! autovideosink
+
+	# mpv a/v
+	mpv --profile=low-latency --osc=no --rtsp-transport=udp rtp://127.0.0.1:7236/wfd1.0/streamid=0
+
+	# ffplay a/v
+	ffplay udp://127.0.0.1:7236/wfd1.0/streamid=0
