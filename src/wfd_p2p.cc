@@ -13,9 +13,6 @@ WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 }
 
 WfdP2P::~WfdP2P() {
-	if (mice)
-		delete mice;
-
 	if (nm_cli)
 		g_object_unref(nm_cli);
 }
@@ -49,9 +46,6 @@ bool WfdP2P::init(const ServiceSettings & settings) {
 		logger->error("nm daemon not running");
 		return false;
 	}
-
-	mice = new WfdMICE();
-	assert(mice);
 
 	state = WFD_P2P_READY;
 
@@ -119,9 +113,6 @@ bool WfdP2P::start() {
 
 	dbus->setup_p2p(conf);
 
-	// mice listen bind
-	mice->attach();
-
 	return true;
 }
 
@@ -130,9 +121,6 @@ bool WfdP2P::stop() {
 		disconnect();
 
 	dbus->wpas_p2p_reset_IE();
-
-	if (mice)
-		mice->detach();
 
 	return true;
 }

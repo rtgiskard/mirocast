@@ -21,7 +21,6 @@ class WfdP2P {
   private:
 	DbusUtils * dbus   = nullptr; // external reference
 	NMClient *  nm_cli = nullptr;
-	WfdMICE *   mice   = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
 

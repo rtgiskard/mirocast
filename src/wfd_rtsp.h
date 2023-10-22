@@ -4,7 +4,8 @@
 #include <vector>
 #include <gio/gio.h>
 
-#include "wfd/wfd-client.h"
+#include <gst/gst.h>
+#include <gst/rtsp/gstrtsp.h>
 
 #include "types.h"
 #include "log.h"

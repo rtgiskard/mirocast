@@ -81,8 +81,11 @@ int MrService::run() {
 	// load dbus proxies
 	dbus.load_proxies();
 
-	// start
+	// setup wifi p2p related
 	wfd_p2p.start();
+
+	// mice listen bind
+	mice.attach();
 
 	// run the event loop
 	g_main_loop_run(loop);
@@ -123,6 +126,10 @@ bool MrService::exit() {
 	if (!loop)
 		return true;
 
+	// detach mice service
+	mice.detach();
+
+	// reset wfd p2p related
 	wfd_p2p.stop();
 
 	// free mdns before event

@@ -8,6 +8,7 @@
 #include "dbus.h"
 #include "mdns.h"
 #include "wfd_p2p.h"
+#include "wfd_mice.h"
 
 class MrService {
   private:
@@ -15,7 +16,9 @@ class MrService {
 
 	DbusUtils dbus;
 	MDnsUtils mdns;
-	WfdP2P    wfd_p2p;
+
+	WfdP2P  wfd_p2p;
+	WfdMICE mice;
 
 	GMainLoop * loop = nullptr;
 
