@@ -26,12 +26,8 @@ DbusUtils::DbusUtils() {
 }
 
 DbusUtils::~DbusUtils() {
-	if (!bus) {
+	if (bus)
 		detach();
-
-		g_object_unref(bus);
-		bus = nullptr;
-	}
 }
 
 bool DbusUtils::init() {
@@ -122,6 +118,9 @@ bool DbusUtils::detach() {
 		logger->error("failed to close connection: {}", err->message);
 		g_error_free(err);
 	}
+
+	g_object_unref(bus);
+	bus = nullptr;
 
 	return true;
 }
