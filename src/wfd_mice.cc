@@ -164,8 +164,17 @@ uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& val
 			gchar * name =
 				g_utf16_to_utf8((gunichar2 *)(ptr + 3), length / 2, &r_ct, &w_ct, nullptr);
 
+			// detect and remove BOM for utf8
+			int BOM[] = {0xEF, 0xBB, 0xBE};
+
+			auto s = name;
+			if (std::strncmp(name, (char *)BOM, 3)) {
+				s    += 3;
+				w_ct -= 3;
+			}
+
 			value = new char[w_ct + 1];
-			memcpy(value, name, w_ct);
+			memcpy(value, s, w_ct);
 			((char *)value)[w_ct] = '\0';
 
 			g_free(name);
