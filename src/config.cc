@@ -42,6 +42,10 @@ bool Config::load(SView path) {
 	service.port   = tbl["service"]["port"].value_or(service.port);
 	service.player = tbl["service"]["player"].value_or(service.player);
 
+	service.vcodec    = tbl["service"]["vcodec"].value_or(service.vcodec);
+	service.acodec    = tbl["service"]["acodec"].value_or(service.acodec);
+	service.uibc_caps = tbl["service"]["uibc_caps"].value_or(service.uibc_caps);
+
 	return true;
 }
 
@@ -58,9 +62,12 @@ void Config::dump(SView path) {
 	};
 
 	auto tbl_service = toml::table{
-		{"name",   service.name  },
-		{"player", service.player},
-		{"port",   service.port  },
+		{"name",      service.name     },
+        {"player",    service.player   },
+		{"port",      service.port     },
+        {"vcodec",    service.vcodec   },
+		{"acodec",    service.acodec   },
+        {"uibc_caps", service.uibc_caps},
 	};
 
 	auto tbl = toml::table{

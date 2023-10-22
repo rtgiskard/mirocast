@@ -6,7 +6,7 @@
 // signals to handle
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGHUP};
 
-MrService::MrService(ServiceSettings conf) : conf(conf), wfd_p2p{&dbus} {
+MrService::MrService(ServiceSettings conf) : conf(conf), wfd_p2p{&dbus}, mice(&conf) {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("service");
 }

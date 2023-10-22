@@ -4,6 +4,7 @@
 #include <vector>
 #include <gio/gio.h>
 
+#include "config.h"
 #include "types.h"
 #include "log.h"
 #include "wfd_rtsp.h"
@@ -28,12 +29,13 @@ class WfdMICE {
   public:
 	std::shared_ptr<spdlog::logger> logger;
 
-	GSocketService * server = nullptr;
-	std::byte        buffer[512];
+	ServiceSettings * settings = nullptr;
+	GSocketService *  server   = nullptr;
+	std::byte         buffer[512];
 
 	WfdRTSP * rtsp_client = nullptr;
 
-	WfdMICE();
+	WfdMICE(ServiceSettings * settings);
 	~WfdMICE();
 
 	bool attach(SView addr = "0.0.0.0", int port = 7250);

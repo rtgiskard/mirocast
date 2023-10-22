@@ -101,7 +101,9 @@ static bool on_incoming_cb(GSocketService * service, GSocketConnection * connect
 	return true;
 }
 
-WfdMICE::WfdMICE() { logger = spdlog::default_logger()->clone("mice"); }
+WfdMICE::WfdMICE(ServiceSettings * settings) : settings(settings) {
+	logger = spdlog::default_logger()->clone("mice");
+}
 
 WfdMICE::~WfdMICE() { detach(); }
 
@@ -232,8 +234,10 @@ void WfdMICE::process_cmd_source_ready(R2_Message * msg, GSocketConnection * con
 bool WfdMICE::launch_rtsp_connection(SView addr, int port) {
 	logger->info("launch rtsp connection");
 
-	if (!rtsp_client)
+	if (!rtsp_client) {
 		rtsp_client = new WfdRTSP();
+		rtsp_client->load_settings(settings);
+	}
 
 	rtsp_client->connect(addr, port);
 

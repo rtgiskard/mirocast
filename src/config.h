@@ -14,9 +14,14 @@ enum Operation {
 };
 
 struct ServiceSettings {
-	std::string name   = "";   // wfd name, leave empty to use hostname
-	std::string player = "";   // external player for rtsp stream if set
-	int         port   = 7236; // leave 0 to use default rtsp port
+	std::string name   = ""; // wfd name, leave empty to use hostname
+	std::string player = ""; // external player for rtsp stream if set
+
+	int port = 7236; // leave 0 to use default rtsp port
+
+	std::string acodec    = "";
+	std::string vcodec    = "";
+	std::string uibc_caps = "";
 };
 
 struct LogSettings {
