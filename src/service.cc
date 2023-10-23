@@ -68,6 +68,8 @@ bool MrService::init() {
 	mdns = new MDnsUtils();
 	mdns->init(settings);
 
+	mice = new WfdMICE(settings);
+
 	if (!settings->no_p2p) {
 		dbus = new DbusUtils();
 		dbus->init();
