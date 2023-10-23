@@ -6,7 +6,7 @@
 // signals to handle
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGHUP};
 
-MrService::MrService(ServiceSettings conf) : conf(conf), wfd_p2p{&dbus}, mice(&conf) {
+MrService::MrService(ServiceSettings * s) : settings(s) {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("service");
 }
@@ -65,9 +65,16 @@ bool MrService::init() {
 
 	attach_signal_handler(SIGNALS);
 
-	dbus.init();
-	mdns.init(conf);
-	wfd_p2p.init(conf);
+	mdns = new MDnsUtils();
+	mdns->init(settings);
+
+	if (!settings->no_p2p) {
+		dbus = new DbusUtils();
+		dbus->init();
+
+		wfd_p2p = new WfdP2P(dbus);
+		wfd_p2p->init(settings);
+	}
 
 	return true;
 }
@@ -78,14 +85,16 @@ int MrService::run() {
 	if (is_running())
 		return 0;
 
-	// load dbus proxies
-	dbus.load_proxies();
+	if (!settings->no_p2p) {
+		// load dbus proxies
+		dbus->load_proxies();
 
-	// setup wifi p2p related
-	wfd_p2p.start();
+		// setup wifi p2p related
+		wfd_p2p->start();
+	}
 
 	// mice listen bind
-	mice.attach();
+	mice->attach();
 
 	// run the event loop
 	g_main_loop_run(loop);
@@ -95,12 +104,19 @@ int MrService::run() {
 int MrService::test() {
 	logger->debug(">> test ..");
 
-	dbus.load_proxies();
-	wfd_p2p.start();
+	// prepare
+	if (dbus)
+		dbus->load_proxies();
+	if (wfd_p2p)
+		wfd_p2p->start();
 
-	dbus.test();
-	mdns.test();
-	wfd_p2p.test();
+	// test
+	if (dbus)
+		dbus->test();
+	if (mdns)
+		mdns->test();
+	if (wfd_p2p)
+		wfd_p2p->test();
 
 	// the timeout callback handler
 	auto on_timeout_exit = [](void * data) {
@@ -126,17 +142,28 @@ bool MrService::exit() {
 	if (!loop)
 		return true;
 
-	// detach mice service
-	mice.detach();
+	if (mice) {
+		// detach mice service
+		mice->detach();
+	}
 
-	// reset wfd p2p related
-	wfd_p2p.stop();
+	if (mdns) {
+		// free mdns before evpoll/loop
+		mdns->free_client();
+		delete mdns;
+	}
 
-	// free mdns before event
-	mdns.free_client();
+	if (wfd_p2p) {
+		// reset wfd p2p related
+		wfd_p2p->stop();
+		delete wfd_p2p;
+	}
 
-	// dbus detach first
-	dbus.detach();
+	if (dbus) {
+		// dbus detach first
+		dbus->detach();
+		delete dbus;
+	}
 
 	// stop the loop
 	g_main_loop_quit(loop);

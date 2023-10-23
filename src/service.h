@@ -12,13 +12,13 @@
 
 class MrService {
   private:
-	ServiceSettings conf;
+	ServiceSettings * settings;
 
-	DbusUtils dbus;
-	MDnsUtils mdns;
+	DbusUtils * dbus    = nullptr;
+	WfdP2P *    wfd_p2p = nullptr;
 
-	WfdP2P  wfd_p2p;
-	WfdMICE mice;
+	MDnsUtils * mdns = nullptr;
+	WfdMICE *   mice = nullptr;
 
 	GMainLoop * loop = nullptr;
 
@@ -27,7 +27,7 @@ class MrService {
   public:
 	std::shared_ptr<spdlog::logger> logger;
 
-	MrService(ServiceSettings conf);
+	MrService(ServiceSettings * s);
 	~MrService();
 
 	bool init();

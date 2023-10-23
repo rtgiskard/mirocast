@@ -16,7 +16,7 @@ int main(int argc, char ** argv) {
 	// init gstreamer for rtsp
 	gst_init(nullptr, nullptr); // TODO: memory leak
 
-	auto service = MrService(config.service);
+	auto service = MrService(&config.service);
 
 	switch (config.op) {
 	case OP_RUN:
