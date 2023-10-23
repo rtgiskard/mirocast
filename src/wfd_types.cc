@@ -136,7 +136,7 @@ WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
 
 	std::byte * ptr = el->body;
 	set_and_move_to_be(ptr, info);                       // fill the device info field
-	set_and_move_to_be<uint16_t>(ptr, conf->port);       // tcp port to listen for rtsp
+	set_and_move_to_be<uint16_t>(ptr, 0);                // this is sink, not the source
 	set_and_move_to_be<uint16_t>(ptr, conf->throughput); // throughput: 1000 Mbps
 
 	return el;
@@ -198,7 +198,6 @@ WfdSubElement * gen_el_ext_caps() {
 
 	auto info = ExtendedCapabilityField{
 		.uibc    = 0b1, // +uibc
-		.prefer  = 0b1, // +prefer
 		.standby = 0b1, // +standby
 	};
 

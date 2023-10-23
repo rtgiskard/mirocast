@@ -14,7 +14,6 @@ enum CoupledStatus {
 
 struct P2PDevConfig {
 	std::string name;
-	int         port;
 
 	int                      throughput;
 	std::vector<std::byte *> bssids;   // ap/go bssid
