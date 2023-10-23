@@ -13,15 +13,22 @@ enum Operation {
 	OP_DUMP_CONFIG,
 };
 
-struct ServiceSettings {
-	std::string name   = ""; // wfd name, leave empty to use hostname
-	std::string player = ""; // external player for rtsp stream if set
-
-	int port = 7236; // leave 0 to use default rtsp port
-
+struct RtspSettings {
 	std::string acodec    = "";
 	std::string vcodec    = "";
 	std::string uibc_caps = "";
+};
+
+struct ServiceSettings {
+	std::string name = ""; // wfd name, leave empty to use hostname
+
+	int  rtp_port  = 7236; // udp port for renderer to attach to play rtp stream
+	int  mice_port = 7250; // mice tcp control port, should be 7250
+	bool no_p2p    = true; // disable wifi p2p
+
+	std::string renderer = ""; // cmd to render the media stream instead when set
+
+	RtspSettings rtsp; // rtsp params
 };
 
 struct LogSettings {

@@ -38,13 +38,16 @@ bool Config::load(SView path) {
 	log.flush_interval = tbl["log"]["flush_interval"].value_or(1);
 	log.sync           = tbl["log"]["sync"].value_or(true);
 
-	service.name   = tbl["service"]["name"].value_or(service.name);
-	service.port   = tbl["service"]["port"].value_or(service.port);
-	service.player = tbl["service"]["player"].value_or(service.player);
+	service.name      = tbl["service"]["name"].value_or(service.name);
+	service.rtp_port  = tbl["service"]["rtp_port"].value_or(service.rtp_port);
+	service.mice_port = tbl["service"]["mice_port"].value_or(service.mice_port);
+	service.no_p2p    = tbl["service"]["no_p2p"].value_or(service.no_p2p);
+	service.renderer  = tbl["service"]["renderer"].value_or(service.renderer);
 
-	service.vcodec    = tbl["service"]["vcodec"].value_or(service.vcodec);
-	service.acodec    = tbl["service"]["acodec"].value_or(service.acodec);
-	service.uibc_caps = tbl["service"]["uibc_caps"].value_or(service.uibc_caps);
+	service.rtsp.vcodec = tbl["service"]["rtsp"]["vcodec"].value_or(service.rtsp.vcodec);
+	service.rtsp.acodec = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
+	service.rtsp.uibc_caps =
+		tbl["service"]["rtsp"]["uibc_caps"].value_or(service.rtsp.uibc_caps);
 
 	return true;
 }
@@ -61,13 +64,19 @@ void Config::dump(SView path) {
 		{"pattern",        log.pattern       },
 	};
 
+	auto tbl_rtsp = toml::table{
+		{"acodec",    service.rtsp.acodec   },
+		{"vcodec",    service.rtsp.vcodec   },
+		{"uibc_caps", service.rtsp.uibc_caps},
+	};
+
 	auto tbl_service = toml::table{
 		{"name",      service.name     },
-        {"player",    service.player   },
-		{"port",      service.port     },
-        {"vcodec",    service.vcodec   },
-		{"acodec",    service.acodec   },
-        {"uibc_caps", service.uibc_caps},
+        {"renderer",  service.renderer },
+		{"rtp_port",  service.rtp_port },
+        {"mice_port", service.mice_port},
+		{"no_p2p",    service.no_p2p   },
+        {"rtsp",      tbl_rtsp         },
 	};
 
 	auto tbl = toml::table{
@@ -118,7 +127,7 @@ Config get_config_with_args(argparse::ArgumentParser & parser) {
 		config.log.level_term = parser.get<std::string>("--log-level");
 
 	if (parser.is_used("--port"))
-		config.service.port = parser.get<int>("port");
+		config.service.rtp_port = parser.get<int>("port");
 
 	return config;
 }
