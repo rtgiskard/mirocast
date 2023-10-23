@@ -33,7 +33,7 @@ bool WfdRTSP::msg_response_M3_params(GstRTSPMessage * message) {
 	                               gst_rtsp_status_as_text(GST_RTSP_STS_OK), message);
 
 	// TODO: M3 params generation
-	//auto body_str = msg_M3_gen_params_body_fixed();
+	// auto body_str = msg_M3_gen_params_body_fixed();
 	auto body_str = msg_M3_gen_params_body();
 
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CONTENT_TYPE, "text/parameters");
@@ -59,7 +59,7 @@ bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_request(&msg, GST_RTSP_SETUP, msg_info.presentation_url.data());
 
-	auto transport = fmt::format("RTP/AVP/UDP;unicast;client_port={}", rtp_port);
+	auto transport = fmt::format("RTP/AVP/UDP;unicast;client_port={}", settings->rtp_port);
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_TRANSPORT, transport.data());
 
 	auto res = send_message(&msg);
@@ -105,14 +105,15 @@ std::string WfdRTSP::msg_M6_get_session_id(GstRTSPMessage * message) {
 
 std::string WfdRTSP::msg_M3_gen_params_body_fixed() {
 	// FIXME: str cat
-	logger->debug("vcodec: {}", vcodec);
-	logger->debug("acodec: {}", acodec);
+	logger->debug("vcodec: {}", settings->rtsp.vcodec);
+	logger->debug("acodec: {}", settings->rtsp.acodec);
+
 	return fmt::format("wfd_video_formats: {}\r\n"
 	                   "wfd_audio_codecs: {}\r\n"
 	                   "wfd_presentation_URL: {} none\r\n"
 	                   "wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n",
-	                   vcodec.data(), acodec.data(), msg_info.presentation_url.data(),
-	                   rtp_port, 0);
+	                   settings->rtsp.vcodec.data(), settings->rtsp.acodec.data(),
+	                   msg_info.presentation_url.data(), settings->rtp_port, 0);
 }
 
 std::string WfdRTSP::msg_M3_gen_params_body() {
@@ -122,12 +123,13 @@ std::string WfdRTSP::msg_M3_gen_params_body() {
 		params->selected_codec, params->selected_resolution);
 	g_autofree gchar * audio_descr = wfd_audio_get_descriptor(params->selected_audio_codec);
 
-	std::string body_str = fmt::format(
-		"wfd_video_formats: {}\r\n"
-		"wfd_audio_codecs: {}\r\n"
-		"wfd_presentation_URL: {} none\r\n"
-		"wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n",
-		resolution_descr, audio_descr, msg_info.presentation_url.data(), rtp_port, 0);
+	std::string body_str =
+		fmt::format("wfd_video_formats: {}\r\n"
+	                "wfd_audio_codecs: {}\r\n"
+	                "wfd_presentation_URL: {} none\r\n"
+	                "wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n",
+	                resolution_descr, audio_descr, msg_info.presentation_url.data(),
+	                settings->rtp_port, 0);
 
 	wfd_params_free(params);
 

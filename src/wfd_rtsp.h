@@ -37,10 +37,7 @@ class WfdRTSP {
 	GstElement * gst_elem = nullptr;
 
 	// load from service settings
-	guint       rtp_port  = 0;
-	std::string vcodec    = "";
-	std::string acodec    = "";
-	std::string uibc_caps = "";
+	ServiceSettings * settings = nullptr;
 
 	gint64 timeout = 1e6; // us, timeout for rtsp connection
 
@@ -48,15 +45,13 @@ class WfdRTSP {
 	RtspMsgInfo msg_info = {};      // info from response during negotiate
 
   public:
-	WfdRTSP();
+	WfdRTSP(ServiceSettings * s);
 	~WfdRTSP();
 
 	GstRTSPConnection * conn = nullptr; // TODO: consider switch to GstRTSPWatch
 	std::byte           buffer[256];    // this buffer is only for exceptions
 
 	std::shared_ptr<spdlog::logger> logger;
-
-	void load_settings(const ServiceSettings * settings);
 
 	bool connect(SView addr, int port);
 	bool disconnect();
@@ -81,8 +76,8 @@ class WfdRTSP {
 	std::string msg_M4_get_presentation_url(GstRTSPMessage * message);
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
 
-	bool launch_player(SView url);
-	bool stop_player();
+	bool launch_renderer();
+	bool stop_renderer();
 };
 
 struct RtspWatchData {
