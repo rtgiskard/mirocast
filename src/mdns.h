@@ -24,7 +24,7 @@ class MDnsUtils {
 	AvahiGLibPoll *   gpoll = nullptr;
 	AvahiEntryGroup * group = nullptr;
 
-	bool register_service();
+	bool register_service(AvahiClient * cli);
 	bool setup_browser();
 
 	bool init(ServiceSettings * s);

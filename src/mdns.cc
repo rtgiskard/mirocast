@@ -30,7 +30,7 @@ static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void 
 			avahi_free(alt_name);
 		}
 		avahi_entry_group_reset(mdns->group);
-		mdns->register_service();
+		mdns->register_service(mdns->cli);
 		break;
 	case AVAHI_ENTRY_GROUP_FAILURE:
 		logger->error("entry group: FAILURE({})", (int)s);
@@ -51,7 +51,7 @@ static void on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d)
 	switch (s) {
 	case AVAHI_CLIENT_S_RUNNING: // register service entry
 		logger->debug("client: S_RUNNING({})", (int)s);
-		mdns->register_service();
+		mdns->register_service(cli);
 		break;
 	case AVAHI_CLIENT_FAILURE: // handle failure or deamon restart
 
@@ -158,7 +158,7 @@ bool MDnsUtils::free_client() {
 	return true;
 }
 
-bool MDnsUtils::register_service() {
+bool MDnsUtils::register_service(AvahiClient * cli) {
 	logger->info("register service");
 
 	if (!group) {
@@ -197,7 +197,7 @@ bool MDnsUtils::register_service() {
 			avahi_free(alt_name);
 			logger->info("use alternative name: {}", settings->name);
 			avahi_entry_group_reset(group);
-			return register_service();
+			return register_service(cli);
 		}
 
 		logger->error("entry group register: {}", avahi_strerror(ret));
