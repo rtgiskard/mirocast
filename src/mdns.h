@@ -11,28 +11,23 @@
 #include "config.h"
 
 class MDnsUtils {
-  private:
-	std::shared_ptr<spdlog::logger> logger;
-
   public:
 	MDnsUtils();
 	~MDnsUtils();
 
+	std::shared_ptr<spdlog::logger> logger;
+
+	ServiceSettings * settings = nullptr;
+
 	// avahi client over dbus
-	static AvahiClient *     cli;
-	static AvahiGLibPoll *   gpoll;
-	static AvahiEntryGroup * group;
+	AvahiClient *     cli   = nullptr;
+	AvahiGLibPoll *   gpoll = nullptr;
+	AvahiEntryGroup * group = nullptr;
 
-	static std::string name;
-	static int         port;
+	bool register_service();
+	bool setup_browser();
 
-	static void on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d);
-	static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void * d);
-
-	static bool register_service(MDnsUtils * mdns, AvahiClient * cli);
-	static bool setup_browser(MDnsUtils * mdns);
-
-	bool init(ServiceSettings conf);
+	bool init(ServiceSettings * s);
 	bool free_client();
 
 	bool test();

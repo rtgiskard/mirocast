@@ -19,10 +19,10 @@ enum WfdP2PState {
 
 class WfdP2P {
   private:
+	std::shared_ptr<spdlog::logger> logger;
+
 	DbusUtils * dbus   = nullptr; // external reference
 	NMClient *  nm_cli = nullptr;
-
-	std::shared_ptr<spdlog::logger> logger;
 
 	P2PDevConfig conf;
 	WfdP2PState  state;
@@ -31,9 +31,9 @@ class WfdP2P {
 	WfdP2P(DbusUtils * dbus);
 	~WfdP2P();
 
-	void load_settings(const ServiceSettings & settings);
+	void load_settings(const ServiceSettings * settings);
 
-	bool init(const ServiceSettings & settings);
+	bool init(const ServiceSettings * settings);
 	bool test();
 
 	bool scan();

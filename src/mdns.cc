@@ -13,26 +13,8 @@ const char * MCAST_SINK_TYPE  = "_display._tcp";
 const char * MCAST_ENTRY_NAME = "Mr.Mirocast";
 const char * MCAST_ADDR_IP4   = "224.0.0.251";
 const char * MCAST_ADDR_IP6   = "FF02:FB";
-const int    MCAST_PORT_MICE  = 7250;
 
-AvahiClient *     MDnsUtils::cli   = nullptr;
-AvahiGLibPoll *   MDnsUtils::gpoll = nullptr;
-AvahiEntryGroup * MDnsUtils::group = nullptr;
-
-std::string MDnsUtils::name = MCAST_ENTRY_NAME;
-int         MDnsUtils::port = MCAST_PORT_MICE;
-
-MDnsUtils::MDnsUtils() {
-	// log with sub category
-	logger = spdlog::default_logger()->clone("mdns");
-}
-
-MDnsUtils::~MDnsUtils() {
-	if (gpoll)
-		free_client();
-}
-
-void MDnsUtils::on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void * d) {
+static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void * d) {
 	auto mdns   = static_cast<MDnsUtils *>(d);
 	auto logger = mdns->logger;
 
@@ -43,12 +25,12 @@ void MDnsUtils::on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, v
 	case AVAHI_ENTRY_GROUP_COLLISION:
 		logger->warn("entry group: COLLISION({})", (int)s);
 		{
-			char * alt_name = avahi_alternative_service_name(name.c_str());
-			name            = alt_name;
+			char * alt_name = avahi_alternative_service_name(mdns->settings->name.c_str());
+			mdns->settings->name = alt_name;
 			avahi_free(alt_name);
 		}
-		avahi_entry_group_reset(group);
-		register_service(mdns, cli);
+		avahi_entry_group_reset(mdns->group);
+		mdns->register_service();
 		break;
 	case AVAHI_ENTRY_GROUP_FAILURE:
 		logger->error("entry group: FAILURE({})", (int)s);
@@ -62,14 +44,14 @@ void MDnsUtils::on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, v
 	}
 }
 
-void MDnsUtils::on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d) {
+static void on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d) {
 	auto mdns   = static_cast<MDnsUtils *>(d);
 	auto logger = mdns->logger;
 
 	switch (s) {
 	case AVAHI_CLIENT_S_RUNNING: // register service entry
 		logger->debug("client: S_RUNNING({})", (int)s);
-		register_service(mdns, cli);
+		mdns->register_service();
 		break;
 	case AVAHI_CLIENT_FAILURE: // handle failure or deamon restart
 
@@ -78,11 +60,11 @@ void MDnsUtils::on_cli_state_change(AvahiClient * cli, AvahiClientState s, void 
 			logger->info("client: forced to disconnect, re init ..");
 
 			// free the client related obj
-			avahi_entry_group_free(group);
-			group = nullptr;
+			avahi_entry_group_free(mdns->group);
+			mdns->group = nullptr;
 			avahi_client_free(cli);
 
-			auto api = avahi_glib_poll_get(gpoll);
+			auto api = avahi_glib_poll_get(mdns->gpoll);
 
 			// recreate the client
 			mdns->cli =
@@ -97,13 +79,13 @@ void MDnsUtils::on_cli_state_change(AvahiClient * cli, AvahiClientState s, void 
 		break;
 	case AVAHI_CLIENT_S_COLLISION: // drop service on collision
 		logger->debug("client: S_COLLISION({})", (int)s);
-		if (group)
-			avahi_entry_group_reset(group);
+		if (mdns->group)
+			avahi_entry_group_reset(mdns->group);
 		break;
 	case AVAHI_CLIENT_S_REGISTERING: // hostname change, maybe
 		logger->debug("client: S_REGISTERING({})", (int)s);
-		if (group)
-			avahi_entry_group_reset(group);
+		if (mdns->group)
+			avahi_entry_group_reset(mdns->group);
 		break;
 	case AVAHI_CLIENT_CONNECTING:
 		logger->debug("client: CONNECTING({})", (int)s);
@@ -111,14 +93,19 @@ void MDnsUtils::on_cli_state_change(AvahiClient * cli, AvahiClientState s, void 
 	}
 }
 
-bool MDnsUtils::init(ServiceSettings conf) {
+MDnsUtils::MDnsUtils() {
+	// log with sub category
+	logger = spdlog::default_logger()->clone("mdns");
+}
 
-	if (conf.name != "")
-		name = conf.name;
+MDnsUtils::~MDnsUtils() {
+	if (gpoll)
+		free_client();
+}
 
-	// TODO: MS-MICE force the use of 7250 as control port on the sink side
-	if (conf.port > 0)
-		port = conf.port;
+bool MDnsUtils::init(ServiceSettings * s) {
+
+	settings = s;
 
 	/* Optional: Tell avahi to use g_malloc and g_free */
 	avahi_set_allocator(avahi_glib_allocator());
@@ -171,12 +158,11 @@ bool MDnsUtils::free_client() {
 	return true;
 }
 
-bool MDnsUtils::register_service(MDnsUtils * mdns, AvahiClient * cli) {
-	auto logger = mdns->logger;
+bool MDnsUtils::register_service() {
 	logger->info("register service");
 
 	if (!group) {
-		group = avahi_entry_group_new(cli, on_entry_group_cb, mdns);
+		group = avahi_entry_group_new(cli, on_entry_group_cb, this);
 		assert(group);
 	}
 
@@ -186,7 +172,7 @@ bool MDnsUtils::register_service(MDnsUtils * mdns, AvahiClient * cli) {
 	}
 
 	// TXT record: device name, uuid, ...
-	auto txt_devname          = "dev_name=" + name;
+	auto txt_devname          = "dev_name=" + settings->name;
 	char txt_uuid[5 + 16 + 1] = "UUID="; // uuid buffer, end with '\0'
 	char uuid_str[37];                   // buffer for uuid str, 36 + 1('\0')
 
@@ -198,19 +184,20 @@ bool MDnsUtils::register_service(MDnsUtils * mdns, AvahiClient * cli) {
 
 	// NOTE: multicast on all interface, all protocol, add txt data
 	auto ret = avahi_entry_group_add_service(
-		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0, name.c_str(),
-		MCAST_SINK_TYPE, NULL, NULL, port, "Type=p-sink", "ses_avail=1", "Hdcp=0",
-		"aud_psink=0", "aud_src=0", "proto_ver=2.0", txt_devname.c_str(), txt_uuid, NULL);
+		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0,
+		settings->name.c_str(), MCAST_SINK_TYPE, NULL, NULL, settings->mice_port,
+		"Type=p-sink", "ses_avail=1", "Hdcp=0", "aud_psink=0", "aud_src=0", "proto_ver=2.0",
+		txt_devname.c_str(), txt_uuid, NULL);
 
 	if (ret < 0) {
 		if (ret == AVAHI_ERR_COLLISION) {
 			logger->warn("entry group collision: {}", avahi_strerror(ret));
-			char * alt_name = avahi_alternative_service_name(name.c_str());
-			name            = alt_name;
+			char * alt_name = avahi_alternative_service_name(settings->name.c_str());
+			settings->name  = alt_name;
 			avahi_free(alt_name);
-			logger->info("use alternative name: {}", name);
+			logger->info("use alternative name: {}", settings->name);
 			avahi_entry_group_reset(group);
-			return register_service(mdns, cli);
+			return register_service();
 		}
 
 		logger->error("entry group register: {}", avahi_strerror(ret));
@@ -226,9 +213,9 @@ bool MDnsUtils::register_service(MDnsUtils * mdns, AvahiClient * cli) {
 	return true;
 }
 
-bool MDnsUtils::setup_browser(MDnsUtils * mdns) {
+bool MDnsUtils::setup_browser() {
 	// setup mdns brower for wfd discovery
-	mdns->logger->info("setup browser service");
+	logger->info("setup browser service");
 
 	// TODO: spec: 4.4 WFD R2 discovery
 

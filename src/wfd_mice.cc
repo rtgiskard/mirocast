@@ -234,10 +234,8 @@ void WfdMICE::process_cmd_source_ready(R2_Message * msg, GSocketConnection * con
 bool WfdMICE::launch_rtsp_connection(SView addr, int port) {
 	logger->info("launch rtsp connection");
 
-	if (!rtsp_client) {
-		rtsp_client = new WfdRTSP();
-		rtsp_client->load_settings(settings);
-	}
+	if (!rtsp_client)
+		rtsp_client = new WfdRTSP(settings);
 
 	rtsp_client->connect(addr, port);
 

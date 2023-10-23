@@ -17,14 +17,13 @@ WfdP2P::~WfdP2P() {
 		g_object_unref(nm_cli);
 }
 
-void WfdP2P::load_settings(const ServiceSettings & settings) {
-	conf.name = settings.name;
-	conf.port = settings.port;
+void WfdP2P::load_settings(const ServiceSettings * settings) {
+	conf.name = settings->name;
 
 	conf.throughput = 1000;
 }
 
-bool WfdP2P::init(const ServiceSettings & settings) {
+bool WfdP2P::init(const ServiceSettings * settings) {
 	// update conf with the service settings
 	load_settings(settings);
 
@@ -126,7 +125,7 @@ bool WfdP2P::stop() {
 }
 
 bool WfdP2P::check_and_update_conf() {
-	// TODO: scan conf
+	// TODO: p2p scan and update config info
 	conf.throughput = 1000;
 	conf.cp_state   = CS_NONE;
 
