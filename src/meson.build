@@ -32,16 +32,17 @@ deps = [
   dependency('avahi-client'),
   dependency('avahi-glib'),
   dependency('gstreamer-1.0', fallback: 'gstreamer'),
+  dependency('gstreamer-rtsp-1.0'),
   ]
 
-subdir('wfd')
-deps += wfd_server_deps
-link = [ wfd_server ]
+subdir('wfd_nd')
+deps += wfd_nd_deps
+libs = [ wfd_nd ]
 
 exe = executable('mirocast',
   sources: src,
   dependencies: deps,
-  link_with: link,
+  link_with: libs,
   install: true)
 
 test('main', exe, args: ['dump'])

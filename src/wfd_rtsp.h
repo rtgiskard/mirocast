@@ -7,8 +7,8 @@
 #include <gst/gst.h>
 #include <gst/rtsp/gstrtsp.h>
 
-#include "wfd/wfd-video-codec.h"
-#include "wfd/wfd-audio-codec.h"
+#include "wfd_nd/wfd-video-codec.h"
+#include "wfd_nd/wfd-audio-codec.h"
 
 #include "types.h"
 #include "log.h"
