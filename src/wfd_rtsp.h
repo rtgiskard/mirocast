@@ -7,7 +7,8 @@
 #include <gst/gst.h>
 #include <gst/rtsp/gstrtsp.h>
 
-#include "wfd/wfd-params.h"
+#include "wfd/wfd-video-codec.h"
+#include "wfd/wfd-audio-codec.h"
 
 #include "types.h"
 #include "log.h"
@@ -32,13 +33,13 @@ struct RtspMsgInfo {
 
 class WfdRTSP {
   private:
-	guint        bus_watch_id;
-	GstElement * gst_elem = nullptr;
-
 	// load from service settings
 	ServiceSettings * settings = nullptr;
 
-	gint64 timeout = 1e6; // us, timeout for rtsp connection
+	guint        bus_watch_id;
+	GstElement * gst_elem = nullptr;
+
+	const gint64 timeout = 1e6; // us, timeout for rtsp connection
 
 	RtspStage   stage    = RS_NULL; // initial stage
 	RtspMsgInfo msg_info = {};      // info from response during negotiate
@@ -47,17 +48,18 @@ class WfdRTSP {
 	WfdRTSP(ServiceSettings * s);
 	~WfdRTSP();
 
-	GstRTSPConnection * conn = nullptr; // TODO: consider switch to GstRTSPWatch
-	std::byte           buffer[256];    // this buffer is only for exceptions
-
 	std::shared_ptr<spdlog::logger> logger;
+
+	GstRTSPConnection * conn     = nullptr; // rtsp connection to the source control port
+	GIOChannel *        channel  = nullptr; // connection socket channel
+	guint               watch_id = 0;       // glib source id to watch
 
 	bool connect(SView addr, int port);
 	bool disconnect();
 
-	bool recv_message(GstRTSPMessage * message);
-	bool send_message(GstRTSPMessage * message);
-	bool handle_message(GstRTSPMessage * message);
+	GstRTSPResult recv_message(GstRTSPMessage * message);
+	GstRTSPResult send_message(GstRTSPMessage * message);
+	bool          handle_message(GstRTSPMessage * message);
 
 	// msg processor
 	bool msg_response_M1_options(GstRTSPMessage * message);
@@ -69,19 +71,15 @@ class WfdRTSP {
 	bool msg_response_ok(GstRTSPMessage * message);
 
 	// utils to extract info from message
-	WfdParams * msg_M3_gen_params();
-	std::string msg_M3_gen_params_body();
-	std::string msg_M3_gen_params_body_fixed();
+	std::string msg_M3_gen_body_text();
 	std::string msg_M4_get_presentation_url(GstRTSPMessage * message);
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
 
+	void gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
+	                              WfdResolution *& resolution);
+
 	bool launch_renderer();
 	bool stop_renderer();
-};
-
-struct RtspWatchData {
-	WfdRTSP *    rtsp;
-	GIOChannel * channel;
 };
 
 #endif
