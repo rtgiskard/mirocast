@@ -24,6 +24,8 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 			break;
 		}
 
+		gst_rtsp_message_unset(&message);
+
 		return G_SOURCE_CONTINUE;
 	}
 
