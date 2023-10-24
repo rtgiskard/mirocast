@@ -80,6 +80,12 @@ bool WfdRTSP::connect(SView addr, int port) {
 
 	if (conn) {
 		logger->warn("disconnect exsiting connection");
+
+		// teardown when possible
+		if (stage == RS_STREAMING)
+			msg_request_M8_teardown(nullptr);
+
+		// TODO: may trigger disconnect again for socket EOF in the callback
 		disconnect();
 
 		// delay 20ms after disconnect
@@ -123,9 +129,6 @@ bool WfdRTSP::connect(SView addr, int port) {
 }
 
 bool WfdRTSP::disconnect() {
-	if (stage == RS_STREAMING)
-		msg_request_M8_teardown(nullptr);
-
 	if (gst_elem)
 		stop_renderer();
 
