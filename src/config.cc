@@ -126,8 +126,11 @@ Config get_config_with_args(argparse::ArgumentParser & parser) {
 	if (parser.is_used("--log-level"))
 		config.log.level_term = parser.get<std::string>("--log-level");
 
-	if (parser.is_used("--port"))
-		config.service.rtp_port = parser.get<int>("port");
+	if (parser.is_used("--rtp-port"))
+		config.service.rtp_port = parser.get<int>("--rtp-port");
+
+	if (parser.is_used("--mice-port"))
+		config.service.mice_port = parser.get<int>("--mice-port");
 
 	return config;
 }

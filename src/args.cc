@@ -44,10 +44,17 @@ argparse::ArgumentParser parse_args(int argc, char ** argv) {
 		.metavar("OUTPUT")
 		.help("dump config to the output, write stdout if '-'");
 
-	parser.add_argument("-p", "--port")
+	parser.add_argument("--rtp-port")
 		.default_value(7236)
-		.metavar("PORT")
-		.help("rtsp port to initiate with");
+		.scan<'d', int>()
+		.metavar("RTP_PORT")
+		.help("rtp port to bind to receive the media stream");
+
+	parser.add_argument("--mice-port")
+		.default_value(7250)
+		.scan<'d', int>()
+		.metavar("MICE_PORT")
+		.help("mice control port to listen");
 
 	parser.add_argument("op")
 		.help(fmt::format("operations: {}", std::vector(CHOICE_OPERATIONS)))

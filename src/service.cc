@@ -23,32 +23,10 @@ bool MrService::is_running() {
 	return g_main_loop_is_running(loop);
 }
 
-bool MrService::attach_signal_handler(std::vector<int> signals) {
-	// data wrapper for cb
-	struct SignalData {
-		int         sig;
-		MrService * service;
-	};
-
-	// the cb handler
-	auto on_signal_cb = [](void * data) {
-		assert(data != nullptr);
-		auto sd = static_cast<SignalData *>(data);
-
-		if (sd->service->is_running()) {
-			sd->service->logger->info("get signal: {}({})", strsignal(sd->sig), sd->sig);
-			sd->service->exit();
-		}
-
-		delete sd;
-		return G_SOURCE_REMOVE;
-	};
-
-	// attach handler
-	for (auto sig : signals) {
-		auto data = new SignalData{.sig = sig, .service = this};
-		g_unix_signal_add(sig, on_signal_cb, data);
-	}
+bool MrService::check_settings() {
+	if (settings->mice_port != 7250)
+		logger->warn("settings: mice control port is not the standard 7250/tcp, cur: {}",
+		             settings->mice_port);
 
 	return true;
 }
@@ -61,10 +39,14 @@ bool MrService::init() {
 		return false;
 	}
 
+	check_settings();
+
+	// create the default loop before sub module init
 	loop = g_main_loop_new(nullptr, false);
 
 	attach_signal_handler(SIGNALS);
 
+	// create and init sub module
 	mdns = new MDnsUtils();
 	mdns->init(settings);
 
@@ -96,7 +78,7 @@ int MrService::run() {
 	}
 
 	// mice listen bind
-	mice->attach();
+	mice->attach("0.0.0.0", settings->mice_port);
 
 	// run the event loop
 	g_main_loop_run(loop);
@@ -184,6 +166,36 @@ bool MrService::exit() {
 		g_source_unref(source);
 	}
 	sources.clear();
+
+	return true;
+}
+
+bool MrService::attach_signal_handler(std::vector<int> signals) {
+	// data wrapper for cb
+	struct SignalData {
+		int         sig;
+		MrService * service;
+	};
+
+	// the cb handler
+	auto on_signal_cb = [](void * data) {
+		assert(data != nullptr);
+		auto sd = static_cast<SignalData *>(data);
+
+		if (sd->service->is_running()) {
+			sd->service->logger->info("get signal: {}({})", strsignal(sd->sig), sd->sig);
+			sd->service->exit();
+		}
+
+		delete sd;
+		return G_SOURCE_REMOVE;
+	};
+
+	// attach handler
+	for (auto sig : signals) {
+		auto data = new SignalData{.sig = sig, .service = this};
+		g_unix_signal_add(sig, on_signal_cb, data);
+	}
 
 	return true;
 }

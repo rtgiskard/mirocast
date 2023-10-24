@@ -36,6 +36,7 @@ class MrService {
 	bool exit();
 
 	bool is_running();
+	bool check_settings();
 
 	bool attach_signal_handler(std::vector<int> signals);
 };
