@@ -19,7 +19,7 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 		case GST_RTSP_MESSAGE_INVALID:
 			logger->warn("get invalid message");
 		default:
-			logger->debug("recv msg with type: {}", (int)msg_type);
+			logger->trace("recv msg with type: {}", (int)msg_type);
 			rtsp->handle_message(&message);
 			break;
 		}
@@ -28,14 +28,14 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 	}
 
 	// fallback to the low level socket read
-	logger->debug("failed to recv message, fallback to socket read");
+	logger->debug("fallback to socket read");
 
 	gsize     length = 0;
 	GError *  error  = nullptr;
 	GIOStatus status = g_io_channel_read_chars(channel, (gchar *)rtsp->buffer,
 	                                           sizeof(rtsp->buffer), &length, &error);
 	if (error) {
-		logger->error("failed to read rtsp mesage: {}", error->message);
+		logger->error("channel read: {}", error->message);
 		g_error_free(error);
 	}
 
@@ -82,8 +82,8 @@ bool WfdRTSP::connect(SView addr, int port) {
 		logger->warn("disconnect exsiting connection");
 		disconnect();
 
-		// delay 100ms after disconnect
-		g_usleep(1e5);
+		// delay 20ms after disconnect
+		g_usleep(2e4);
 	}
 
 	// create rtsp connection for negotiation
@@ -102,7 +102,7 @@ bool WfdRTSP::connect(SView addr, int port) {
 	}
 
 	// reset the related state
-	stage    = RS_M0_INVALID;
+	stage    = RS_M0_CONNECTED;
 	msg_info = {.presentation_url = fmt::format("rtsp://{}/wfd1.0/streamid=0", addr)};
 
 	// watch the connection socket with glib mainloop
@@ -123,10 +123,8 @@ bool WfdRTSP::connect(SView addr, int port) {
 }
 
 bool WfdRTSP::disconnect() {
-	if (stage == RS_DONE) {
+	if (stage == RS_STREAMING)
 		msg_request_M8_teardown(nullptr);
-		stage = RS_NONE;
-	}
 
 	if (gst_elem)
 		stop_renderer();
@@ -136,7 +134,7 @@ bool WfdRTSP::disconnect() {
 		conn = nullptr;
 	}
 
-	stage    = RS_NONE;
+	stage    = RS_NULL;
 	msg_info = {};
 
 	return true;
@@ -154,6 +152,7 @@ bool WfdRTSP::recv_message(GstRTSPMessage * message) {
 	case GST_RTSP_OK:
 		return true;
 	default:
+		logger->warn("failed to recv rtsp message");
 		return false;
 	}
 }
@@ -170,6 +169,7 @@ bool WfdRTSP::send_message(GstRTSPMessage * message) {
 	case GST_RTSP_OK:
 		return true;
 	default:
+		logger->warn("failed to send rtsp message");
 		return false;
 	}
 }
@@ -177,61 +177,60 @@ bool WfdRTSP::send_message(GstRTSPMessage * message) {
 bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 	// TODO: what if the status code is not OK
 	switch (stage) {
-	case RS_NONE:
-		logger->warn("stage: NONE, missing connection setup");
+	case RS_NULL:
+		logger->warn("stage: {}, missing connection setup", (int)stage);
 		break;
 
-	case RS_M0_INVALID:
-		logger->debug("stage: {}, get M1 request, response M1", (int)stage);
+	case RS_M0_CONNECTED:
+		stage = RS_M1_REQ_RECEIVED;
+		logger->debug("stage: {}, response M1 RTSP OPTIONS", (int)stage);
 		msg_response_M1_options(message);
-		stage = RS_M1_SOURCE_QUERY_OPTIONS;
 
-		logger->debug("stage: {}, request M2", (int)stage);
+		logger->debug("stage: {}, resquest M2 RTSP OPTIONS", (int)stage);
 		msg_request_M2_query_support(message);
-		stage = RS_M2_SINK_QUERY_OPTIONS;
+
+		stage = RS_M2_REQ_SENT;
 		break;
 
-	case RS_M2_SINK_QUERY_OPTIONS:
-		logger->debug("stage: {}, get M2 resp, waiting M3 req", (int)stage);
-		stage = RS_M3_SOURCE_GET_PARAMS;
+	case RS_M2_REQ_SENT:
+		logger->debug("stage: {}, M2 response received", (int)stage);
+		stage = RS_M2_RESP_RECEIVED;
 		break;
 
-	case RS_M3_SOURCE_GET_PARAMS:
-		logger->debug("stage: {}, get M3 req, response M3", (int)stage);
+	case RS_M2_RESP_RECEIVED:
+		logger->debug("stage: {}, M3 request received, response M3", (int)stage);
 		msg_response_M3_params(message);
-		stage = RS_M4_SOURCE_SET_PARAMS;
-		logger->debug("stage: {}, waiting M4 req", (int)stage);
+		stage = RS_M3_RESP_SENT;
 		break;
 
-	case RS_M4_SOURCE_SET_PARAMS:
-		logger->debug("stage: {}, get M4 req, response ok", (int)stage);
+	case RS_M3_RESP_SENT:
+		logger->debug("stage: {}, M4 request received, response M4", (int)stage);
 		// msg_info.presentation_url = msg_M4_get_presentation_url(message);
 		msg_response_ok(message);
-		stage = RS_M5_SOURCE_TRIGGER_SETUP;
+		stage = RS_M4_RESP_SENT;
 		break;
 
-	case RS_M5_SOURCE_TRIGGER_SETUP:
-		logger->debug("stage: {}, get M5 req, response ok", (int)stage);
+	case RS_M4_RESP_SENT:
+		logger->debug("stage: {}, M5 request received, trigger setup", (int)stage);
 		msg_response_ok(message);
-		stage = RS_M6_RTP_SETUP;
 
 		// TODO: play on rtp, then inform source to play
 		launch_renderer();
 
-		logger->debug("stage: {}, request M6 setup", (int)stage);
+		logger->debug("stage: {}, M6 request setup", (int)stage);
 		msg_request_M6_setup(message);
-		stage = RS_M7_RTP_PLAY;
+		stage = RS_M6_SETUP_SENT;
 		break;
 
-	case RS_M7_RTP_PLAY:
-		logger->debug("stage: {}, get M6 resp", (int)stage);
+	case RS_M6_SETUP_SENT:
+		logger->debug("stage: {}, M6 response received, request play", (int)stage);
 		msg_info.session_id = msg_M6_get_session_id(message);
 		logger->trace("session id: {}", msg_info.session_id);
 		msg_request_M7_play(message);
-		stage = RS_DONE;
+		stage = RS_STREAMING;
 		break;
 
-	case RS_DONE:
+	case RS_STREAMING:
 		logger->debug("stage: {}, other exchange", (int)stage);
 		msg_response_ok(message);
 		break;

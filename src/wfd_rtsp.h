@@ -12,18 +12,17 @@
 #include "types.h"
 #include "log.h"
 
+// rtsp connection stage, ref: Miracast SPEC: 4.6
 enum RtspStage {
-	RS_NONE,                    // initial stage, no connection
-	RS_M0_INVALID,              // tcp connection done, waiting M1 from source
-	RS_M1_SOURCE_QUERY_OPTIONS, // received M1, send back M1, will send M2
-	RS_M2_SINK_QUERY_OPTIONS,   // waiting M2 OPTIONS
-	RS_M3_SOURCE_GET_PARAMS,    // waiting M3 GET_PARAMETER
-	RS_M4_SOURCE_SET_PARAMS,    // waiting M4 SET_PARAMS
-	RS_M5_SOURCE_TRIGGER_SETUP, // waiting M5 trigger setup
-	RS_M6_RTP_SETUP,            // received M5, send M6 request, wait M6 response
-	RS_M7_RTP_PLAY,             // waiting M7 RTP setup
-
-	RS_DONE = 6666,
+	RS_NULL,             // initial stage, no connection
+	RS_M0_CONNECTED,     // just connected, waiting M1 req from source
+	RS_M1_REQ_RECEIVED,  // received M1, next: response M1, request M2
+	RS_M2_REQ_SENT,      // waiting M2 OPTIONS
+	RS_M2_RESP_RECEIVED, // waiting M3 GET_PARAMETER
+	RS_M3_RESP_SENT,     // waiting M4 SET_PARAMS
+	RS_M4_RESP_SENT,     // waiting M5 trigger setup
+	RS_M6_SETUP_SENT,    // requested M6 setup, waiting M6 response
+	RS_STREAMING,        // waiting M7 RTP play response
 };
 
 struct RtspMsgInfo {
@@ -41,7 +40,7 @@ class WfdRTSP {
 
 	gint64 timeout = 1e6; // us, timeout for rtsp connection
 
-	RtspStage   stage    = RS_NONE; // initial stage
+	RtspStage   stage    = RS_NULL; // initial stage
 	RtspMsgInfo msg_info = {};      // info from response during negotiate
 
   public:
