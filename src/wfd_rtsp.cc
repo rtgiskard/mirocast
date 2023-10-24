@@ -4,15 +4,10 @@
 
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
                                 gpointer user_data) {
-	auto data   = (RtspWatchData *)user_data;
-	auto rtsp   = data->rtsp;
-	auto logger = data->rtsp->logger;
+	auto rtsp   = (WfdRTSP *)user_data;
+	auto logger = rtsp->logger;
 
-	// TODO: it's possible conn == nullptr
-
-	// try to read as rtsp message
-	GstRTSPMessage message = {}; // required to initialize to 0
-	if (rtsp->recv_message(&message)) {
+	auto on_message_ok = [&](GstRTSPMessage & message) {
 		auto msg_type = gst_rtsp_message_get_type(&message);
 
 		switch (msg_type) {
@@ -23,48 +18,45 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 			rtsp->handle_message(&message);
 			break;
 		}
+	};
 
+	auto elog_result = [&logger](GstRTSPResult result) {
+		auto emsg = gst_rtsp_strresult(result);
+		logger->error("recv message: [{}] {}", (int)result, emsg);
+		g_free(emsg);
+	};
+
+	// try to read as rtsp message
+	GstRTSPMessage message = {}; // required to initialize to 0
+	auto           result  = rtsp->recv_message(&message);
+
+	switch (result) {
+	case GST_RTSP_OK:
+		on_message_ok(message);
+
+		// release the message
 		gst_rtsp_message_unset(&message);
 
 		return G_SOURCE_CONTINUE;
-	}
 
-	// fallback to the low level socket read
-	logger->debug("fallback to socket read");
-
-	gsize     length = 0;
-	GError *  error  = nullptr;
-	GIOStatus status = g_io_channel_read_chars(channel, (gchar *)rtsp->buffer,
-	                                           sizeof(rtsp->buffer), &length, &error);
-	if (error) {
-		logger->error("channel read: {}", error->message);
-		g_error_free(error);
-	}
-
-	auto release = [](RtspWatchData * data) {
-		g_io_channel_unref(data->channel);
-		delete data;
-	};
-
-	switch (status) {
-	case G_IO_STATUS_EOF:
+	case GST_RTSP_EEOF:
 		logger->info("rtsp connection closed");
 		rtsp->disconnect();
-		release(data);
 		return G_SOURCE_REMOVE;
-	case G_IO_STATUS_ERROR:
-		logger->warn("channel read: error");
-		release(data);
-		return G_SOURCE_REMOVE;
-	case G_IO_STATUS_AGAIN:
-		logger->warn("channel read: again");
+
+	case GST_RTSP_EPARSE:
+		elog_result(result);
+
 		return G_SOURCE_CONTINUE;
-	case G_IO_STATUS_NORMAL:
-		logger->warn("read bytes on recv message: {}",
-		             spdlog::to_hex(rtsp->buffer, rtsp->buffer + length));
-		return G_SOURCE_CONTINUE;
+
 	default:
-		return G_SOURCE_CONTINUE;
+		elog_result(result);
+
+		// TODO: catch G_IO_STATUS_AGAIN, better handle this
+		logger->warn("recv message: unknown error");
+
+		rtsp->disconnect();
+		return G_SOURCE_REMOVE;
 	}
 }
 
@@ -73,10 +65,12 @@ WfdRTSP::WfdRTSP(ServiceSettings * s) : settings(s) {
 	logger = spdlog::default_logger()->clone("rtsp");
 }
 
-WfdRTSP::~WfdRTSP() { disconnect(); }
+WfdRTSP::~WfdRTSP() {
+	if (stage != RS_NULL)
+		disconnect();
+}
 
 bool WfdRTSP::connect(SView addr, int port) {
-	// TODO: connect to rtsp control port of the source and negotiate
 	std::string url_str = fmt::format("rtsp://{}:{}/", addr, port);
 	logger->info("connect {} ..", url_str);
 
@@ -87,7 +81,6 @@ bool WfdRTSP::connect(SView addr, int port) {
 		if (stage == RS_STREAMING)
 			msg_request_M8_teardown(nullptr);
 
-		// TODO: may trigger disconnect again for socket EOF in the callback
 		disconnect();
 
 		// delay 20ms after disconnect
@@ -114,23 +107,24 @@ bool WfdRTSP::connect(SView addr, int port) {
 	msg_info = {.presentation_url = fmt::format("rtsp://{}/wfd1.0/streamid=0", addr)};
 
 	// watch the connection socket with glib mainloop
-	GSocket *    socket  = gst_rtsp_connection_get_read_socket(conn);
-	GIOChannel * channel = g_io_channel_unix_new(g_socket_get_fd(socket));
-
-	g_io_channel_set_encoding(channel, nullptr, nullptr);
-
-	auto data = new RtspWatchData{
-		.rtsp    = this,
-		.channel = channel,
-	};
-
-	auto condition = G_IO_IN | G_IO_HUP;
-	g_io_add_watch(channel, GIOCondition(condition), on_rtsp_recv_cb, data);
+	GSocket * socket = gst_rtsp_connection_get_read_socket(conn);
+	channel          = g_io_channel_unix_new(g_socket_get_fd(socket));
+	watch_id =
+		g_io_add_watch(channel, GIOCondition(G_IO_IN | G_IO_HUP), on_rtsp_recv_cb, this);
 
 	return true;
 }
 
 bool WfdRTSP::disconnect() {
+
+	if (channel) {
+		g_source_remove(watch_id);
+		watch_id = 0;
+
+		g_io_channel_unref(channel);
+		channel = nullptr;
+	}
+
 	if (gst_elem)
 		stop_renderer();
 
@@ -145,38 +139,22 @@ bool WfdRTSP::disconnect() {
 	return true;
 }
 
-bool WfdRTSP::recv_message(GstRTSPMessage * message) {
+GstRTSPResult WfdRTSP::recv_message(GstRTSPMessage * message) {
 	if (conn == nullptr) {
 		logger->warn("recv: connection not ready");
-		return false;
+		return GST_RTSP_ERROR;
 	}
 
-	GstRTSPResult result = gst_rtsp_connection_receive_usec(conn, message, timeout);
-
-	switch (result) {
-	case GST_RTSP_OK:
-		return true;
-	default:
-		logger->warn("failed to recv rtsp message");
-		return false;
-	}
+	return gst_rtsp_connection_receive_usec(conn, message, timeout);
 }
 
-bool WfdRTSP::send_message(GstRTSPMessage * message) {
+GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 	if (conn == nullptr) {
 		logger->warn("send: connection not ready");
-		return false;
+		return GST_RTSP_ERROR;
 	}
 
-	GstRTSPResult result = gst_rtsp_connection_send_usec(conn, message, timeout);
-
-	switch (result) {
-	case GST_RTSP_OK:
-		return true;
-	default:
-		logger->warn("failed to send rtsp message");
-		return false;
-	}
+	return gst_rtsp_connection_send_usec(conn, message, timeout);
 }
 
 bool WfdRTSP::handle_message(GstRTSPMessage * message) {
