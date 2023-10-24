@@ -1,6 +1,6 @@
 a miracast implementation
 
-== install
+== build && install
 
 	meson setup build --prefix=/usr
 	meson install -C build --skip-subprojects
