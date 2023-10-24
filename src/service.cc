@@ -147,24 +147,29 @@ bool MrService::exit() {
 	if (mice) {
 		// detach mice service
 		mice->detach();
+		delete mice;
+		mice = nullptr;
 	}
 
 	if (mdns) {
 		// free mdns before evpoll/loop
 		mdns->free_client();
 		delete mdns;
+		mdns = nullptr;
 	}
 
 	if (wfd_p2p) {
 		// reset wfd p2p related
 		wfd_p2p->stop();
 		delete wfd_p2p;
+		wfd_p2p = nullptr;
 	}
 
 	if (dbus) {
 		// dbus detach first
 		dbus->detach();
 		delete dbus;
+		dbus = nullptr;
 	}
 
 	// stop the loop
