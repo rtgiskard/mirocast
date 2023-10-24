@@ -52,6 +52,8 @@ static gboolean on_gst_bus_cb(GstBus * bus, GstMessage * message, gpointer data)
 
 bool WfdRTSP::launch_renderer() {
 	// TODO: renderer
+	return false;
+
 	std::string gst_pipeline = "playbin uri=";
 
 	GError * err = NULL;

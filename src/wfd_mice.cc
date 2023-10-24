@@ -290,7 +290,6 @@ void WfdMICE::detach() {
 	}
 
 	if (rtsp_client) {
-		rtsp_client->disconnect();
 		delete rtsp_client;
 		rtsp_client = nullptr;
 	}
