@@ -36,7 +36,6 @@ class WfdRTSP {
 	// load from service settings
 	ServiceSettings * settings = nullptr;
 
-	guint        bus_watch_id;
 	GstElement * gst_elem = nullptr;
 
 	const gint64 timeout = 1e6; // us, timeout for rtsp connection
