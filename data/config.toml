@@ -12,7 +12,7 @@ rtp_port = 7236
   [service.rtsp]
   #acodec = 'AAC 00000001 00'
   #vcodec = '00 00 02 10 0001FFFF 3FFFFFFF 00000FFF 00 0000 0000 00 none none'
-  acodec = 'LPCM 00000003 00'
+  #acodec = 'LPCM 00000003 00'
   vcodec = '00 00 01 01 00000001 00000000 00000000 00 0000 0000 00 none none'
   uibc_caps = 'input_category_list=GENERIC, HIDC;generic_cap_list=Keyboard, Mouse;hidc_cap_list=Keyboard/USB, Mouse/USB;port=none'
 
