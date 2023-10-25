@@ -72,7 +72,6 @@ class WfdRTSP {
 
 	// utils to extract info from message
 	std::string msg_M3_gen_body_text();
-	std::string msg_M4_get_presentation_url(GstRTSPMessage * message);
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
 
 	void gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,

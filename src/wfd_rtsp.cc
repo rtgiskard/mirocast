@@ -188,7 +188,9 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 
 	case RS_M3_RESP_SENT:
 		logger->debug("stage: {}, M4 request received, response M4", (int)stage);
-		// msg_info.presentation_url = msg_M4_get_presentation_url(message);
+
+		// TODO: get caps list from M4 request
+
 		msg_response_ok(message);
 		stage = RS_M4_RESP_SENT;
 		break;
@@ -197,7 +199,7 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		logger->debug("stage: {}, M5 request received, trigger setup", (int)stage);
 		msg_response_ok(message);
 
-		// TODO: play on rtp, then inform source to play
+		// play on rtp, then inform source to play
 		launch_renderer();
 
 		logger->debug("stage: {}, M6 request setup", (int)stage);

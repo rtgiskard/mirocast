@@ -1,5 +1,11 @@
 #include "wfd_rtsp.h"
 
+static bool send_message_then_unset(GstRTSPMessage * message, WfdRTSP * rtsp) {
+	auto res = rtsp->send_message(message);
+	gst_rtsp_message_unset(message);
+	return (res == GST_RTSP_OK);
+}
+
 bool WfdRTSP::msg_response_M1_options(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {}; // required to initialize to 0
 	gst_rtsp_message_init_response(&msg, GST_RTSP_STS_OK,
@@ -9,9 +15,7 @@ bool WfdRTSP::msg_response_M1_options(GstRTSPMessage * message) {
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, "GET_PARAMETER");
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, "SET_PARAMETER");
 
-	auto res = send_message(&msg);
-	gst_rtsp_message_unset(&msg);
-	return res;
+	return send_message_then_unset(&msg, this);
 }
 
 bool WfdRTSP::msg_request_M2_query_support(GstRTSPMessage * message) {
@@ -19,13 +23,10 @@ bool WfdRTSP::msg_request_M2_query_support(GstRTSPMessage * message) {
 	gst_rtsp_message_init_request(&msg, GST_RTSP_OPTIONS, "*");
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_REQUIRE, "org.wfa.wfd1.0");
 
-	auto res = send_message(&msg);
-	gst_rtsp_message_unset(&msg);
-	return res;
+	return send_message_then_unset(&msg, this);
 }
 
 bool WfdRTSP::msg_response_M3_params(GstRTSPMessage * message) {
-	// TODO: set params
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_response(&msg, GST_RTSP_STS_OK,
 	                               gst_rtsp_status_as_text(GST_RTSP_STS_OK), message);
@@ -35,9 +36,7 @@ bool WfdRTSP::msg_response_M3_params(GstRTSPMessage * message) {
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CONTENT_TYPE, "text/parameters");
 	gst_rtsp_message_set_body(&msg, (guint8 *)body_str.data(), body_str.length());
 
-	auto res = send_message(&msg);
-	gst_rtsp_message_unset(&msg);
-	return res;
+	return send_message_then_unset(&msg, this);
 }
 
 // response M4, M5 with the minimum ok message
@@ -46,9 +45,7 @@ bool WfdRTSP::msg_response_ok(GstRTSPMessage * message) {
 	gst_rtsp_message_init_response(&msg, GST_RTSP_STS_OK,
 	                               gst_rtsp_status_as_text(GST_RTSP_STS_OK), message);
 
-	auto res = send_message(&msg);
-	gst_rtsp_message_unset(&msg);
-	return res;
+	return send_message_then_unset(&msg, this);
 }
 
 bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
@@ -58,9 +55,7 @@ bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 	auto transport = fmt::format("RTP/AVP/UDP;unicast;client_port={}", settings->rtp_port);
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_TRANSPORT, transport.data());
 
-	auto res = send_message(&msg);
-	gst_rtsp_message_unset(&msg);
-	return res;
+	return send_message_then_unset(&msg, this);
 }
 
 bool WfdRTSP::msg_request_M7_play(GstRTSPMessage * message) {
@@ -68,9 +63,7 @@ bool WfdRTSP::msg_request_M7_play(GstRTSPMessage * message) {
 	gst_rtsp_message_init_request(&msg, GST_RTSP_PLAY, msg_info.presentation_url.data());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.data());
 
-	auto res = send_message(&msg);
-	gst_rtsp_message_unset(&msg);
-	return res;
+	return send_message_then_unset(&msg, this);
 }
 
 bool WfdRTSP::msg_request_M8_teardown(GstRTSPMessage * message) {
@@ -78,16 +71,7 @@ bool WfdRTSP::msg_request_M8_teardown(GstRTSPMessage * message) {
 	gst_rtsp_message_init_request(&msg, GST_RTSP_TEARDOWN, msg_info.presentation_url.data());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.data());
 
-	auto res = send_message(&msg);
-	gst_rtsp_message_unset(&msg);
-	return res;
-}
-
-std::string WfdRTSP::msg_M4_get_presentation_url(GstRTSPMessage * message) {
-	// TODO: parse M4 message to get the presentation_url
-	gchar * hdr = nullptr;
-
-	return std::string(hdr);
+	return send_message_then_unset(&msg, this);
 }
 
 std::string WfdRTSP::msg_M6_get_session_id(GstRTSPMessage * message) {
@@ -117,7 +101,9 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 		"wfd_video_formats: {}\r\n"
 		"wfd_audio_codecs: {}\r\n"
 		"wfd_presentation_URL: {} none\r\n"
-		"wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n",
+		"wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n"
+		"idr-request-capability: 0\r\n"
+		"wfd_uibc_setting: enable\r\n",
 		vcodec_desc, acodec_desc, msg_info.presentation_url, settings->rtp_port, 0);
 
 	wfd_video_codec_unref(vcodec);
