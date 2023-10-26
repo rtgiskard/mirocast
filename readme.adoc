@@ -4,17 +4,3 @@ a miracast implementation
 
 	meson setup build --prefix=/usr
 	meson install -C build --skip-subprojects
-
-== dependency
-
-	meson, >=0.56
-
-	gio-2.0, >= 2.50
-	libnm, >=1.16
-	gstreamer-video-1.0, >=1.14
-	gstreamer-rtsp-1.0, >=1.14
-	gstreamer-rtsp-server-1.0, >=1.14
-
-	networkmanager
-	wpa_supplicant
-	avahi
