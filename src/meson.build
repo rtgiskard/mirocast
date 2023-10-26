@@ -15,7 +15,7 @@ src = files([
   ])
 
 deps = [
-  dependency('fmt'),
+  dependency('fmt', version: '>=8.1.1'),
   dependency('spdlog',
     version: '>=1.12',
     default_options: [
@@ -31,7 +31,8 @@ deps = [
   dependency('libnm', version: '>=1.16.0'),
   dependency('avahi-client'),
   dependency('avahi-glib'),
-  dependency('gstreamer-1.0', fallback: 'gstreamer'),
+  dependency('gstreamer-1.0'),
+  dependency('gstreamer-plugins-base-1.0'),
   dependency('gstreamer-rtsp-1.0'),
   ]
 
