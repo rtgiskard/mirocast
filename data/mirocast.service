@@ -6,4 +6,4 @@ After=avahi-daemon.service
 
 [Service]
 ExecStart=mirocast -c /etc/mirocast/config.toml --log-dir /var/log/mirocast run
-KillSignal=SIGINT
+KillSignal=SIGTERM
