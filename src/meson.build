@@ -15,7 +15,11 @@ src = files([
   ])
 
 deps = [
-  dependency('fmt', version: '>=8.1.1'),
+  dependency('fmt',
+    version: '>=8.1.1',
+    default_options: [
+      'default_library=static',
+      ]),
   dependency('spdlog',
     version: '>=1.12',
     default_options: [
