@@ -159,7 +159,7 @@ bool MDnsUtils::free_client() {
 }
 
 bool MDnsUtils::register_service(AvahiClient * cli) {
-	logger->info("register service");
+	logger->info("register service with name: '{}'", settings->name);
 
 	if (!group) {
 		group = avahi_entry_group_new(cli, on_entry_group_cb, this);
