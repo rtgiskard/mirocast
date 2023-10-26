@@ -3,7 +3,6 @@
 
 #include <vector>
 #include <gio/gio.h>
-
 #include <gst/gst.h>
 #include <gst/rtsp/gstrtsp.h>
 
@@ -11,7 +10,9 @@
 #include "wfd_nd/wfd-audio-codec.h"
 
 #include "types.h"
+#include "config.h"
 #include "log.h"
+#include "wfd_renderer.h"
 
 // rtsp connection stage, ref: Miracast SPEC: 4.6
 enum RtspStage {
@@ -33,10 +34,8 @@ struct RtspMsgInfo {
 
 class WfdRTSP {
   private:
-	// load from service settings
 	ServiceSettings * settings = nullptr;
-
-	GstElement * gst_elem = nullptr;
+	Renderer *        render   = nullptr;
 
 	const gint64 timeout = 1e6; // us, timeout for rtsp connection
 
@@ -75,9 +74,6 @@ class WfdRTSP {
 
 	void gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
 	                              WfdResolution *& resolution);
-
-	bool launch_renderer();
-	bool stop_renderer();
 };
 
 #endif

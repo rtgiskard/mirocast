@@ -7,7 +7,6 @@
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGHUP};
 
 MrService::MrService(ServiceSettings * s) : settings(s) {
-	// log with sub category
 	logger = spdlog::default_logger()->clone("service");
 }
 

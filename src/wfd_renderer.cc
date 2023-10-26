@@ -1,30 +1,35 @@
 #include <regex>
 
-#include "wfd_rtsp.h"
+#include "wfd_renderer.h"
 
-bool WfdRTSP::launch_renderer() {
-	// TODO: renderer
+Renderer::Renderer(ServiceSettings * s) : settings(s) {
+	logger = spdlog::default_logger()->clone("renderer");
+}
 
-	std::string renderer;
+bool Renderer::launch() {
+	std::string pipeline;
 
 	if (settings->renderer.length() > 0)
-		renderer = settings->renderer;
+		pipeline = settings->renderer;
 	else
-		renderer = "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
+		pipeline = "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
 				   "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! "
 				   "queue max-size-buffers=0 max-size-time=0 ! h264parse ! "
 				   "avdec_h264 ! videoconvert ! autovideosink";
 
 	// replace {PORT} && {ADDR}
 	// TODO: auto detect addr
-	renderer = std::regex_replace(renderer, std::regex("\\{PORT\\}"),
+	pipeline = std::regex_replace(pipeline, std::regex("\\{PORT\\}"),
 	                              std::to_string(settings->rtp_port));
-	renderer = std::regex_replace(renderer, std::regex("\\{ADDR\\}"), "0.0.0.0");
+	pipeline = std::regex_replace(pipeline, std::regex("\\{ADDR\\}"), "0.0.0.0");
 
-	logger->info("renderer: {}", renderer);
+	logger->info("launch: {}", pipeline);
+
+	// TODO: log stream info
+	// TODO: stop rtsp on player stopped
 
 	GError * err = NULL;
-	gst_elem     = gst_parse_launch(renderer.data(), &err);
+	gst_elem     = gst_parse_launch(pipeline.data(), &err);
 	if (err != NULL)
 		logger->error("parse gstreamer pipeline: [{}] {}", g_quark_to_string(err->domain),
 		              err->message);
@@ -35,13 +40,13 @@ bool WfdRTSP::launch_renderer() {
 	return true;
 }
 
-bool WfdRTSP::stop_renderer() {
+bool Renderer::stop() {
 	if (!gst_elem) {
 		logger->warn("not playing");
 		return false;
 	}
 
-	logger->info("stop playing");
+	logger->info("stop");
 
 	gst_element_set_state(gst_elem, GST_STATE_NULL);
 	gst_object_unref(gst_elem);

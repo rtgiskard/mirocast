@@ -10,7 +10,7 @@ src = files([
   'wfd_mice.cc',
   'wfd_rtsp.cc',
   'wfd_rtsp_stage.cc',
-  'wfd_rtsp_renderer.cc',
+  'wfd_renderer.cc',
   'wfd_types.cc',
   ])
 

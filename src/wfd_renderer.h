@@ -1,0 +1,25 @@
+#ifndef INCLUDE_WFD_RENDERER_H
+#define INCLUDE_WFD_RENDERER_H
+
+#include <vector>
+
+#include <gst/gst.h>
+
+#include "config.h"
+#include "log.h"
+
+class Renderer {
+  private:
+	ServiceSettings * settings = nullptr;
+	GstElement *      gst_elem = nullptr;
+
+  public:
+	Renderer(ServiceSettings * s);
+
+	std::shared_ptr<spdlog::logger> logger;
+
+	bool launch();
+	bool stop();
+};
+
+#endif

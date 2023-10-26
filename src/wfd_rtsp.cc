@@ -1,5 +1,3 @@
-#include "spdlog/fmt/bin_to_hex.h"
-
 #include "wfd_rtsp.h"
 
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
@@ -61,7 +59,6 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 }
 
 WfdRTSP::WfdRTSP(ServiceSettings * s) : settings(s) {
-	// log with sub category
 	logger = spdlog::default_logger()->clone("rtsp");
 }
 
@@ -125,8 +122,11 @@ bool WfdRTSP::disconnect() {
 		channel = nullptr;
 	}
 
-	if (gst_elem)
-		stop_renderer();
+	if (render) {
+		render->stop();
+		delete render;
+		render = nullptr;
+	}
 
 	if (conn) {
 		gst_rtsp_connection_free(conn);
@@ -199,8 +199,12 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		logger->debug("stage: {}, M5 request received, trigger setup", (int)stage);
 		msg_response_ok(message);
 
-		// play on rtp, then inform source to play
-		launch_renderer();
+		// launch the renderer to wait for rtp stream
+		if (!render) {
+			render = new Renderer(settings);
+			render->launch();
+		} else
+			logger->warn("renderer already present");
 
 		logger->debug("stage: {}, M6 request setup", (int)stage);
 		msg_request_M6_setup(message);

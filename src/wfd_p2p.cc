@@ -4,7 +4,6 @@
 #include "wfd_types.h"
 
 WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
-	// log with sub category
 	logger = spdlog::default_logger()->clone("wfd_p2p");
 
 	assert(dbus);
