@@ -1,6 +1,7 @@
 #include "log.h"
 #include "args.h"
 #include "config.h"
+#include "const.h"
 #include "service.h"
 
 int main(int argc, char ** argv) {
@@ -12,7 +13,7 @@ int main(int argc, char ** argv) {
 	if (!status)
 		return 1;
 
-	spdlog::info("== PID: {}", getpid());
+	spdlog::info("== ver: {}, pid: {}", PRJ_VERSION, getpid());
 
 	// init gstreamer for rtsp
 	gst_init(nullptr, nullptr); // TODO: memory leak

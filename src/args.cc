@@ -1,6 +1,8 @@
 #include <argparse/argparse.hpp>
 #include <fmt/ranges.h>
 
+#include "const.h"
+
 #define CHOICE_LOG_LEVELS \
 	{ "trace", "debug", "info", "warning", "error", "critical", "off" }
 #define CHOICE_OPERATIONS \
@@ -16,7 +18,7 @@ T verify_choice(const T & value, const std::vector<T> & choices = {},
 }
 
 argparse::ArgumentParser parse_args(int argc, char ** argv) {
-	argparse::ArgumentParser parser("mirocast", "0.1");
+	argparse::ArgumentParser parser(PRJ_NAME, PRJ_VERSION);
 
 	// NOTE: attention with the .default_value(""s): get<std::string>()
 	using namespace std::string_literals;

@@ -14,6 +14,13 @@ src = files([
   'wfd_types.cc',
   ])
 
+const_vars = configure_file(
+  input: 'const.h.in',
+  output: '@BASENAME@',
+  configuration: conf)
+
+src += const_vars
+
 deps = [
   dependency('fmt',
     version: '>=8.1.1',

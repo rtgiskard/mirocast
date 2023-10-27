@@ -22,7 +22,7 @@ bool Config::load(SView path) {
 		std::cout << "* config not find, using default" << std::endl;
 
 	name    = tbl["name"].value_or(PRJ_NAME);
-	version = tbl["version"].value_or(PRJ_VERSION);
+	version = tbl["version"].value_or(CONF_VERSION);
 
 	path_load = path;
 	log.name  = name;
