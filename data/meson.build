@@ -1,6 +1,7 @@
 name = meson.project_name()
 
 install_data('config.toml',
+  rename: 'config.toml.sample',
   install_dir: join_paths(get_option('sysconfdir'), name))
 
 ## dbus policy to access wpas for wheel group (for dev test without install)
