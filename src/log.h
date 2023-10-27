@@ -9,6 +9,6 @@
 
 #include "config.h"
 
-void init_log(const LogSettings & setting);
+bool init_log(const LogSettings & setting);
 
 #endif

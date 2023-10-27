@@ -13,7 +13,7 @@
 #include <spdlog/sinks/rotating_file_sink.h>
 
 // init_spdlog set default to async logger with multi sink (stdout, rotating_file)
-void init_log(const LogSettings & setting) {
+bool init_log(const LogSettings & setting) {
 	try {
 		// use multi sink: stdout, rotating_file
 		auto stdout_sink   = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
@@ -55,8 +55,10 @@ void init_log(const LogSettings & setting) {
 	} catch (const spdlog::spdlog_ex & ex) {
 		// Exceptions will only be thrown upon failed logger or sink construction
 		std::cout << "Log initialization failed: " << ex.what() << std::endl;
+		return false;
 	}
 
 	// SPDLOG_LEVEL=info,mylogger=trace ./example
 	// spdlog::cfg::load_env_levels();
+	return true;
 }

@@ -8,10 +8,11 @@ int main(int argc, char ** argv) {
 	auto parser = parse_args(argc, argv);
 	auto config = get_config_with_args(parser);
 
-	init_log(config.log);
-	auto logger = spdlog::default_logger();
+	auto status = init_log(config.log);
+	if (!status)
+		return 1;
 
-	logger->info("== PID: {}", getpid());
+	spdlog::info("== PID: {}", getpid());
 
 	// init gstreamer for rtsp
 	gst_init(nullptr, nullptr); // TODO: memory leak
