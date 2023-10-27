@@ -14,10 +14,19 @@ src = files([
   'wfd_types.cc',
   ])
 
-const_vars = configure_file(
+
+# make sure it's up to date on every build
+const_vcs = vcs_tag(
+  command: 'git describe --long --tags'.split(),
+  fallback: meson.project_version(),
   input: 'const.h.in',
-  output: '@BASENAME@',
-  configuration: conf)
+  output: 'const.h.vcs',
+  replace_string: '@VERSION@')
+
+const_vars = configure_file(
+  input: const_vcs[0].full_path(),
+  output: 'const.h',
+  configuration: {'NAME': meson.project_name()})
 
 src += const_vars
 
