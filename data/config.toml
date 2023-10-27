@@ -1,19 +1,18 @@
-# config: data/config.toml
-name = 'mirocast'
-version = '0.1'
+name = 'mirocast'	# config name
+version = '0.1'		# config version
 
 [service]
-name = 'Mr.Mc'
-no_p2p = true
-renderer = ''
-mice_port = 7250
-rtp_port = 7236
+name = ''			# name to display, use hostname if empty
+no_p2p = true		# whether disable wifi p2p, MICE may run without p2p
+mice_port = 7250	# the standard MICE tcp control port, change this only if you're sure
+rtp_port = 7236		# rtp port to listen for the steam, udp port
+renderer = ''		# gstreamer pipeline or external cmd with prefix 'EXT:', used to play the stream
 
-  [service.rtsp]
+  [service.rtsp]	# rtsp params, with reference to Miracast Spec
   #acodec = 'AAC 00000001 00'
   #vcodec = '00 00 02 10 0001FFFF 3FFFFFFF 00000FFF 00 0000 0000 00 none none'
   #acodec = 'LPCM 00000003 00'
-  vcodec = '00 00 01 01 00000001 00000000 00000000 00 0000 0000 00 none none'
+  #vcodec = '00 00 01 01 00000001 00000000 00000000 00 0000 0000 00 none none'
   uibc_caps = 'input_category_list=GENERIC, HIDC;generic_cap_list=Keyboard, Mouse;hidc_cap_list=Keyboard/USB, Mouse/USB;port=none'
 
 [log]
