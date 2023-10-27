@@ -40,5 +40,7 @@ int main(int argc, char ** argv) {
 		break;
 	}
 
+	gst_deinit();
+
 	return 0;
 }
