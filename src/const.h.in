@@ -1,9 +1,13 @@
 #ifndef INCLUDE_CONST_H
 #define INCLUDE_CONST_H
 
-#define PRJ_NAME    "@NAME@"
-#define PRJ_VERSION "@VERSION@"
+#include <string_view>
 
-#define CONF_VERSION "0.1"
+// sync from meson
+const std::string_view PRJ_NAME    = "@NAME@";
+const std::string_view PRJ_VERSION = "@VERSION@";
+
+// maximum supported config version
+const std::string_view CONF_VERSION = "0.1";
 
 #endif

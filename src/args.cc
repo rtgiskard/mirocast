@@ -18,7 +18,7 @@ T verify_choice(const T & value, const std::vector<T> & choices = {},
 }
 
 argparse::ArgumentParser parse_args(int argc, char ** argv) {
-	argparse::ArgumentParser parser(PRJ_NAME, PRJ_VERSION);
+	argparse::ArgumentParser parser(PRJ_NAME.data(), PRJ_VERSION.data());
 
 	// NOTE: attention with the .default_value(""s): get<std::string>()
 	using namespace std::string_literals;

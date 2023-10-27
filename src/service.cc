@@ -22,44 +22,11 @@ bool MrService::is_running() {
 	return g_main_loop_is_running(loop);
 }
 
-bool MrService::check_settings() {
-	if (settings->mice_port != 7250)
-		logger->warn("settings: mice control port is not the standard 7250/tcp, cur: {}",
-		             settings->mice_port);
-
-	if (settings->name.length() == 0) {
-		logger->info("service name empty, trying to get hostname");
-
-		char buffer[28];
-		int  ret = gethostname(buffer, sizeof(buffer));
-		if (ret == -1)
-			switch (errno) {
-			case ENAMETOOLONG:
-				logger->warn("hostname too long, truncated");
-				break;
-			default:
-				logger->error("failed to get hostname");
-				return false;
-			}
-
-		// anyway, the buffer must be null-terminated(in case it's too long)
-		buffer[sizeof(buffer) - 1] = 0;
-		settings->name             = buffer;
-	}
-
-	return true;
-}
-
 bool MrService::init() {
 	logger->debug(">> init ..");
 
 	if (loop) {
 		logger->warn("already init");
-		return false;
-	}
-
-	if (!check_settings()) {
-		logger->error("abort on invalid settings");
 		return false;
 	}
 

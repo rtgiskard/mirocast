@@ -60,6 +60,7 @@ struct Config {
 
 	bool load(SView path);
 	void dump(SView path = "");
+	bool verify();
 };
 
 Config get_config_with_args(argparse::ArgumentParser & parser);

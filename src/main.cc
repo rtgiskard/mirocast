@@ -15,22 +15,28 @@ int main(int argc, char ** argv) {
 
 	spdlog::info("== ver: {}, pid: {}", PRJ_VERSION, getpid());
 
+	if (!config.verify())
+		return 2;
+
+	if (config.op == OP_DUMP_CONFIG) {
+		config.dump();
+		return 0;
+	}
+
 	// init gstreamer for rtsp
 	gst_init(nullptr, nullptr); // TODO: memory leak
 
 	auto service = MrService(&config.service);
+	service.init();
 
 	switch (config.op) {
 	case OP_RUN:
-		service.init();
 		service.run();
 		break;
 	case OP_TEST:
-		service.init();
 		service.test();
 		break;
-	case OP_DUMP_CONFIG:
-		config.dump();
+	default:
 		break;
 	}
 
