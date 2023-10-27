@@ -1,7 +1,7 @@
 #include <glib-unix.h>
+#include <errno.h>
 
 #include "service.h"
-#include "wfd_p2p.h"
 
 // signals to handle
 static const std::vector<int> SIGNALS = {SIGINT, SIGTERM, SIGHUP};
@@ -27,6 +27,26 @@ bool MrService::check_settings() {
 		logger->warn("settings: mice control port is not the standard 7250/tcp, cur: {}",
 		             settings->mice_port);
 
+	if (settings->name.length() == 0) {
+		logger->info("service name empty, trying to get hostname");
+
+		char buffer[28];
+		int  ret = gethostname(buffer, sizeof(buffer));
+		if (ret == -1)
+			switch (errno) {
+			case ENAMETOOLONG:
+				logger->warn("hostname too long, truncated");
+				break;
+			default:
+				logger->error("failed to get hostname");
+				return false;
+			}
+
+		// anyway, the buffer must be null-terminated(in case it's too long)
+		buffer[sizeof(buffer) - 1] = 0;
+		settings->name             = buffer;
+	}
+
 	return true;
 }
 
@@ -38,7 +58,10 @@ bool MrService::init() {
 		return false;
 	}
 
-	check_settings();
+	if (!check_settings()) {
+		logger->error("abort on invalid settings");
+		return false;
+	}
 
 	// create the default loop before sub module init
 	loop = g_main_loop_new(nullptr, false);
@@ -65,8 +88,11 @@ bool MrService::init() {
 int MrService::run() {
 	logger->debug(">> run ..");
 
+	if (!loop)
+		return 1;
+
 	if (is_running())
-		return 0;
+		return 2;
 
 	if (!settings->no_p2p) {
 		// load dbus proxies
