@@ -1,4 +1,4 @@
-src = files([
+src = [
   'args.cc',
   'config.cc',
   'dbus.cc',
@@ -12,23 +12,23 @@ src = files([
   'wfd_rtsp_stage.cc',
   'wfd_renderer.cc',
   'wfd_types.cc',
-  ])
+  ]
 
+# processed on project setup only, update of input will trigger setup
+const_vars = configure_file(
+  input: 'const.h.in',
+  output: 'const.h.vcs.in',
+  configuration: {'NAME': meson.project_name()})
 
 # make sure it's up to date on every build
 const_vcs = vcs_tag(
   command: 'git describe --long --tags'.split(),
   fallback: meson.project_version(),
-  input: 'const.h.in',
-  output: 'const.h.vcs',
-  replace_string: '@VERSION@')
-
-const_vars = configure_file(
-  input: const_vcs[0].full_path(),
+  input: const_vars,
   output: 'const.h',
-  configuration: {'NAME': meson.project_name()})
+  replace_string: '<VERSION>')
 
-src += const_vars
+src += const_vcs
 
 deps = [
   dependency('fmt',

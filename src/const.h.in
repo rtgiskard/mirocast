@@ -4,10 +4,10 @@
 #include <string_view>
 
 // sync from meson
-constexpr std::string_view PRJ_NAME    = "@NAME@";
-constexpr std::string_view PRJ_VERSION = "@VERSION@";
+inline constexpr std::string_view PRJ_NAME    = "@NAME@";
+inline constexpr std::string_view PRJ_VERSION = "<VERSION>";
 
 // maximum supported config version
-constexpr std::string_view CONF_VERSION = "0.1";
+inline constexpr std::string_view CONF_VERSION = "0.1";
 
 #endif
