@@ -6,7 +6,7 @@
 #include "wfd_types.h"
 
 template <typename T>
-void set_and_move_to_be(std::byte *& ptr, const T & value) {
+static void buf_write_BE(std::byte *& ptr, const T & value) {
 	// bytes order use big-endian
 	assert(ptr);
 
@@ -58,8 +58,8 @@ uint32_t subelement_to_bytes(WfdSubElement * el, std::byte *& bytes) {
 	}
 
 	auto ptr = bytes;
-	set_and_move_to_be<uint8_t>(ptr, el->id);
-	set_and_move_to_be<uint16_t>(ptr, el->len);
+	buf_write_BE<uint8_t>(ptr, el->id);
+	buf_write_BE<uint16_t>(ptr, el->len);
 	std::memcpy(ptr, el->body, el->len);
 
 	return size;
@@ -80,15 +80,15 @@ uint32_t info_element_to_bytes(WfdIE * ie, std::byte *& bytes, bool only_subs) {
 	auto ptr = bytes;
 
 	if (!only_subs) {
-		set_and_move_to_be<uint8_t>(ptr, ie->id);
-		set_and_move_to_be<uint8_t>(ptr, ie->len);
+		buf_write_BE<uint8_t>(ptr, ie->id);
+		buf_write_BE<uint8_t>(ptr, ie->len);
 
 		// NOTE: for little endian, oui_type byte should be after oui bytes,
 		// so move oui_type to the higher part of uin32_t:
 		// . 0x78 << 24 | 0x123456 == 0x78123456 -> 56 34 12 78 (o)
 		// . 0x123456 << 8 | 0x78 == 0x12345678 -> 78 56 34 12 (x)
 		// now that there is conversion, just treat it as big-endian
-		set_and_move_to_be<uint32_t>(ptr, (ie->oui << 8) | ie->oui_type);
+		buf_write_BE<uint32_t>(ptr, (ie->oui << 8) | ie->oui_type);
 	}
 
 	for (auto el : ie->subs) {
@@ -135,9 +135,9 @@ WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
 	};
 
 	std::byte * ptr = el->body;
-	set_and_move_to_be(ptr, info);                       // fill the device info field
-	set_and_move_to_be<uint16_t>(ptr, 0);                // this is sink, not the source
-	set_and_move_to_be<uint16_t>(ptr, conf->throughput); // throughput: 1000 Mbps
+	buf_write_BE(ptr, info);                       // fill the device info field
+	buf_write_BE<uint16_t>(ptr, 0);                // this is sink, not the source
+	buf_write_BE<uint16_t>(ptr, conf->throughput); // throughput: 1000 Mbps
 
 	return el;
 }
@@ -152,7 +152,7 @@ WfdSubElement * gen_el_device_info_r2() {
 	};
 
 	std::byte * ptr = el->body;
-	set_and_move_to_be(ptr, info); // copy R2 device info
+	buf_write_BE(ptr, info); // copy R2 device info
 
 	return el;
 }
@@ -185,8 +185,8 @@ WfdSubElement * gen_el_coupled_sink_status(CoupledStatus state) {
 	};
 
 	std::byte * ptr = el->body;
-	set_and_move_to_be(ptr, info); // copy coupled sink status
-	std::memset(ptr, 0, 6);        // empty mac addr: available for coupling
+	buf_write_BE(ptr, info); // copy coupled sink status
+	std::memset(ptr, 0, 6);  // empty mac addr: available for coupling
 
 	return el;
 }
@@ -202,7 +202,7 @@ WfdSubElement * gen_el_ext_caps() {
 	};
 
 	std::byte * ptr = el->body;
-	set_and_move_to_be(ptr, info); // fill the device info field
+	buf_write_BE(ptr, info); // fill the device info field
 
 	return el;
 }

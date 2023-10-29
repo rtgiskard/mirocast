@@ -83,9 +83,6 @@ inline uint16_t get_bytes_length_ie(WfdIE * ie) {
 	return 2 + ie->len;
 }
 
-template <typename T>
-void set_and_move_to_be(std::byte *& ptr, const T & value);
-
 WfdIE *         gen_wfd_info_element(const P2PDevConfig * conf);
 WfdSubElement * gen_el_device_info(const P2PDevConfig * conf);
 WfdSubElement * gen_el_device_info_r2();
