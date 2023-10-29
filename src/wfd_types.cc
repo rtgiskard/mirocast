@@ -25,106 +25,40 @@ static void buf_write_BE(std::byte *& ptr, const T & value) {
 		return;
 }
 
-void free_subelement(WfdSubElement * el) {
-	if (!el)
-		return;
-
-	if (el->body)
-		delete[] el->body;
-
-	delete el;
+WfdSubElement::WfdSubElement(uint id, uint len) : id(id), len(len) {
+	if (len > 0)
+		body = new std::byte[len];
 }
 
-void free_info_element(WfdIE * ie) {
-	if (!ie)
-		return;
-
-	for (auto el : ie->subs)
-		free_subelement(el);
-
-	delete ie;
+WfdSubElement::~WfdSubElement() {
+	if (body)
+		delete[] body;
 }
 
-uint32_t subelement_to_bytes(WfdSubElement * el, std::byte *& bytes) {
+uint32_t WfdSubElement::to_bytes(std::byte *& buf) {
 	// pass nullptr to malloc new bytes
 
-	uint32_t size = get_bytes_length_subel(el);
+	uint32_t size = nbytes();
 	assert(size > 0);
 
-	if (!bytes) {
-		bytes = new std::byte[size];
-		if (!bytes)
+	if (!buf) {
+		buf = new std::byte[size];
+		if (!buf)
 			return 0;
 	}
 
-	auto ptr = bytes;
-	buf_write_BE<uint8_t>(ptr, el->id);
-	buf_write_BE<uint16_t>(ptr, el->len);
-	std::memcpy(ptr, el->body, el->len);
+	auto ptr = buf;
+	buf_write_BE<uint8_t>(ptr, id);
+	buf_write_BE<uint16_t>(ptr, len);
+	if (body)
+		std::memcpy(ptr, body, len);
 
 	return size;
 }
 
-uint32_t info_element_to_bytes(WfdIE * ie, std::byte *& bytes, bool only_subs) {
-	// pass nullptr to malloc new bytes
+WfdSubElement * WfdSubElement::new_device_info(const P2PDevConfig * conf) {
 
-	uint32_t size = only_subs ? (ie->len - 4) : get_bytes_length_ie(ie);
-	assert(size > 0);
-
-	if (!bytes) {
-		bytes = new std::byte[size];
-		if (!bytes)
-			return 0;
-	}
-
-	auto ptr = bytes;
-
-	if (!only_subs) {
-		buf_write_BE<uint8_t>(ptr, ie->id);
-		buf_write_BE<uint8_t>(ptr, ie->len);
-
-		// NOTE: for little endian, oui_type byte should be after oui bytes,
-		// so move oui_type to the higher part of uin32_t:
-		// . 0x78 << 24 | 0x123456 == 0x78123456 -> 56 34 12 78 (o)
-		// . 0x123456 << 8 | 0x78 == 0x12345678 -> 78 56 34 12 (x)
-		// now that there is conversion, just treat it as big-endian
-		buf_write_BE<uint32_t>(ptr, (ie->oui << 8) | ie->oui_type);
-	}
-
-	for (auto el : ie->subs) {
-		// write in place to ptr
-		if (!subelement_to_bytes(el, ptr))
-			return false;
-
-		// move cursor
-		ptr += get_bytes_length_subel(el);
-	}
-
-	return size;
-}
-
-static WfdSubElement * gen_subelement_base(uint id, uint len) {
-
-	auto el = new WfdSubElement;
-	if (!el)
-		return nullptr;
-
-	el->id   = id;
-	el->len  = len;
-	el->body = len > 0 ? new std::byte[len] : nullptr;
-
-	// check for malloc
-	if (el->len > 0 && !el->body) {
-		free_subelement(el);
-		return nullptr;
-	}
-
-	return el;
-}
-
-WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
-
-	auto el = gen_subelement_base(0x00, 0x0006);
+	auto el = new WfdSubElement(0x00, 0x0006);
 	assert(el);
 
 	auto info = DeviceInfoField{
@@ -142,9 +76,9 @@ WfdSubElement * gen_el_device_info(const P2PDevConfig * conf) {
 	return el;
 }
 
-WfdSubElement * gen_el_device_info_r2() {
+WfdSubElement * WfdSubElement::new_device_info_r2() {
 
-	auto el = gen_subelement_base(0x0b, 0x0002);
+	auto el = new WfdSubElement(0x0b, 0x0002);
 	assert(el);
 
 	auto info = R2DeviceInfoField{
@@ -157,27 +91,21 @@ WfdSubElement * gen_el_device_info_r2() {
 	return el;
 }
 
-static WfdSubElement * gen_el_mac_only_with_id(uint id, std::byte * mac) {
-	auto el = gen_subelement_base(id, 0x0006);
-	assert(el);
-
-	// fill the mac data
+WfdSubElement * WfdSubElement::new_associated_bssid(std::byte * mac) {
+	auto el = new WfdSubElement(0x01, 0x0006);
 	std::memcpy(el->body, mac, 6);
-
 	return el;
 }
 
-WfdSubElement * gen_el_associated_bssid(std::byte * mac) {
-	return gen_el_mac_only_with_id(0x01, mac);
+WfdSubElement * WfdSubElement::new_alternative_macaddr(std::byte * mac) {
+	auto el = new WfdSubElement(0x0a, 0x0006);
+	std::memcpy(el->body, mac, 6);
+	return el;
 }
 
-WfdSubElement * gen_el_alternative_macaddr(std::byte * mac) {
-	return gen_el_mac_only_with_id(0x0a, mac);
-}
+WfdSubElement * WfdSubElement::new_coupled_sink_status(CoupledStatus state) {
 
-WfdSubElement * gen_el_coupled_sink_status(CoupledStatus state) {
-
-	auto el = gen_subelement_base(0x06, 0x0007);
+	auto el = new WfdSubElement(0x06, 0x0007);
 	assert(el);
 
 	auto info = CoupledSinkStatusField{
@@ -191,9 +119,9 @@ WfdSubElement * gen_el_coupled_sink_status(CoupledStatus state) {
 	return el;
 }
 
-WfdSubElement * gen_el_ext_caps() {
+WfdSubElement * WfdSubElement::new_ext_caps() {
 
-	auto el = gen_subelement_base(0x07, 0x0002);
+	auto el = new WfdSubElement(0x07, 0x0002);
 	assert(el);
 
 	auto info = ExtendedCapabilityField{
@@ -207,32 +135,74 @@ WfdSubElement * gen_el_ext_caps() {
 	return el;
 }
 
-WfdIE * gen_wfd_info_element(const P2PDevConfig * conf) {
+/* WFD Information Element */
 
-	auto ie = new WfdIE;
-	assert(ie);
+WfdIE::WfdIE(const P2PDevConfig * conf) {
 
-	ie->id       = 0xdd;     // IEEE 802.11 vendor specific usage
-	ie->len      = 4;        // calc: 4 + sum_len(subs)
-	ie->oui      = 0x506f9a; // Wi-Fi Alliance Specific OUI
-	ie->oui_type = 0x0a;     // WFD IE version, WFD v1.0
+	id       = 0xdd;     // IEEE 802.11 vendor specific usage
+	len      = 4;        // calc: 4 + sum_len(subs)
+	oui      = 0x506f9a; // Wi-Fi Alliance Specific OUI
+	oui_type = 0x0a;     // WFD IE version, WFD v1.0
 
-	ie->subs.push_back(gen_el_device_info(conf));
-	ie->subs.push_back(gen_el_device_info_r2());
-	ie->subs.push_back(gen_el_coupled_sink_status(conf->cp_state));
-	ie->subs.push_back(gen_el_ext_caps());
+	if (conf) {
+		subs.push_back(WfdSubElement::new_device_info(conf));
+		subs.push_back(WfdSubElement::new_device_info_r2());
+		subs.push_back(WfdSubElement::new_coupled_sink_status(conf->cp_state));
+		subs.push_back(WfdSubElement::new_ext_caps());
 
-	// sort the sub elem by id, not neccessary, it's auto sorted on server side
-	std::ranges::sort(
-		ie->subs, [](WfdSubElement * a, WfdSubElement * b) { return (a->id) <= (b->id); });
+		// sort the sub elem by id, not neccessary, it's auto sorted on server side
+		std::ranges::sort(
+			subs, [](WfdSubElement * a, WfdSubElement * b) { return (a->id) <= (b->id); });
 
-	for (auto mac : conf->bssids)
-		ie->subs.push_back(gen_el_associated_bssid(mac));
-	for (auto mac : conf->macaddrs)
-		ie->subs.push_back(gen_el_alternative_macaddr(mac));
+		for (auto mac : conf->bssids)
+			subs.push_back(WfdSubElement::new_associated_bssid(mac));
+		for (auto mac : conf->macaddrs)
+			subs.push_back(WfdSubElement::new_alternative_macaddr(mac));
 
-	for (auto el : ie->subs)
-		ie->len += get_bytes_length_subel(el);
+		for (auto el : subs)
+			len += el->nbytes();
+	}
+}
 
-	return ie;
+WfdIE::~WfdIE() {
+	for (auto el : subs)
+		delete el;
+}
+
+uint32_t WfdIE::to_bytes(std::byte *& buf, bool only_subs) {
+	// pass nullptr to malloc new bytes
+
+	uint32_t size = only_subs ? (len - 4) : nbytes();
+	assert(size > 0);
+
+	if (!buf) {
+		buf = new std::byte[size];
+		if (!buf)
+			return 0;
+	}
+
+	auto ptr = buf;
+
+	if (!only_subs) {
+		buf_write_BE<uint8_t>(ptr, id);
+		buf_write_BE<uint8_t>(ptr, len);
+
+		// NOTE: for little endian, oui_type byte should be after oui bytes,
+		// so move oui_type to the higher part of uin32_t:
+		// . 0x78 << 24 | 0x123456 == 0x78123456 -> 56 34 12 78 (o)
+		// . 0x123456 << 8 | 0x78 == 0x12345678 -> 78 56 34 12 (x)
+		// now that there is conversion, just treat it as big-endian
+		buf_write_BE<uint32_t>(ptr, (oui << 8) | oui_type);
+	}
+
+	for (auto el : subs) {
+		// write in place to ptr
+		if (!el->to_bytes(ptr))
+			return 0;
+
+		// move cursor
+		ptr += el->nbytes();
+	}
+
+	return size;
 }

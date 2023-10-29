@@ -296,26 +296,23 @@ bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
 	logger->info("wpas p2p set ie ..");
 	assert(proxy_wpas);
 
-	WfdIE * ie = gen_wfd_info_element(&conf);
-	assert(ie);
+	auto ie = WfdIE(&conf);
 
 	// NOTE: looks like the property want only sub element bytes
 	std::byte * bytes = nullptr;
-	uint32_t    size  = info_element_to_bytes(ie, bytes, true);
+	uint32_t    size  = ie.to_bytes(bytes, true);
 	if (!size) {
 		logger->warn("ie to bytes failed");
 		if (bytes) {
 			delete[] bytes;
-			bytes = nullptr;
 			return false;
 		}
 	}
 
 	assert(bytes);
-	logger->trace("ie bytes: {}", spdlog::to_hex(bytes, bytes + size));
+	logger->trace("ie bytes[{}]: {}", size, spdlog::to_hex(bytes, bytes + size));
 	proxy_set_property(proxy_wpas, "WFDIEs", g_variant_new_ay(bytes, size));
 
-	free_info_element(ie);
 	if (bytes)
 		delete[] bytes;
 

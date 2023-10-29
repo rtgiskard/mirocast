@@ -57,44 +57,47 @@ struct ExtendedCapabilityField {
 	uint16_t rsvd       : 10;
 };
 
-struct WfdSubElement {
-	uint32_t id  : 8;  // the subelement type
-	uint32_t len : 16; // how many of byte for body
+class WfdSubElement {
+  public:
+	uint8_t  id  : 8;  // the subelement type
+	uint16_t len : 16; // how many of byte for body
 
-	std::byte * body;
+	std::byte * body = nullptr;
+
+  public:
+	WfdSubElement(uint id, uint len);
+	~WfdSubElement();
+
+	// calc: 1(id) + 2(len) + len(body)
+	inline uint16_t nbytes() { return 3 + len; };
+
+	uint32_t to_bytes(std::byte *& buf);
+
+	static WfdSubElement * new_device_info(const P2PDevConfig * conf);
+	static WfdSubElement * new_device_info_r2();
+	static WfdSubElement * new_associated_bssid(std::byte * mac);
+	static WfdSubElement * new_alternative_macaddr(std::byte * mac);
+	static WfdSubElement * new_coupled_sink_status(CoupledStatus state);
+	static WfdSubElement * new_ext_caps();
 };
 
-struct WfdIE {
-	uint64_t id       : 8;  // 0xdd: IEEE 802.11 vendor specific usage
-	uint64_t len      : 8;  // calc: 4 + sum_len(subs)
-	uint64_t oui      : 24; // 0x506f9a: Wi-Fi Alliance Specific OUI
-	uint64_t oui_type : 8;  // 0x0a: WFD IE version, Wi-Fi Alliance WFD v1.0
+class WfdIE {
+  private:
+	uint8_t  id       : 8;  // 0xdd: IEEE 802.11 vendor specific usage
+	uint8_t  len      : 8;  // calc: 4 + sum_len(subs)
+	uint32_t oui      : 24; // 0x506f9a: Wi-Fi Alliance Specific OUI
+	uint8_t  oui_type : 8;  // 0x0a: WFD IE version, Wi-Fi Alliance WFD v1.0
 
 	std::vector<WfdSubElement *> subs;
+
+  public:
+	WfdIE(const P2PDevConfig * conf = nullptr);
+	~WfdIE();
+
+	// byte length: 1(id) + 1(len) + len(misc)
+	inline uint16_t nbytes() { return 2 + len; };
+
+	uint32_t to_bytes(std::byte *& buf, bool only_subs = false);
 };
-
-inline uint16_t get_bytes_length_subel(WfdSubElement * el) {
-	// calc: 1(id) + 2(len) + len(body)
-	return 3 + el->len;
-}
-
-inline uint16_t get_bytes_length_ie(WfdIE * ie) {
-	// calc: 1(id) + 1(len) + len(misc)
-	return 2 + ie->len;
-}
-
-WfdIE *         gen_wfd_info_element(const P2PDevConfig * conf);
-WfdSubElement * gen_el_device_info(const P2PDevConfig * conf);
-WfdSubElement * gen_el_device_info_r2();
-WfdSubElement * gen_el_associated_bssid(std::byte * mac);
-WfdSubElement * gen_el_alternative_macaddr(std::byte * mac);
-WfdSubElement * gen_el_coupled_sink_status(CoupledStatus state);
-WfdSubElement * gen_el_ext_caps();
-
-uint32_t info_element_to_bytes(WfdIE * ie, std::byte *& bytes, bool only_subs = false);
-uint32_t subelement_to_bytes(WfdSubElement * el, std::byte *& bytes);
-
-void free_info_element(WfdIE * ie);
-void free_subelement(WfdSubElement * el);
 
 #endif

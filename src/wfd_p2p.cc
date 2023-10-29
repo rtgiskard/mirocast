@@ -134,28 +134,23 @@ bool WfdP2P::check_and_update_conf() {
 bool WfdP2P::test() {
 	check_and_update_conf();
 
-	WfdIE * ie = gen_wfd_info_element(&conf);
-	assert(ie);
+	auto ie = WfdIE(&conf);
 
 	std::byte * bytes = nullptr;
-	uint32_t    size  = info_element_to_bytes(ie, bytes, true);
+	uint32_t    size  = ie.to_bytes(bytes, true);
 	if (!size) {
 		logger->warn("ie to bytes failed");
 		if (bytes) {
 			delete[] bytes;
-			bytes = nullptr;
 			return false;
 		}
 	}
 
 	logger->info("--------");
-	logger->info("ie length: {}", (int)ie->len);
-	logger->info("ie bytes: {}", spdlog::to_hex(bytes, bytes + size));
-
+	logger->info("ie bytes[{}]: {}", size, spdlog::to_hex(bytes, bytes + size));
 	logger->info("wifi p2p device: {}", get_wifi_p2p_device());
 	logger->info("--------");
 
-	free_info_element(ie);
 	if (bytes)
 		delete[] bytes;
 
