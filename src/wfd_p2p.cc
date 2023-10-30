@@ -8,10 +8,21 @@ WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
 
 	assert(dbus);
 
-	state = WFD_P2P_INIT;
+	state = WFD_P2P_NULL;
 }
 
 WfdP2P::~WfdP2P() {
+	if (cancellable) {
+		if (!g_cancellable_is_cancelled(cancellable))
+			g_cancellable_cancel(cancellable);
+
+		g_object_unref(cancellable);
+		cancellable = nullptr;
+	}
+
+	if (wloop)
+		g_object_unref(wloop);
+
 	if (nm_cli)
 		g_object_unref(nm_cli);
 }
@@ -23,51 +34,101 @@ void WfdP2P::load_settings(const ServiceSettings * settings) {
 }
 
 bool WfdP2P::init(const ServiceSettings * settings) {
+	logger->debug("init ..");
+
 	// update conf with the service settings
 	load_settings(settings);
 
-	if (state != WFD_P2P_INIT) {
+	if (state != WFD_P2P_NULL) {
 		logger->warn("already init");
 		return false;
 	}
 
-	logger->debug("init nm client");
-	GError * error = nullptr;
-	nm_cli         = nm_client_new(nullptr, &error);
-	if (!nm_cli) {
-		logger->warn("failed to init nm client: {}", error->message);
-		g_error_free(error);
-		return false;
-	}
+	if (!cancellable)
+		cancellable = g_cancellable_new();
 
-	if (!nm_client_get_nm_running(nm_cli)) {
-		logger->error("nm daemon not running");
-		return false;
-	}
+	// create a nested mainloop with same context to wait until finished
+	wloop = g_main_loop_new(nullptr, false);
 
-	state = WFD_P2P_READY;
+	nm_client_new_async(
+		cancellable,
+		[](GObject * s, GAsyncResult * r, gpointer d) {
+			auto wfd_p2p = (WfdP2P *)d;
+			auto logger  = wfd_p2p->logger;
+
+			// exit the nested loop
+			g_main_loop_quit(wfd_p2p->wloop);
+
+			GError * error  = nullptr;
+			wfd_p2p->nm_cli = nm_client_new_finish(r, &error);
+			if (error) {
+				wfd_p2p->logger->error("failed to init nm client: {}", error->message);
+				g_error_free(error);
+				return;
+			}
+
+			if (!nm_client_get_nm_running(wfd_p2p->nm_cli)) {
+				logger->error("nm daemon not running");
+				return;
+			}
+
+			logger->debug("nm client initialized");
+			wfd_p2p->state = WFD_P2P_READY;
+		},
+		this);
+
+	// wait nm_client_new_async() to be finished
+	g_main_loop_run(wloop);
+
+	// cleanup
+	g_main_loop_unref(wloop);
+	wloop = nullptr;
 
 	return true;
 }
 
-std::string WfdP2P::get_wifi_p2p_device() {
-	if (!nm_cli) {
-		logger->warn("nm client not ready!");
-		return "";
-	}
+void WfdP2P::nm_scan_devices() {
+	assert(state != WFD_P2P_NULL);
+
+	dev_wifi.clear();
+	dev_p2p.clear();
+	dev_eth.clear();
 
 	auto devices = nm_client_get_devices(nm_cli);
 	for (uint i = 0; i < devices->len; i++) {
 		auto device = (NMDevice *)devices->pdata[i];
 
 		switch (nm_device_get_device_type(device)) {
+		case NM_DEVICE_TYPE_ETHERNET:
+			dev_eth.push_back((NMDeviceEthernet *)device);
+			break;
+		case NM_DEVICE_TYPE_WIFI:
+			dev_wifi.push_back((NMDeviceWifi *)device);
+			break;
 		case NM_DEVICE_TYPE_WIFI_P2P:
-			return nm_device_get_iface(device);
+			dev_p2p.push_back((NMDeviceWifiP2P *)device);
+			break;
 		default:
-			continue;
+			break;
 		}
 	}
-	return "";
+}
+
+std::string WfdP2P::get_wifi_p2p_device() {
+	assert(state != WFD_P2P_NULL);
+
+	if (!nm_client_wireless_get_enabled(nm_cli)) {
+		logger->warn("wireless not enabled");
+	}
+
+	// update the devices
+	nm_scan_devices();
+
+	// TODO: use first wifi p2p device
+	if (dev_p2p.size() > 0)
+		return nm_device_get_iface((NMDevice *)dev_p2p.front());
+	else
+		return "";
 }
 
 std::vector<std::byte[6]> WfdP2P::get_active_wifi_bssids() {

@@ -12,20 +12,30 @@
 #include "wfd_types.h"
 
 enum WfdP2PState {
-	WFD_P2P_INIT,
+	WFD_P2P_NULL,
 	WFD_P2P_READY,
 	WFD_P2P_CONNECTED,
 };
 
 class WfdP2P {
-  private:
+  public:
 	std::shared_ptr<spdlog::logger> logger;
 
-	DbusUtils * dbus   = nullptr; // external reference
 	NMClient *  nm_cli = nullptr;
+	DbusUtils * dbus   = nullptr; // external reference
 
+	// for nm_client_new_async()
+	GCancellable * cancellable = nullptr;
+	GMainLoop *    wloop       = nullptr;
+
+	WfdP2PState state;
+
+  private:
 	P2PDevConfig conf;
-	WfdP2PState  state;
+
+	std::vector<NMDeviceWifi *>     dev_wifi;
+	std::vector<NMDeviceWifiP2P *>  dev_p2p;
+	std::vector<NMDeviceEthernet *> dev_eth;
 
   public:
 	WfdP2P(DbusUtils * dbus);
@@ -42,10 +52,16 @@ class WfdP2P {
 	bool disconnect();
 	bool stop();
 
-	bool                      check_and_update_conf();
+	bool check_and_update_conf();
+
+	void nm_scan_devices();
+
 	std::string               get_wifi_p2p_device();
 	std::vector<std::byte[6]> get_active_wifi_bssids();
 	std::vector<std::byte[6]> get_active_wifi_macaddrs();
+
+	bool nm_setup_go();
+	bool nm_enable_dhcp_on_device(NMDevice * device);
 };
 
 #endif

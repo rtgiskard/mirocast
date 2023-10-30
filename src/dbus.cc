@@ -31,7 +31,7 @@ DbusUtils::~DbusUtils() {
 }
 
 bool DbusUtils::init() {
-	logger->debug("init");
+	logger->debug("init ..");
 
 	if (bus) {
 		logger->warn("already init");
