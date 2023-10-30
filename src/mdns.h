@@ -5,6 +5,7 @@
 #include <avahi-glib/glib-watch.h>
 #include <avahi-client/client.h>
 #include <avahi-client/publish.h>
+#include <avahi-client/lookup.h>
 
 #include "types.h"
 #include "log.h"
@@ -20,15 +21,16 @@ class MDnsUtils {
 	ServiceSettings * settings = nullptr;
 
 	// avahi client over dbus
-	AvahiClient *     cli   = nullptr;
-	AvahiGLibPoll *   gpoll = nullptr;
-	AvahiEntryGroup * group = nullptr;
+	AvahiClient *         client  = nullptr;
+	AvahiGLibPoll *       gpoll   = nullptr;
+	AvahiEntryGroup *     group   = nullptr;
+	AvahiServiceBrowser * browser = nullptr;
 
-	bool register_service(AvahiClient * cli);
-	bool setup_browser();
+	bool register_service(AvahiClient * client);
+	bool setup_browser(AvahiClient * client);
 
 	bool init(ServiceSettings * s);
-	bool free_client();
+	bool reset();
 
 	bool test();
 };

@@ -114,8 +114,8 @@ bool MrService::exit() {
 	}
 
 	if (mdns) {
-		// free mdns before evpoll/loop
-		mdns->free_client();
+		// free client before evpoll/loop
+		mdns->reset();
 		delete mdns;
 		mdns = nullptr;
 	}

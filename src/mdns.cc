@@ -9,6 +9,7 @@
 #include "mdns.h"
 
 // wfd related definition
+const char * MCAST_SRC_TYPE   = "_displaysrc._tcp";
 const char * MCAST_SINK_TYPE  = "_display._tcp";
 const char * MCAST_ENTRY_NAME = "Mr.Mirocast";
 const char * MCAST_ADDR_IP4   = "224.0.0.251";
@@ -30,7 +31,7 @@ static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void 
 			avahi_free(alt_name);
 		}
 		avahi_entry_group_reset(mdns->group);
-		mdns->register_service(mdns->cli);
+		mdns->register_service(mdns->client);
 		break;
 	case AVAHI_ENTRY_GROUP_FAILURE:
 		logger->error("entry group: FAILURE({})", (int)s);
@@ -44,38 +45,41 @@ static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void 
 	}
 }
 
-static void on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d) {
+static void on_cli_state_change(AvahiClient * c, AvahiClientState s, void * d) {
 	auto mdns   = static_cast<MDnsUtils *>(d);
 	auto logger = mdns->logger;
 
 	switch (s) {
 	case AVAHI_CLIENT_S_RUNNING: // register service entry
 		logger->debug("client: S_RUNNING({})", (int)s);
-		mdns->register_service(cli);
+
+		mdns->register_service(c);
+		// mdns->setup_browser(c);
+
 		break;
 	case AVAHI_CLIENT_FAILURE: // handle failure or deamon restart
 
 		// deal with avahi deamon restart
-		if (avahi_client_errno(cli) == AVAHI_ERR_DISCONNECTED) {
+		if (avahi_client_errno(c) == AVAHI_ERR_DISCONNECTED) {
 			logger->info("client: forced to disconnect, re init ..");
 
 			// free the client related obj
 			avahi_entry_group_free(mdns->group);
 			mdns->group = nullptr;
-			avahi_client_free(cli);
+			avahi_client_free(c);
 
 			auto api = avahi_glib_poll_get(mdns->gpoll);
 
 			// recreate the client
-			mdns->cli =
+			mdns->client =
 				avahi_client_new(api, AVAHI_CLIENT_NO_FAIL, on_cli_state_change, mdns, NULL);
 
 			break;
 		}
 
 		logger->warn("client: FAILURE({}), {}", (int)s,
-		             avahi_strerror(avahi_client_errno(cli)));
-		mdns->free_client();
+		             avahi_strerror(avahi_client_errno(c)));
+		mdns->reset();
 		break;
 	case AVAHI_CLIENT_S_COLLISION: // drop service on collision
 		logger->debug("client: S_COLLISION({})", (int)s);
@@ -93,6 +97,89 @@ static void on_cli_state_change(AvahiClient * cli, AvahiClientState s, void * d)
 	}
 }
 
+static void on_resolve_cb(AvahiServiceResolver * r, AVAHI_GCC_UNUSED AvahiIfIndex interface,
+                          AVAHI_GCC_UNUSED AvahiProtocol protocol, AvahiResolverEvent event,
+                          const char * name, const char * type, const char * domain,
+                          const char * host_name, const AvahiAddress * address, uint16_t port,
+                          AvahiStringList * txt, AvahiLookupResultFlags flags,
+                          AVAHI_GCC_UNUSED void * userdata) {
+	// Called whenever a service has been resolved successfully or timed out
+
+	auto mdns   = static_cast<MDnsUtils *>(userdata);
+	auto logger = mdns->logger;
+
+	assert(r);
+	switch (event) {
+	case AVAHI_RESOLVER_FAILURE:
+		logger->warn(
+			"Resolver: ['{}', T: '{}', DN: '{}']: {}", name, type, domain,
+			avahi_strerror(avahi_client_errno(avahi_service_resolver_get_client(r))));
+		break;
+	case AVAHI_RESOLVER_FOUND: {
+		logger->debug("Resolved: '{}', T: '{}', DN: '{}'", name, type, domain);
+		char a[AVAHI_ADDRESS_STR_MAX];
+		avahi_address_snprint(a, sizeof(a), address);
+		char * t = avahi_string_list_to_string(txt);
+		logger->debug("{}:{} ({})\n"
+		              "\tTXT: {}\n"
+		              "\tcookie: {}\n"
+		              "\tis_local: {}\n"
+		              "\tour_own: {}\n"
+		              "\twide_area: {}\n"
+		              "\tmulticast: {}\n"
+		              "\tcached: {}",
+		              host_name, port, a, t, avahi_string_list_get_service_cookie(txt),
+		              !!(flags & AVAHI_LOOKUP_RESULT_LOCAL),
+		              !!(flags & AVAHI_LOOKUP_RESULT_OUR_OWN),
+		              !!(flags & AVAHI_LOOKUP_RESULT_WIDE_AREA),
+		              !!(flags & AVAHI_LOOKUP_RESULT_MULTICAST),
+		              !!(flags & AVAHI_LOOKUP_RESULT_CACHED));
+		avahi_free(t);
+	} break;
+	}
+	avahi_service_resolver_free(r);
+}
+
+static void on_cli_browser_cb(AvahiServiceBrowser * b, AvahiIfIndex interface,
+                              AvahiProtocol protocol, AvahiBrowserEvent event,
+                              const char * name, const char * type, const char * domain,
+                              AVAHI_GCC_UNUSED AvahiLookupResultFlags flags,
+                              void *                                  userdata) {
+	// Called whenever a new services becomes available or removed from the LAN
+
+	auto mdns   = static_cast<MDnsUtils *>(userdata);
+	auto logger = mdns->logger;
+	auto client = mdns->client;
+
+	switch (event) {
+	case AVAHI_BROWSER_FAILURE:
+
+		logger->error("Browser: {}", avahi_strerror(avahi_client_errno(
+										 avahi_service_browser_get_client(b))));
+		mdns->reset();
+		return;
+	case AVAHI_BROWSER_NEW:
+		logger->debug("Found: '{}', T: '{}', DN: '{}'", name, type, domain);
+		// free the returned resolver object in cb, if the server is terminated,
+		// it will free the resolver for us
+		if (!(avahi_service_resolver_new(client, interface, protocol, name, type, domain,
+		                                 AVAHI_PROTO_UNSPEC, (AvahiLookupFlags)0,
+		                                 on_resolve_cb, mdns)))
+			logger->error("Failed to resolve service '{}': {}", name,
+			              avahi_strerror(avahi_client_errno(client)));
+		break;
+	case AVAHI_BROWSER_REMOVE:
+		logger->debug("Removed service: '{}', T: '{}', DN: '{}'", name, type, domain);
+		break;
+	case AVAHI_BROWSER_ALL_FOR_NOW:
+	case AVAHI_BROWSER_CACHE_EXHAUSTED:
+		logger->debug("Browser: {}", event == AVAHI_BROWSER_CACHE_EXHAUSTED
+		                                 ? "CACHE_EXHAUSTED"
+		                                 : "ALL_FOR_NOW");
+		break;
+	}
+}
+
 MDnsUtils::MDnsUtils() {
 	// log with sub category
 	logger = spdlog::default_logger()->clone("mdns");
@@ -100,10 +187,11 @@ MDnsUtils::MDnsUtils() {
 
 MDnsUtils::~MDnsUtils() {
 	if (gpoll)
-		free_client();
+		reset();
 }
 
 bool MDnsUtils::init(ServiceSettings * s) {
+	logger->debug("init ..");
 
 	settings = s;
 
@@ -120,33 +208,38 @@ bool MDnsUtils::init(ServiceSettings * s) {
 	auto api = avahi_glib_poll_get(gpoll);
 
 	// NO_FAIL flag: deal with daemon restarts
-	cli = avahi_client_new(api, AVAHI_CLIENT_NO_FAIL, on_cli_state_change, this, &err);
-	if (!cli) {
+	client = avahi_client_new(api, AVAHI_CLIENT_NO_FAIL, on_cli_state_change, this, &err);
+	if (!client) {
 		logger->error("avahi client: {}", avahi_strerror(err));
 		return false;
 	}
 
 	// fast check on init
-	auto state = avahi_client_get_state(cli);
+	auto state = avahi_client_get_state(client);
 	if (state != AVAHI_CLIENT_S_RUNNING)
-		logger->warn("avahi server not ready, state: {}", (int)state);
+		logger->warn("avahi service not ready, state: {}", (int)state);
 
 	return true;
 }
 
-bool MDnsUtils::free_client() {
-	logger->info("free client");
+bool MDnsUtils::reset() {
+	logger->info("reset ..");
 
-	// 1. free entry group before client
+	// 1. free entry group and browser before client
 	if (group) {
 		avahi_entry_group_free(group);
 		group = nullptr;
 	}
 
+	if (browser) {
+		avahi_service_browser_free(browser);
+		browser = nullptr;
+	}
+
 	// 2. free client before evpoll
-	if (cli) {
-		avahi_client_free(cli);
-		cli = nullptr;
+	if (client) {
+		avahi_client_free(client);
+		client = nullptr;
 	}
 
 	// 3. free the api
@@ -158,11 +251,11 @@ bool MDnsUtils::free_client() {
 	return true;
 }
 
-bool MDnsUtils::register_service(AvahiClient * cli) {
+bool MDnsUtils::register_service(AvahiClient * client) {
 	logger->info("register service with name: '{}'", settings->name);
 
 	if (!group) {
-		group = avahi_entry_group_new(cli, on_entry_group_cb, this);
+		group = avahi_entry_group_new(client, on_entry_group_cb, this);
 		assert(group);
 	}
 
@@ -182,7 +275,7 @@ bool MDnsUtils::register_service(AvahiClient * cli) {
 	logger->debug("txt uuid str: {}", uuid_str);
 	logger->trace("txt uuid hex: {}", spdlog::to_hex(txt_uuid, txt_uuid + 22));
 
-	// NOTE: multicast on all interface, all protocol, add txt data
+	// TODO: multicast on all interface, all protocol, add txt data
 	auto ret = avahi_entry_group_add_service(
 		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0,
 		settings->name.c_str(), MCAST_SINK_TYPE, NULL, NULL, settings->mice_port,
@@ -197,7 +290,7 @@ bool MDnsUtils::register_service(AvahiClient * cli) {
 			avahi_free(alt_name);
 			logger->info("use alternative name: {}", settings->name);
 			avahi_entry_group_reset(group);
-			return register_service(cli);
+			return register_service(client);
 		}
 
 		logger->error("entry group register: {}", avahi_strerror(ret));
@@ -213,25 +306,27 @@ bool MDnsUtils::register_service(AvahiClient * cli) {
 	return true;
 }
 
-bool MDnsUtils::setup_browser() {
-	// setup mdns brower for wfd discovery
-	logger->info("setup browser service");
+bool MDnsUtils::setup_browser(AvahiClient * client) {
+	// setup mdns brower for wfd discovery: 4.5.1.2
+	logger->info("setup mdns browser");
 
-	// TODO: spec: 4.4 WFD R2 discovery
+	browser =
+		avahi_service_browser_new(client, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, MCAST_SRC_TYPE,
+	                              NULL, (AvahiLookupFlags)0, on_cli_browser_cb, this);
 
 	return true;
 }
 
 bool MDnsUtils::test() {
-	assert(cli);
+	assert(client);
 
-	auto state = avahi_client_get_state(cli);
+	auto state = avahi_client_get_state(client);
 	if (state == AVAHI_CLIENT_S_RUNNING) {
 
 		logger->info("--------");
-		logger->info("hostname: {}", avahi_client_get_host_name(cli));
-		logger->info("domain: {}", avahi_client_get_domain_name(cli));
-		logger->info("fqdn: {}", avahi_client_get_host_name_fqdn(cli));
+		logger->info("hostname: {}", avahi_client_get_host_name(client));
+		logger->info("domain: {}", avahi_client_get_domain_name(client));
+		logger->info("fqdn: {}", avahi_client_get_host_name_fqdn(client));
 		logger->info("--------");
 	}
 
