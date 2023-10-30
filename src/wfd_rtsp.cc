@@ -19,9 +19,8 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 	};
 
 	auto elog_result = [&logger](GstRTSPResult result) {
-		auto emsg = gst_rtsp_strresult(result);
+		g_autofree char * emsg = gst_rtsp_strresult(result);
 		logger->error("recv message: [{}] {}", (int)result, emsg);
-		g_free(emsg);
 	};
 
 	// try to read as rtsp message
@@ -93,9 +92,8 @@ bool WfdRTSP::connect(SView addr, int port) {
 	// connect the source
 	auto result = gst_rtsp_connection_connect_usec(conn, timeout);
 	if (result != GST_RTSP_OK) {
-		auto msg = gst_rtsp_strresult(result);
+		g_autofree char * msg = gst_rtsp_strresult(result);
 		logger->error("connect failed({}): {}", (int)result, msg);
-		g_free(msg);
 		return false;
 	}
 
