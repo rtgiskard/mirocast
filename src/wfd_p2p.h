@@ -53,7 +53,9 @@ class WfdP2P {
 	bool stop();
 
 	bool check_and_update_conf();
+	bool check_p2p_ability();
 
+	void nm_setup_p2p();
 	void nm_scan_devices();
 
 	std::string               get_wifi_p2p_device();

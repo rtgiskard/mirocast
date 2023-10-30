@@ -1,7 +1,6 @@
 #include <spdlog/fmt/bin_to_hex.h>
 
 #include "dbus.h"
-#include "wfd_types.h"
 
 const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
 
