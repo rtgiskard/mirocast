@@ -167,6 +167,11 @@ Config get_config_with_args(argparse::ArgumentParser & parser) {
 	if (parser.is_used("--log-level"))
 		config.log.level_term = parser.get<std::string>("--log-level");
 
+	if (parser.is_used("--p2p-on"))
+		config.service.no_p2p = !parser.get<bool>("--p2p-on");
+	if (parser.is_used("--p2p-off"))
+		config.service.no_p2p = parser.get<bool>("--p2p-off");
+
 	if (parser.is_used("--rtp-port"))
 		config.service.rtp_port = parser.get<int>("--rtp-port");
 

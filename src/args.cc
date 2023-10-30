@@ -46,17 +46,27 @@ argparse::ArgumentParser parse_args(int argc, char ** argv) {
 		.metavar("OUTPUT")
 		.help("dump config to the output, write stdout if '-'");
 
+	parser.add_argument("--p2p-on")
+		.implicit_value(true)
+		.default_value(false)
+		.help("enable wireless p2p operation");
+
+	parser.add_argument("--p2p-off")
+		.implicit_value(true)
+		.default_value(false)
+		.help("disable wireless p2p completely");
+
 	parser.add_argument("--rtp-port")
 		.default_value(7236)
 		.scan<'d', int>()
 		.metavar("RTP_PORT")
-		.help("rtp port to bind to receive the media stream");
+		.help("udp port to receive the media stream");
 
 	parser.add_argument("--mice-port")
 		.default_value(7250)
 		.scan<'d', int>()
 		.metavar("MICE_PORT")
-		.help("mice control port to listen");
+		.help("tcp port to listen for mice control message");
 
 	parser.add_argument("op")
 		.help(fmt::format("operations: {}", std::vector(CHOICE_OPERATIONS)))
