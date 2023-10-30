@@ -3,11 +3,10 @@
 #include "wfd_p2p.h"
 #include "wfd_types.h"
 
-WfdP2P::WfdP2P(DbusUtils * dbus) : dbus(dbus) {
+WfdP2P::WfdP2P() {
 	logger = spdlog::default_logger()->clone("wfd_p2p");
 
-	assert(dbus);
-
+	dbus  = new DbusUtils();
 	state = WFD_P2P_NULL;
 }
 
@@ -25,6 +24,9 @@ WfdP2P::~WfdP2P() {
 
 	if (nm_cli)
 		g_object_unref(nm_cli);
+
+	if (dbus)
+		delete dbus;
 }
 
 void WfdP2P::load_settings(const ServiceSettings * settings) {
@@ -35,6 +37,8 @@ void WfdP2P::load_settings(const ServiceSettings * settings) {
 
 bool WfdP2P::init(const ServiceSettings * settings) {
 	logger->debug("init ..");
+
+	dbus->init();
 
 	// update conf with the service settings
 	load_settings(settings);
@@ -166,10 +170,11 @@ bool WfdP2P::start() {
 		return false;
 
 	if (!check_and_update_conf()) {
-		logger->warn("failed to check update p2p dev config");
+		logger->warn("failed to check and update p2p dev config");
 		return false;
 	}
 
+	dbus->load_proxies();
 	dbus->setup_p2p(conf);
 
 	return true;
@@ -180,6 +185,7 @@ bool WfdP2P::stop() {
 		disconnect();
 
 	dbus->wpas_p2p_reset_IE();
+	dbus->detach();
 
 	return true;
 }
@@ -193,8 +199,10 @@ bool WfdP2P::check_and_update_conf() {
 }
 
 bool WfdP2P::test() {
-	check_and_update_conf();
+	// run dbus test first
+	dbus->test();
 
+	check_and_update_conf();
 	auto ie = WfdIE(&conf);
 
 	std::byte * bytes = nullptr;

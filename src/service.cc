@@ -42,10 +42,7 @@ bool MrService::init() {
 	mice = new WfdMICE(settings);
 
 	if (!settings->no_p2p) {
-		dbus = new DbusUtils();
-		dbus->init();
-
-		wfd_p2p = new WfdP2P(dbus);
+		wfd_p2p = new WfdP2P();
 		wfd_p2p->init(settings);
 	}
 
@@ -61,15 +58,10 @@ int MrService::run() {
 	if (is_running())
 		return 2;
 
-	if (!settings->no_p2p) {
-		// load dbus proxies
-		dbus->load_proxies();
-
-		// setup wifi p2p related
+	if (!settings->no_p2p)
 		wfd_p2p->start();
-	}
 
-	// mice listen bind
+	// TODO: mice listen bind, attach to given addr
 	mice->attach("0.0.0.0", settings->mice_port);
 
 	// run the event loop
@@ -81,14 +73,10 @@ int MrService::test() {
 	logger->debug(">> test ..");
 
 	// prepare
-	if (dbus)
-		dbus->load_proxies();
 	if (wfd_p2p)
 		wfd_p2p->start();
 
 	// test
-	if (dbus)
-		dbus->test();
 	if (mdns)
 		mdns->test();
 	if (wfd_p2p)
@@ -137,13 +125,6 @@ bool MrService::exit() {
 		wfd_p2p->stop();
 		delete wfd_p2p;
 		wfd_p2p = nullptr;
-	}
-
-	if (dbus) {
-		// dbus detach first
-		dbus->detach();
-		delete dbus;
-		dbus = nullptr;
 	}
 
 	// stop the loop

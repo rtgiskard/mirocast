@@ -5,7 +5,6 @@
 
 #include "config.h"
 #include "log.h"
-#include "dbus.h"
 #include "mdns.h"
 #include "wfd_p2p.h"
 #include "wfd_mice.h"
@@ -14,11 +13,9 @@ class MrService {
   private:
 	ServiceSettings * settings;
 
-	DbusUtils * dbus    = nullptr;
 	WfdP2P *    wfd_p2p = nullptr;
-
-	MDnsUtils * mdns = nullptr;
-	WfdMICE *   mice = nullptr;
+	MDnsUtils * mdns    = nullptr;
+	WfdMICE *   mice    = nullptr;
 
 	GMainLoop * loop = nullptr;
 

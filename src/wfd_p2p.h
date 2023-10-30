@@ -22,7 +22,7 @@ class WfdP2P {
 	std::shared_ptr<spdlog::logger> logger;
 
 	NMClient *  nm_cli = nullptr;
-	DbusUtils * dbus   = nullptr; // external reference
+	DbusUtils * dbus   = nullptr;
 
 	// for nm_client_new_async()
 	GCancellable * cancellable = nullptr;
@@ -38,7 +38,7 @@ class WfdP2P {
 	std::vector<NMDeviceEthernet *> dev_eth;
 
   public:
-	WfdP2P(DbusUtils * dbus);
+	WfdP2P();
 	~WfdP2P();
 
 	void load_settings(const ServiceSettings * settings);
