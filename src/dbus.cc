@@ -303,10 +303,7 @@ bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
 	uint32_t    size  = ie.to_bytes(bytes, true);
 	if (!size) {
 		logger->warn("ie to bytes failed");
-		if (bytes) {
-			delete[] bytes;
-			return false;
-		}
+		return false;
 	}
 
 	assert(bytes);

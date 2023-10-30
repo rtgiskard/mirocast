@@ -209,10 +209,7 @@ bool WfdP2P::test() {
 	uint32_t    size  = ie.to_bytes(bytes, true);
 	if (!size) {
 		logger->warn("ie to bytes failed");
-		if (bytes) {
-			delete[] bytes;
-			return false;
-		}
+		return false;
 	}
 
 	logger->info("--------");

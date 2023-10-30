@@ -197,8 +197,11 @@ uint32_t WfdIE::to_bytes(std::byte *& buf, bool only_subs) {
 
 	for (auto el : subs) {
 		// write in place to ptr
-		if (!el->to_bytes(ptr))
+		if (!el->to_bytes(ptr)) {
+			delete[] buf;
+			buf = nullptr;
 			return 0;
+		}
 
 		// move cursor
 		ptr += el->nbytes();
