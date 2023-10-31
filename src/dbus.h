@@ -23,7 +23,7 @@ class DbusUtils {
 
 	bool init();
 	bool load_proxies();
-	bool setup_p2p(P2PDevConfig & conf);
+	bool setup_p2p(IEConfig & conf);
 	bool detach();
 	bool test();
 
@@ -47,8 +47,8 @@ class DbusUtils {
 	bool wpas_p2p_disconnect();
 
 	void wpas_p2p_reset_IE();
-	bool wpas_p2p_set_IE(P2PDevConfig & conf);
-	bool wpas_p2p_set_config(P2PDevConfig & conf);
+	bool wpas_p2p_set_IE(IEConfig & conf);
+	bool wpas_p2p_set_config(IEConfig & conf);
 };
 
 #endif

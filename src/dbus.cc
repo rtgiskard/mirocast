@@ -89,7 +89,7 @@ bool DbusUtils::load_proxies() {
 	return true;
 }
 
-bool DbusUtils::setup_p2p(P2PDevConfig & conf) {
+bool DbusUtils::setup_p2p(IEConfig & conf) {
 	logger->info("setup p2p ..");
 
 	// scan
@@ -291,7 +291,7 @@ bool DbusUtils::wpas_p2p_find(SView mode) {
 	return true;
 }
 
-bool DbusUtils::wpas_p2p_set_IE(P2PDevConfig & conf) {
+bool DbusUtils::wpas_p2p_set_IE(IEConfig & conf) {
 	logger->info("wpas p2p set ie ..");
 	assert(proxy_wpas);
 
@@ -320,7 +320,7 @@ void DbusUtils::wpas_p2p_reset_IE() {
 	proxy_set_property(proxy_wpas, "WFDIEs", g_variant_new_ay((std::byte *){}, 0));
 }
 
-bool DbusUtils::wpas_p2p_set_config(P2PDevConfig & conf) {
+bool DbusUtils::wpas_p2p_set_config(IEConfig & conf) {
 	logger->info("wpas p2p set config ..");
 	assert(proxy_p2p_dev);
 

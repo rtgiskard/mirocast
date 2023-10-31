@@ -5,20 +5,20 @@
 #include <string>
 #include <vector>
 
-enum CoupledStatus {
+enum CoupledState {
 	CS_NONE     = 0b00,
 	CS_COUPLED  = 0b01,
 	CS_TEARDOWN = 0b10,
 	CS_RESERVED = 0b11,
 };
 
-struct P2PDevConfig {
+struct IEConfig {
 	std::string name;
 
 	int                      throughput;
 	std::vector<std::byte *> bssids;   // ap/go bssid
 	std::vector<std::byte *> macaddrs; // wifi macaddr (which connect to an ap)
-	CoupledStatus            cp_state;
+	CoupledState             cp_state;
 };
 
 struct R2DeviceInfoField {
@@ -33,7 +33,7 @@ struct DeviceInfoField {
 	uint16_t available  : 2; // 0b01: session available
 	uint16_t discovery  : 1; // 0b1: service discovery support
 	uint16_t pc         : 1; // 0b0: prefer wifi direct
-	uint16_t cp         : 1; // 0b0: HDCP not supported
+	uint16_t cp         : 1; // 0b0: Content Protection with HDCP not supported
 	uint16_t time_sync  : 1; // 0b0: Time Synchronization using 802.1AS support
 	uint16_t audio_no   : 1; // 0b0: support audio render as primary sink
 	uint16_t audio_only : 1; // 0b0: not audio only device
@@ -73,11 +73,11 @@ class WfdSubElement {
 
 	uint32_t to_bytes(std::byte *& buf);
 
-	static WfdSubElement * new_device_info(const P2PDevConfig * conf);
+	static WfdSubElement * new_device_info(const IEConfig * conf);
 	static WfdSubElement * new_device_info_r2();
 	static WfdSubElement * new_associated_bssid(std::byte * mac);
 	static WfdSubElement * new_alternative_macaddr(std::byte * mac);
-	static WfdSubElement * new_coupled_sink_status(CoupledStatus state);
+	static WfdSubElement * new_coupled_sink_status(CoupledState state);
 	static WfdSubElement * new_ext_caps();
 };
 
@@ -91,7 +91,7 @@ class WfdIE {
 	std::vector<WfdSubElement *> subs;
 
   public:
-	WfdIE(const P2PDevConfig * conf = nullptr);
+	WfdIE(const IEConfig * conf = nullptr);
 	~WfdIE();
 
 	// byte length: 1(id) + 1(len) + len(misc)

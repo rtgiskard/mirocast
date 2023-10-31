@@ -56,7 +56,7 @@ uint32_t WfdSubElement::to_bytes(std::byte *& buf) {
 	return size;
 }
 
-WfdSubElement * WfdSubElement::new_device_info(const P2PDevConfig * conf) {
+WfdSubElement * WfdSubElement::new_device_info(const IEConfig * conf) {
 
 	auto el = new WfdSubElement(0x00, 0x0006);
 	assert(el);
@@ -103,7 +103,7 @@ WfdSubElement * WfdSubElement::new_alternative_macaddr(std::byte * mac) {
 	return el;
 }
 
-WfdSubElement * WfdSubElement::new_coupled_sink_status(CoupledStatus state) {
+WfdSubElement * WfdSubElement::new_coupled_sink_status(CoupledState state) {
 
 	auto el = new WfdSubElement(0x06, 0x0007);
 	assert(el);
@@ -137,7 +137,7 @@ WfdSubElement * WfdSubElement::new_ext_caps() {
 
 /* WFD Information Element */
 
-WfdIE::WfdIE(const P2PDevConfig * conf) {
+WfdIE::WfdIE(const IEConfig * conf) {
 
 	id       = 0xdd;     // IEEE 802.11 vendor specific usage
 	len      = 4;        // calc: 4 + sum_len(subs)
@@ -150,14 +150,15 @@ WfdIE::WfdIE(const P2PDevConfig * conf) {
 		subs.push_back(WfdSubElement::new_coupled_sink_status(conf->cp_state));
 		subs.push_back(WfdSubElement::new_ext_caps());
 
-		// sort the sub elem by id, not neccessary, it's auto sorted on server side
-		std::ranges::sort(
-			subs, [](WfdSubElement * a, WfdSubElement * b) { return (a->id) <= (b->id); });
-
+		// TDLS related, not ready at the time
 		for (auto mac : conf->bssids)
 			subs.push_back(WfdSubElement::new_associated_bssid(mac));
 		for (auto mac : conf->macaddrs)
 			subs.push_back(WfdSubElement::new_alternative_macaddr(mac));
+
+		// sort the sub elem by id, not neccessary, it's auto sorted on server side
+		std::ranges::sort(
+			subs, [](WfdSubElement * a, WfdSubElement * b) { return (a->id) <= (b->id); });
 
 		for (auto el : subs)
 			len += el->nbytes();
