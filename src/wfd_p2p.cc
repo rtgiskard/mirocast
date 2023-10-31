@@ -156,11 +156,8 @@ bool WfdP2P::start() {
 		return false;
 	}
 
-	// TODO: dbus setup p2p IE extra info from nm scan
-	dbus->load_proxies();
-	dbus->setup_p2p(conf);
-
 	nm_setup_p2p();
+	dbus_setup_p2p();
 
 	return true;
 }
@@ -175,17 +172,16 @@ bool WfdP2P::stop() {
 	return true;
 }
 
-bool WfdP2P::check_p2p_ability() {
+bool WfdP2P::check_wifi_ability() {
 	bool p2p_yes = false;
 
 	for (auto wdev : dev_wifi) {
 		auto caps = nm_device_wifi_get_capabilities(wdev);
-		if (caps & NM_WIFI_DEVICE_CAP_ADHOC || caps & NM_WIFI_DEVICE_CAP_MESH) {
-			logger->debug("wdev {}: mac: {}, managed: {}, bitrate: {} kbit/s",
+		if (caps & (NM_WIFI_DEVICE_CAP_ADHOC | NM_WIFI_DEVICE_CAP_MESH)) {
+			logger->debug("wdev {}: mac: {}, managed: {}",
 			              nm_device_get_iface((NMDevice *)wdev),
 			              nm_device_get_hw_address((NMDevice *)wdev),
-			              nm_device_get_managed((NMDevice *)wdev),
-			              nm_device_wifi_get_bitrate(wdev));
+			              nm_device_get_managed((NMDevice *)wdev));
 
 			auto ap = nm_device_wifi_get_active_access_point(wdev);
 			if (ap) {
@@ -197,10 +193,10 @@ bool WfdP2P::check_p2p_ability() {
 				g_autofree char * ssid = nm_utils_ssid_to_utf8((const guint8 *)ssid_ptr,
 				                                               g_bytes_get_size(ssid_bytes));
 
-				logger->debug(
-					"wdev {} active ap: ssid: {}, bssid: {}, max bitrate: {} kbit/s",
-					nm_device_get_iface((NMDevice *)wdev), ssid,
-					nm_access_point_get_bssid(ap), nm_access_point_get_max_bitrate(ap));
+				logger->debug("connected ap: ssid: {}, {}, {} MHz, {} kbit/s", ssid,
+				              nm_access_point_get_bssid(ap),
+				              nm_access_point_get_frequency(ap),
+				              nm_access_point_get_max_bitrate(ap));
 			}
 
 			p2p_yes = true;
@@ -276,7 +272,27 @@ void WfdP2P::nm_setup_p2p() {
 
 	nm_scan_devices();
 
-	check_p2p_ability();
+	check_wifi_ability();
+}
+
+void WfdP2P::dbus_setup_p2p() {
+	// load the related dbus proxy, p2p check is also present
+	if (!dbus->load_proxies()) {
+		logger->warn("failed to load wpas related dbus proxies");
+		return;
+	}
+
+	// fill the IEConfig from wifi device info
+	auto bssids   = get_active_wifi_bssids();
+	auto macaddrs = get_active_wifi_macaddrs();
+
+	// use the first active wifi connection
+	if (bssids.size() > 0)
+		conf.bssids.push_back(bssids.front());
+	if (macaddrs.size() > 0)
+		conf.macaddrs.push_back(macaddrs.front());
+
+	dbus->setup_p2p(conf);
 }
 
 bool WfdP2P::check_and_update_conf() {

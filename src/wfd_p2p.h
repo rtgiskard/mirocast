@@ -55,7 +55,9 @@ class WfdP2P {
 	bool stop();
 
 	bool check_and_update_conf();
-	bool check_p2p_ability();
+	bool check_wifi_ability();
+
+	void dbus_setup_p2p();
 
 	void nm_setup_p2p();
 	void nm_scan_devices();
