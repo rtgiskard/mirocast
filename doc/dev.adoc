@@ -1,3 +1,5 @@
+= notes
+
 == valgrind
 
 	#export all_proxy='socks5://[::1]:22224/'
@@ -10,7 +12,18 @@
 . 当前用户添加到 wheel 用户组（管理员）
 . dbus config 允许 wheel 用户组对响应接口的访问
 
-== dbus variant
+== related api doc
 
+- related modules
+. https://docs.gtk.org/glib/[glib]
+. https://docs.gtk.org/gio/[gio]
+. https://avahi.org/doxygen/html/[avahi]
+. https://networkmanager.dev/docs/libnm/latest/[networkmanager]
+. https://w1.fi/wpa_supplicant/devel/[wpa_supplicant]
+. https://w1.fi/wpa_supplicant/devel/dbus.html[wpa_supplicant D-Bus API]
+. https://gstreamer.freedesktop.org/documentation/rtsplib/index.html[gstreamer rtsp]
+. https://www.freedesktop.org/software/systemd/man/latest/index.html[systemd]
+
+- dbus variant
 . https://docs.gtk.org/glib/gvariant-format-strings.html
 . https://docs.gtk.org/glib/gvariant-text.html

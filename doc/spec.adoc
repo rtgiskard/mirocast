@@ -106,4 +106,5 @@ WFD IE 格式定义
 == ref
 
 . https://www.wi-fi.org/file/miracast-specification[Miracast Spec]
+. https://www.wi-fi.org/file/wi-fi-direct-specification[Wi-Fi Direct Specification]
 . https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-mice/9598ca72-d937-466c-95f6-70401bb10bdb[Miracast MICE]
