@@ -51,6 +51,12 @@ bool DbusUtils::init() {
 }
 
 bool DbusUtils::load_proxies() {
+
+	if (proxy_wpas || proxy_p2p_dev) {
+		logger->warn("proxy already loaded");
+		return false;
+	}
+
 	assert(bus);
 	GError * err = nullptr;
 
