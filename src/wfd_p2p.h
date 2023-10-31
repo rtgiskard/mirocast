@@ -11,6 +11,8 @@
 #include "wfd_mice.h"
 #include "wfd_types.h"
 
+constexpr int MAC_SIZE = 6;
+
 enum WfdP2PState {
 	WFD_P2P_NULL,
 	WFD_P2P_READY,
@@ -31,7 +33,7 @@ class WfdP2P {
 	WfdP2PState state;
 
   private:
-	P2PDevConfig conf;
+	IEConfig conf;
 
 	std::vector<NMDeviceWifi *>     dev_wifi;
 	std::vector<NMDeviceWifiP2P *>  dev_p2p;
@@ -57,13 +59,15 @@ class WfdP2P {
 
 	void nm_setup_p2p();
 	void nm_scan_devices();
-
-	std::string               get_wifi_p2p_device();
-	std::vector<std::byte[6]> get_active_wifi_bssids();
-	std::vector<std::byte[6]> get_active_wifi_macaddrs();
-
 	bool nm_setup_go();
 	bool nm_enable_dhcp_on_device(NMDevice * device);
+
+	// the returned mac bytes need to be freed manually
+	std::vector<std::byte *> get_active_wifi_bssids();
+	std::vector<std::byte *> get_active_wifi_macaddrs();
+
+	// internal reference of libnm, no need to free
+	std::vector<const char *> get_device_addrs_ip4(NMDevice * dev);
 };
 
 #endif
