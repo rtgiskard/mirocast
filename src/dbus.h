@@ -9,7 +9,7 @@
 #include "wfd_types.h"
 
 class DbusUtils {
-  private:
+  public:
 	GDBusConnection * bus = nullptr;
 
 	GDBusProxy * proxy_wpas    = nullptr;
@@ -49,6 +49,9 @@ class DbusUtils {
 	void wpas_p2p_reset_IE();
 	bool wpas_p2p_set_IE(IEConfig & conf);
 	bool wpas_p2p_set_config(IEConfig & conf);
+	bool wpas_p2p_setup_go(IEConfig & conf);
+
+	void attach_wpas_p2p_signal();
 };
 
 #endif

@@ -95,8 +95,16 @@ bool DbusUtils::load_proxies() {
 	return true;
 }
 
+bool DbusUtils::wpas_p2p_setup_go(IEConfig & conf) {
+	// TODO: setup GO, run dhcp server on GO
+	return true;
+}
+
 bool DbusUtils::setup_p2p(IEConfig & conf) {
 	logger->info("setup p2p ..");
+
+	// reference:
+	//	[Wi-Fi Direct® Specification]::(Figure A1—P2P State Machine)
 
 	// scan
 	wpas_p2p_find();
@@ -107,6 +115,9 @@ bool DbusUtils::setup_p2p(IEConfig & conf) {
 
 	// extended listen
 	wpas_p2p_listen();
+
+	// attach the signal handler of p2p device
+	attach_wpas_p2p_signal();
 
 	return true;
 }

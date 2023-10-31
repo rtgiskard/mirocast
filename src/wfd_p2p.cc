@@ -166,13 +166,14 @@ bool WfdP2P::stop() {
 	if (state == WFD_P2P_CONNECTED)
 		disconnect();
 
+	// TODO: reset IE: check proxy first
 	dbus->wpas_p2p_reset_IE();
 	dbus->detach();
 
 	return true;
 }
 
-bool WfdP2P::check_wifi_ability() {
+bool WfdP2P::check_wifi_devices() {
 	bool p2p_yes = false;
 
 	for (auto wdev : dev_wifi) {
@@ -185,7 +186,7 @@ bool WfdP2P::check_wifi_ability() {
 
 			auto ap = nm_device_wifi_get_active_access_point(wdev);
 			if (ap) {
-				// share of libnm internal object
+				// get ssid, share of libnm internal object
 				GBytes * ssid_bytes = nm_access_point_get_ssid(ap);
 				gsize    size       = 0;
 				auto     ssid_ptr   = g_bytes_get_data(ssid_bytes, &size);
@@ -193,10 +194,17 @@ bool WfdP2P::check_wifi_ability() {
 				g_autofree char * ssid = nm_utils_ssid_to_utf8((const guint8 *)ssid_ptr,
 				                                               g_bytes_get_size(ssid_bytes));
 
-				logger->debug("connected ap: ssid: {}, {}, {} MHz, {} kbit/s", ssid,
-				              nm_access_point_get_bssid(ap),
+				// get kmgmt
+				auto aconn = nm_device_get_active_connection((NMDevice *)wdev);
+				auto conn  = nm_active_connection_get_connection(aconn);
+				auto wsec = nm_connection_get_setting_wireless_security((NMConnection *)conn);
+				g_autofree const char * kmgmt =
+					nm_setting_wireless_security_get_key_mgmt(wsec);
+
+				logger->debug("connected ap: {}, {}, {}, {} MHz, {} Mbps", ssid,
+				              nm_access_point_get_bssid(ap), kmgmt,
 				              nm_access_point_get_frequency(ap),
-				              nm_access_point_get_max_bitrate(ap));
+				              nm_access_point_get_max_bitrate(ap) / 1000);
 			}
 
 			p2p_yes = true;
@@ -272,7 +280,7 @@ void WfdP2P::nm_setup_p2p() {
 
 	nm_scan_devices();
 
-	check_wifi_ability();
+	check_wifi_devices();
 }
 
 void WfdP2P::dbus_setup_p2p() {

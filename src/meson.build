@@ -6,6 +6,7 @@ src = [
   'main.cc',
   'mdns.cc',
   'service.cc',
+  'dbus_p2p.cc',
   'wfd_p2p.cc',
   'wfd_mice.cc',
   'wfd_rtsp.cc',

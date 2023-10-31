@@ -15,10 +15,11 @@ enum CoupledState {
 struct IEConfig {
 	std::string name;
 
-	int                      throughput;
+	int          throughput;
+	CoupledState cp_state;
+
 	std::vector<std::byte *> bssids;   // ap/go bssid
 	std::vector<std::byte *> macaddrs; // wifi macaddr (which connect to an ap)
-	CoupledState             cp_state;
 };
 
 struct R2DeviceInfoField {
