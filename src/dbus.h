@@ -13,9 +13,13 @@ class DbusUtils {
 	GDBusConnection * bus = nullptr;
 
 	GDBusProxy * proxy_wpas    = nullptr;
-	GDBusProxy * proxy_p2p_dev = nullptr;
+	GDBusProxy * proxy_if_base = nullptr;
+	GDBusProxy * proxy_if_p2p  = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
+
+	std::string GO_interface;
+	std::string GO_obj_pth;
 
   public:
 	DbusUtils();
@@ -40,6 +44,7 @@ class DbusUtils {
 	// wpa_supplicant
 	bool        wpas_is_p2p_capable();
 	std::string wpas_get_p2p_opath();
+	std::string wpas_get_ifname(std::string path);
 
 	bool wpas_p2p_find(SView mode = "progressive");
 	bool wpas_p2p_listen();
@@ -49,7 +54,8 @@ class DbusUtils {
 	void wpas_p2p_reset_IE();
 	bool wpas_p2p_set_IE(IEConfig & conf);
 	bool wpas_p2p_set_config(IEConfig & conf);
-	bool wpas_p2p_setup_go(IEConfig & conf);
+	bool wpas_p2p_setup_GO(IEConfig & conf);
+	bool wpas_p2p_stop_GO();
 
 	void attach_wpas_p2p_signal();
 };

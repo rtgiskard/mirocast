@@ -93,6 +93,12 @@ RTSP 协商发生在会话建立前
 WFD IE 格式定义
 
 
+== MICE: Vendor Extension Attribute
+
+WSC IE，用于配置 MICE 相关参数，通过 p2p 频段广播发送
+
+[MS-MICE 2.2.8 Vendor Extension Attribute]
+
 == 部分注意项
 
 . 媒体格式: `MPEG2-TS`

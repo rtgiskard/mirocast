@@ -4,14 +4,23 @@
 
 const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
 
-const char * WPAS_DBUS_NAME       = "fi.w1.wpa_supplicant1";
-const char * WPAS_DBUS_PATH       = "/fi/w1/wpa_supplicant1";
-const char * WPAS_DBUS_IF         = WPAS_DBUS_NAME;
-const char * WPAS_DBUS_IF_DEV_P2P = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
+const char * WPAS_DBUS_NAME    = "fi.w1.wpa_supplicant1";
+const char * WPAS_DBUS_PATH    = "/fi/w1/wpa_supplicant1";
+const char * WPAS_DBUS_IF      = WPAS_DBUS_NAME;
+const char * WPAS_DBUS_IF_BASE = "fi.w1.wpa_supplicant1.Interface";
+const char * WPAS_DBUS_IF_P2P  = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
 
 static void mfree_v(GVariant * v) {
 	if (v)
 		g_variant_unref(v);
+}
+
+template <typename T>
+static inline void m_gobj_unref(T & obj) {
+	if (obj) {
+		g_object_unref(obj);
+		obj = nullptr;
+	}
 }
 
 template <typename T>
@@ -52,7 +61,7 @@ bool DbusUtils::init() {
 
 bool DbusUtils::load_proxies() {
 
-	if (proxy_wpas || proxy_p2p_dev) {
+	if (proxy_wpas || proxy_if_p2p || proxy_if_base) {
 		logger->warn("proxy already loaded");
 		return false;
 	}
@@ -82,22 +91,79 @@ bool DbusUtils::load_proxies() {
 		return false;
 	}
 
-	proxy_p2p_dev = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
-	                                      if_path.c_str(), WPAS_DBUS_IF_DEV_P2P, NULL, &err);
+	proxy_if_base = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
+	                                      if_path.c_str(), WPAS_DBUS_IF_BASE, NULL, &err);
 	if (err) {
-		logger->error("p2p device proxy: {}", err->message);
+		logger->error("if_base proxy: {}", err->message);
 		g_error_free(err);
 		return false;
 	}
 
-	g_dbus_proxy_set_default_timeout(proxy_p2p_dev, DBUS_CALL_TIMEOUT_MS);
+	g_dbus_proxy_set_default_timeout(proxy_if_base, DBUS_CALL_TIMEOUT_MS);
+
+	proxy_if_p2p = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
+	                                     if_path.c_str(), WPAS_DBUS_IF_P2P, NULL, &err);
+	if (err) {
+		logger->error("if_p2p proxy: {}", err->message);
+		g_error_free(err);
+		return false;
+	}
+
+	g_dbus_proxy_set_default_timeout(proxy_if_p2p, DBUS_CALL_TIMEOUT_MS);
 
 	return true;
 }
 
-bool DbusUtils::wpas_p2p_setup_go(IEConfig & conf) {
-	// TODO: setup GO, run dhcp server on GO
-	return true;
+bool DbusUtils::wpas_p2p_setup_GO(IEConfig & conf) {
+	assert(proxy_if_p2p);
+	bool pass = true;
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "persistent", g_variant_new_boolean(false));
+
+	vret =
+		g_dbus_proxy_call_sync(proxy_if_p2p, "GroupAdd", g_variant_new("(a{sv})", &options),
+	                           G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
+	if (err) {
+		logger->error("p2p GroupAdd: {}", err->message);
+		g_error_free(err);
+		pass = false;
+	}
+
+	mfree_v(vret);
+
+	return pass;
+}
+
+bool DbusUtils::wpas_p2p_stop_GO() {
+
+	// TODO: how to disable and cancel the GO
+
+	// assert(proxy_if_base);
+	// proxy_set_property(proxy_if_base, "P2pDisabled", g_variant_new_string("1"));
+
+	assert(proxy_if_p2p);
+	bool pass = true;
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	// TODO: stop GO, cancel not seems to be the case
+	vret = g_dbus_proxy_call_sync(proxy_if_p2p, "Flush", g_variant_new("()"),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
+	if (err) {
+		logger->error("p2p GroupCancel: {}", err->message);
+		g_error_free(err);
+		pass = false;
+	}
+
+	mfree_v(vret);
+
+	return pass;
 }
 
 bool DbusUtils::setup_p2p(IEConfig & conf) {
@@ -119,6 +185,9 @@ bool DbusUtils::setup_p2p(IEConfig & conf) {
 	// attach the signal handler of p2p device
 	attach_wpas_p2p_signal();
 
+	// setup GO, no GO negotiate
+	wpas_p2p_setup_GO(conf);
+
 	return true;
 }
 
@@ -128,6 +197,16 @@ bool DbusUtils::detach() {
 
 	logger->debug("detach ..");
 
+	if (proxy_if_base)
+		wpas_p2p_stop_GO();
+
+	/** TODO: enable this to debug the issue:
+	 * . malloc_consolidate(): invalid chunk size
+	 * . corrupted size vs. prev_size in fastbins
+	 */
+	// m_gobj_unref(proxy_if_p2p);
+	// m_gobj_unref(proxy_wpas);
+
 	GError * err = nullptr;
 	g_dbus_connection_close_sync(bus, NULL, &err);
 	if (err) {
@@ -135,8 +214,7 @@ bool DbusUtils::detach() {
 		g_error_free(err);
 	}
 
-	g_object_unref(bus);
-	bus = nullptr;
+	m_gobj_unref(bus);
 
 	return true;
 }
@@ -259,6 +337,11 @@ bool DbusUtils::wpas_is_p2p_capable() {
 	return got;
 }
 
+std::string DbusUtils::wpas_get_ifname(std::string path) {
+	std::string ifname;
+
+}
+
 std::string DbusUtils::wpas_get_p2p_opath() {
 	assert(proxy_wpas);
 
@@ -286,7 +369,7 @@ std::string DbusUtils::wpas_get_p2p_opath() {
 
 bool DbusUtils::wpas_p2p_find(SView mode) {
 	logger->info("wpas p2p find ..");
-	assert(proxy_p2p_dev);
+	assert(proxy_if_p2p);
 
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
@@ -296,7 +379,7 @@ bool DbusUtils::wpas_p2p_find(SView mode) {
 	g_variant_builder_add(&options, "{sv}", "DiscoveryType",
 	                      g_variant_new_string(mode.data()));
 
-	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Find", g_variant_new("(a{sv})", &options),
+	vret = g_dbus_proxy_call_sync(proxy_if_p2p, "Find", g_variant_new("(a{sv})", &options),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
 	if (err) {
 		logger->error("p2p find: {}", err->message);
@@ -339,7 +422,7 @@ void DbusUtils::wpas_p2p_reset_IE() {
 
 bool DbusUtils::wpas_p2p_set_config(IEConfig & conf) {
 	logger->info("wpas p2p set config ..");
-	assert(proxy_p2p_dev);
+	assert(proxy_if_p2p);
 
 	// NOTE: the dev type, ref: hostapd.conf
 	uint8_t dev_type[] = {0x00, 0x01, 0x00, 0x50, 0xF2, 0x04, 0x00, 0x01};
@@ -353,14 +436,20 @@ bool DbusUtils::wpas_p2p_set_config(IEConfig & conf) {
 	                      g_variant_new_ay(dev_type, sizeof(dev_type)));
 
 	// set_property wants "a{sv}" rather than "(a{sv})"
-	proxy_set_property(proxy_p2p_dev, "P2PDeviceConfig", g_variant_builder_end(&options));
+	proxy_set_property(proxy_if_p2p, "P2PDeviceConfig", g_variant_builder_end(&options));
+
+	assert(proxy_if_base);
+	proxy_set_property(proxy_if_base, "P2pGoHe", g_variant_new_string("1"));
+	proxy_set_property(proxy_if_base, "P2pGoHt40", g_variant_new_string("1"));
+	proxy_set_property(proxy_if_base, "P2pGoVht", g_variant_new_string("1"));
+	proxy_set_property(proxy_if_base, "P2pDisabled", g_variant_new_string("0"));
 
 	return true;
 }
 
 bool DbusUtils::wpas_p2p_listen() {
 	logger->info("wpas p2p listen ..");
-	assert(proxy_p2p_dev);
+	assert(proxy_if_p2p);
 	bool pass = true;
 
 	GError *   err  = nullptr;
@@ -371,7 +460,7 @@ bool DbusUtils::wpas_p2p_listen() {
 	g_variant_builder_add(&options, "{sv}", "period", g_variant_new_int32(60000));
 	g_variant_builder_add(&options, "{sv}", "interval", g_variant_new_int32(60000));
 
-	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "ExtendedListen",
+	vret = g_dbus_proxy_call_sync(proxy_if_p2p, "ExtendedListen",
 	                              g_variant_new("(a{sv})", &options), G_DBUS_CALL_FLAGS_NONE,
 	                              -1, NULL, &err);
 	if (err) {
@@ -387,20 +476,22 @@ bool DbusUtils::wpas_p2p_listen() {
 
 bool DbusUtils::wpas_p2p_connect(SView name) {
 	logger->info("wpas p2p connect ..");
-	assert(proxy_p2p_dev);
+	assert(proxy_if_p2p);
 	bool pass = true;
 
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
 
 	// TODO: find peer by name, test empty pin
-	GVariant * params =
-		g_variant_new("a{sv}", "peer", g_variant_new("s", name), "authorize_only",
-	                  g_variant_new("b", false), "wps_method", g_variant_new("s", "pin"),
-	                  "pin", g_variant_new("s", ""));
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "peer", g_variant_new_string(name.data()));
+	g_variant_builder_add(&options, "{sv}", "authorize_only", g_variant_new_boolean(false));
+	g_variant_builder_add(&options, "{sv}", "wps_method", g_variant_new_string("pin"));
+	g_variant_builder_add(&options, "{sv}", "pin", g_variant_new_string(""));
 
-	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Disconnect", params, G_DBUS_CALL_FLAGS_NONE,
-	                              -1, NULL, &err);
+	vret = g_dbus_proxy_call_sync(proxy_if_p2p, "Connect", g_variant_new("(a{sv})", &options),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
 	if (err) {
 		logger->error("p2p connect {}: {}", name, err->message);
 		pass = false;
@@ -414,7 +505,6 @@ bool DbusUtils::wpas_p2p_connect(SView name) {
 		g_free(_gpin);
 	}
 
-	mfree_v(params);
 	mfree_v(vret);
 
 	return pass;
@@ -422,28 +512,27 @@ bool DbusUtils::wpas_p2p_connect(SView name) {
 
 bool DbusUtils::wpas_p2p_disconnect() {
 	logger->info("wpas p2p disconnect ..");
-	assert(proxy_p2p_dev);
+	assert(proxy_if_p2p);
 	bool pass = true;
 
-	GError *   err    = nullptr;
-	GVariant * vret   = nullptr;
-	GVariant * params = g_variant_new("()");
-	vret = g_dbus_proxy_call_sync(proxy_p2p_dev, "Disconnect", params, G_DBUS_CALL_FLAGS_NONE,
-	                              -1, NULL, &err);
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	vret = g_dbus_proxy_call_sync(proxy_if_p2p, "Disconnect", g_variant_new("()"),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
 	if (err) {
 		logger->error("p2p disconnect: {}", err->message);
-		pass = false;
 		g_error_free(err);
+		pass = false;
 	}
 
-	mfree_v(params);
 	mfree_v(vret);
 
 	return pass;
 }
 
 bool DbusUtils::test() {
-	if (!proxy_wpas || !proxy_p2p_dev) {
+	if (!proxy_wpas || !proxy_if_base || !proxy_if_p2p) {
 		logger->warn("dbus proxy not load");
 		return false;
 	}
