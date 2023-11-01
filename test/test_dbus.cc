@@ -6,6 +6,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include "utils.h"
+
 auto logger = spdlog::default_logger();
 
 bool proxy_set_prop(GDBusProxy * proxy, const char * prop, GVariant * value) {
@@ -79,7 +81,7 @@ TEST_CASE("gio_dbus") {
 
 	vprop = g_dbus_proxy_get_cached_property(proxy_system, "DebugLevel");
 	assert(vprop);
-	logger->info("sys: get debug level: {}", g_variant_get_string(vprop, nullptr));
+	logger->info("sys: get debug level: {}", m_gv_get_string(vprop));
 	g_variant_unref(vprop);
 	vprop = nullptr;
 
@@ -90,7 +92,7 @@ TEST_CASE("gio_dbus") {
 
 	vprop = g_dbus_proxy_get_cached_property(proxy_system, "DebugLevel");
 	assert(vprop);
-	logger->info("sys: get debug level (set): {}", g_variant_get_string(vprop, nullptr));
+	logger->info("sys: get debug level (set): {}", m_gv_get_string(vprop));
 	g_variant_unref(vprop);
 	vprop = nullptr;
 }

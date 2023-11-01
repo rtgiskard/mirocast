@@ -1,21 +1,9 @@
 #include <string_view>
 
+#include "utils.h"
 #include "dbus.h"
 
 using namespace std::literals;
-
-static const char * v_get_str(GVariant * v, const char * key) {
-	auto vdict    = g_variant_dict_new(v);
-	auto vobj_pth = g_variant_dict_lookup_value(vdict, key, G_VARIANT_TYPE_STRING);
-
-	size_t       length  = 0;
-	const char * obj_pth = g_variant_dup_string(vobj_pth, &length);
-
-	g_variant_dict_unref(vdict);
-
-	// TODO: non-NULL terminated, length povide neccessary info
-	return obj_pth;
-}
 
 static void on_ignore(GVariant * parameters, DbusUtils * dbus) {}
 
@@ -39,22 +27,20 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 	logger->warn("WPS failed");
 
 	auto vdict = g_variant_dict_new(parameters);
+	auto base_obj =
+		g_variant_dict_lookup_value(vdict, "interface_object", G_VARIANT_TYPE_OBJECT_PATH);
 	auto group_obj =
 		g_variant_dict_lookup_value(vdict, "group_object", G_VARIANT_TYPE_OBJECT_PATH);
-	auto if_obj =
-		g_variant_dict_lookup_value(vdict, "interface_object", G_VARIANT_TYPE_OBJECT_PATH);
 
-	size_t length;
-
-	const char * if_pth = g_variant_get_string(if_obj, &length);
-	dbus->GO_interface  = std::string(if_pth, length);
-
-	const char * group_pth = g_variant_get_string(group_obj, &length);
-	dbus->GO_obj_pth       = std::string(group_pth, length);
+	auto base_opath  = m_gv_get_string(base_obj);
+	auto group_opath = m_gv_get_string(group_obj);
 
 	g_variant_dict_unref(vdict);
 
-	logger->debug("group: {}", )
+	auto ifname_base  = dbus->wpas_get_ifname(base_opath);
+	auto ifname_group = dbus->wpas_get_ifname(group_opath);
+
+	logger->debug("group started, ifname: {}, base: {}", ifname_group, ifname_base);
 }
 
 static void on_group_finished(GVariant * parameters, DbusUtils * dbus) {
