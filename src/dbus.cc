@@ -1,5 +1,7 @@
+#include <regex>
 #include <spdlog/fmt/bin_to_hex.h>
 
+#include "utils.h"
 #include "dbus.h"
 
 const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
@@ -9,24 +11,6 @@ const char * WPAS_DBUS_PATH    = "/fi/w1/wpa_supplicant1";
 const char * WPAS_DBUS_IF      = WPAS_DBUS_NAME;
 const char * WPAS_DBUS_IF_BASE = "fi.w1.wpa_supplicant1.Interface";
 const char * WPAS_DBUS_IF_P2P  = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
-
-static void mfree_v(GVariant * v) {
-	if (v)
-		g_variant_unref(v);
-}
-
-template <typename T>
-static inline void m_gobj_unref(T & obj) {
-	if (obj) {
-		g_object_unref(obj);
-		obj = nullptr;
-	}
-}
-
-template <typename T>
-static inline GVariant * g_variant_new_ay(const T * bytes, const uint len) {
-	return g_variant_new_fixed_array(G_VARIANT_TYPE_BYTE, bytes, len, sizeof(T));
-}
 
 DbusUtils::DbusUtils() {
 	// log with sub category
@@ -59,6 +43,24 @@ bool DbusUtils::init() {
 	return true;
 }
 
+GDBusProxy * DbusUtils::wpas_load_proxy(SView path, SView interface) {
+
+	assert(bus);
+	GError * err = nullptr;
+
+	auto proxy = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
+	                                   path.data(), interface.data(), NULL, &err);
+	if (err) {
+		logger->error("wpas proxy: {}", err->message);
+		g_error_free(err);
+		return nullptr;
+	}
+
+	g_dbus_proxy_set_default_timeout(proxy, DBUS_CALL_TIMEOUT_MS);
+
+	return proxy;
+}
+
 bool DbusUtils::load_proxies() {
 
 	if (proxy_wpas || proxy_if_p2p || proxy_if_base) {
@@ -66,50 +68,22 @@ bool DbusUtils::load_proxies() {
 		return false;
 	}
 
-	assert(bus);
-	GError * err = nullptr;
+	proxy_wpas = wpas_load_proxy(WPAS_DBUS_PATH, WPAS_DBUS_IF);
 
-	proxy_wpas = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
-	                                   WPAS_DBUS_PATH, WPAS_DBUS_IF, NULL, &err);
-	if (err) {
-		logger->error("wpas proxy: {}", err->message);
-		g_error_free(err);
-		return false;
-	}
-
-	g_dbus_proxy_set_default_timeout(proxy_wpas, DBUS_CALL_TIMEOUT_MS);
-
-	if (!wpas_is_p2p_capable()) {
+	if (!proxy_wpas || !wpas_is_p2p_capable()) {
 		logger->warn("p2p capability not found!");
 		return false;
 	}
 
 	// TODO: get interface path dynamic
-	auto if_path = wpas_get_p2p_opath();
-	if (!if_path.size()) {
-		logger->warn("p2p interface not found!");
+	auto base_path = wpas_get_obj_path();
+	if (!base_path.size()) {
+		logger->warn("base interface not found!");
 		return false;
 	}
 
-	proxy_if_base = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
-	                                      if_path.c_str(), WPAS_DBUS_IF_BASE, NULL, &err);
-	if (err) {
-		logger->error("if_base proxy: {}", err->message);
-		g_error_free(err);
-		return false;
-	}
-
-	g_dbus_proxy_set_default_timeout(proxy_if_base, DBUS_CALL_TIMEOUT_MS);
-
-	proxy_if_p2p = g_dbus_proxy_new_sync(bus, G_DBUS_PROXY_FLAGS_NONE, NULL, WPAS_DBUS_NAME,
-	                                     if_path.c_str(), WPAS_DBUS_IF_P2P, NULL, &err);
-	if (err) {
-		logger->error("if_p2p proxy: {}", err->message);
-		g_error_free(err);
-		return false;
-	}
-
-	g_dbus_proxy_set_default_timeout(proxy_if_p2p, DBUS_CALL_TIMEOUT_MS);
+	proxy_if_base = wpas_load_proxy(base_path.c_str(), WPAS_DBUS_IF_BASE);
+	proxy_if_p2p  = wpas_load_proxy(base_path.c_str(), WPAS_DBUS_IF_P2P);
 
 	return true;
 }
@@ -134,17 +108,12 @@ bool DbusUtils::wpas_p2p_setup_GO(IEConfig & conf) {
 		pass = false;
 	}
 
-	mfree_v(vret);
+	m_gv_free(vret);
 
 	return pass;
 }
 
 bool DbusUtils::wpas_p2p_stop_GO() {
-
-	// TODO: how to disable and cancel the GO
-
-	// assert(proxy_if_base);
-	// proxy_set_property(proxy_if_base, "P2pDisabled", g_variant_new_string("1"));
 
 	assert(proxy_if_p2p);
 	bool pass = true;
@@ -156,12 +125,12 @@ bool DbusUtils::wpas_p2p_stop_GO() {
 	vret = g_dbus_proxy_call_sync(proxy_if_p2p, "Flush", g_variant_new("()"),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
 	if (err) {
-		logger->error("p2p GroupCancel: {}", err->message);
+		logger->error("p2p flush: {}", err->message);
 		g_error_free(err);
 		pass = false;
 	}
 
-	mfree_v(vret);
+	m_gv_free(vret);
 
 	return pass;
 }
@@ -289,32 +258,33 @@ GVariant * DbusUtils::proxy_get_property(GDBusProxy * proxy, SView prop) {
 }
 
 std::string DbusUtils::get_hostname() {
-	GVariant *  vret = nullptr;
-	std::string s_name;
+	GVariant * vret = nullptr;
 
 	// get property with underlying dbus connection call
 	vret = call("org.freedesktop.hostname1", "/org/freedesktop/hostname1",
 	            "org.freedesktop.DBus.Properties", "Get",
 	            g_variant_new("(ss)", "org.freedesktop.hostname1", "Hostname"));
 
-	if (!vret)
+	if (!vret) {
+		logger->warn("failed to get hostname via dbus");
 		return "";
+	}
 
 	GVariant * tmp = nullptr;
 	g_variant_get(vret, "(v)", &tmp);
-	s_name = g_variant_get_string(tmp, NULL);
-	mfree_v(tmp);
-	mfree_v(vret);
 
-	return s_name;
+	std::string hostname = m_gv_get_string(tmp);
+
+	m_gv_free(tmp);
+	m_gv_free(vret);
+
+	return hostname;
 }
 
 bool DbusUtils::wpas_is_p2p_capable() {
 	assert(proxy_wpas);
 
-	GVariant * vprop = nullptr;
-
-	vprop = proxy_get_property(proxy_wpas, "Capabilities");
+	auto vprop = proxy_get_property(proxy_wpas, "Capabilities");
 	if (!vprop) {
 		logger->warn("failed to get capabilities");
 		return false;
@@ -331,23 +301,31 @@ bool DbusUtils::wpas_is_p2p_capable() {
 			break;
 		}
 
-	mfree_v(vprop);
+	m_gv_free(vprop);
 	g_free(attrs);
 
 	return got;
 }
 
-std::string DbusUtils::wpas_get_ifname(std::string path) {
-	std::string ifname;
+std::string DbusUtils::wpas_get_ifname(SView path) {
+	auto proxy = wpas_load_proxy(path, WPAS_DBUS_IF_BASE);
 
+	auto vprop = proxy_get_property(proxy, "Ifname");
+	if (!vprop) {
+		logger->warn("failed to get interfaces");
+		return "";
+	}
+
+	auto ifname = m_gv_get_string(vprop);
+	m_gv_free(vprop);
+
+	return ifname;
 }
 
-std::string DbusUtils::wpas_get_p2p_opath() {
+std::string DbusUtils::wpas_get_obj_path(SView name_regex) {
 	assert(proxy_wpas);
 
-	GVariant * vprop = nullptr;
-
-	vprop = proxy_get_property(proxy_wpas, "Interfaces");
+	auto vprop = proxy_get_property(proxy_wpas, "Interfaces");
 	if (!vprop) {
 		logger->warn("failed to get interfaces");
 		return "";
@@ -356,15 +334,22 @@ std::string DbusUtils::wpas_get_p2p_opath() {
 	const char ** interfaces = nullptr;
 	g_variant_get(vprop, "^a&o", &interfaces);
 
-	// TODO: use the first p2p interface
-	std::string ifname;
-	if (*interfaces)
-		ifname = *interfaces;
+	// TODO: use the first match
+	std::string path, ifname;
+	std::regex  re(name_regex.data());
 
-	mfree_v(vprop);
+	for (auto ptr = interfaces; *ptr; ptr++) {
+		auto ifname = wpas_get_ifname(*ptr);
+		if (std::regex_match(ifname, re)) {
+			path = *ptr;
+			break;
+		}
+	}
+
+	m_gv_free(vprop);
 	g_free(interfaces);
 
-	return ifname;
+	return path;
 }
 
 bool DbusUtils::wpas_p2p_find(SView mode) {
@@ -386,7 +371,7 @@ bool DbusUtils::wpas_p2p_find(SView mode) {
 		return false;
 	}
 
-	mfree_v(vret);
+	m_gv_free(vret);
 
 	return true;
 }
@@ -407,7 +392,7 @@ bool DbusUtils::wpas_p2p_set_IE(IEConfig & conf) {
 
 	assert(bytes);
 	logger->trace("ie bytes[{}]: {}", size, spdlog::to_hex(bytes, bytes + size));
-	proxy_set_property(proxy_wpas, "WFDIEs", g_variant_new_ay(bytes, size));
+	proxy_set_property(proxy_wpas, "WFDIEs", m_gv_new_ay(bytes, size));
 
 	if (bytes)
 		delete[] bytes;
@@ -417,7 +402,7 @@ bool DbusUtils::wpas_p2p_set_IE(IEConfig & conf) {
 
 void DbusUtils::wpas_p2p_reset_IE() {
 	logger->info("wpas p2p reset ie ..");
-	proxy_set_property(proxy_wpas, "WFDIEs", g_variant_new_ay((std::byte *){}, 0));
+	proxy_set_property(proxy_wpas, "WFDIEs", m_gv_new_ay((std::byte *){}, 0));
 }
 
 bool DbusUtils::wpas_p2p_set_config(IEConfig & conf) {
@@ -433,7 +418,7 @@ bool DbusUtils::wpas_p2p_set_config(IEConfig & conf) {
 	g_variant_builder_add(&options, "{sv}", "DeviceName",
 	                      g_variant_new_string(conf.name.c_str()));
 	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
-	                      g_variant_new_ay(dev_type, sizeof(dev_type)));
+	                      m_gv_new_ay(dev_type, sizeof(dev_type)));
 
 	// set_property wants "a{sv}" rather than "(a{sv})"
 	proxy_set_property(proxy_if_p2p, "P2PDeviceConfig", g_variant_builder_end(&options));
@@ -469,7 +454,7 @@ bool DbusUtils::wpas_p2p_listen() {
 		g_error_free(err);
 	}
 
-	mfree_v(vret);
+	m_gv_free(vret);
 
 	return pass;
 }
@@ -500,12 +485,11 @@ bool DbusUtils::wpas_p2p_connect(SView name) {
 
 	if (vret) {
 		char * _gpin = nullptr;
-		g_variant_get(vret, "s", &_gpin);
+		g_variant_get(vret, "&s", &_gpin);
 		logger->info("connect: generated pin: {}", _gpin);
-		g_free(_gpin);
 	}
 
-	mfree_v(vret);
+	m_gv_free(vret);
 
 	return pass;
 }
@@ -526,7 +510,7 @@ bool DbusUtils::wpas_p2p_disconnect() {
 		pass = false;
 	}
 
-	mfree_v(vret);
+	m_gv_free(vret);
 
 	return pass;
 }
@@ -538,8 +522,8 @@ bool DbusUtils::test() {
 	}
 
 	logger->info("--------");
-	logger->info("p2p capability: {}", wpas_is_p2p_capable());
-	logger->info("p2p opath: {}", wpas_get_p2p_opath());
+	logger->info("wifi capability: {}", wpas_is_p2p_capable());
+	logger->info("wifi object path: {}", wpas_get_obj_path());
 	logger->info("hostname: {}", get_hostname());
 	logger->info("--------");
 

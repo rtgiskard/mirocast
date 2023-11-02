@@ -23,28 +23,28 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 	// 	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/4/Groups/wi'>
 	// },)
 
-	auto logger = dbus->logger;
-	logger->warn("WPS failed");
+	auto logger = spdlog::default_logger()->clone("wpas");
 
-	auto vdict = g_variant_dict_new(parameters);
-	auto base_obj =
-		g_variant_dict_lookup_value(vdict, "interface_object", G_VARIANT_TYPE_OBJECT_PATH);
-	auto group_obj =
-		g_variant_dict_lookup_value(vdict, "group_object", G_VARIANT_TYPE_OBJECT_PATH);
+	GVariant * v = nullptr;
+	g_variant_get(parameters, "a{sv}", &v);
 
-	auto base_opath  = m_gv_get_string(base_obj);
-	auto group_opath = m_gv_get_string(group_obj);
+	char * base_opath = nullptr;
+	g_variant_lookup(v, "interface_object", "&o", &base_opath);
 
-	g_variant_dict_unref(vdict);
+	char * group_opath = nullptr;
+	g_variant_lookup(v, "group_object", "&o", &group_opath);
 
 	auto ifname_base  = dbus->wpas_get_ifname(base_opath);
 	auto ifname_group = dbus->wpas_get_ifname(group_opath);
 
 	logger->debug("group started, ifname: {}, base: {}", ifname_group, ifname_base);
+
+	g_variant_unref(v);
 }
 
 static void on_group_finished(GVariant * parameters, DbusUtils * dbus) {
-	dbus->logger->debug("GO finished");
+	auto logger = spdlog::default_logger()->clone("wpas");
+	logger->debug("GO finished");
 
 	dbus->GO_interface = "";
 	dbus->GO_obj_pth   = "";
@@ -67,14 +67,14 @@ static void on_invitation(GVariant * parameters, DbusUtils * dbus) {
 }
 
 static void on_wps_failed(GVariant * parameters, DbusUtils * dbus) {
-	auto logger = dbus->logger;
+	auto logger = spdlog::default_logger()->clone("wpas");
 	logger->warn("WPS failed");
 }
 
 static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
                                GVariant * parameters, gpointer user_data) {
 	auto dbus   = (DbusUtils *)user_data;
-	auto logger = dbus->logger;
+	auto logger = spdlog::default_logger()->clone("wpas");
 
 	g_autofree gchar * parameters_str = g_variant_print(parameters, true);
 	logger->trace(">> on signal: {}: {}", signal_name, parameters_str);

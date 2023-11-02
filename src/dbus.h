@@ -42,9 +42,10 @@ class DbusUtils {
 	std::string get_hostname();
 
 	// wpa_supplicant
-	bool        wpas_is_p2p_capable();
-	std::string wpas_get_p2p_opath();
-	std::string wpas_get_ifname(std::string path);
+	bool         wpas_is_p2p_capable();
+	std::string  wpas_get_obj_path(SView name_regex = "(^wlp.*)|(^wlan.*)");
+	std::string  wpas_get_ifname(SView path);
+	GDBusProxy * wpas_load_proxy(SView path, SView interface);
 
 	bool wpas_p2p_find(SView mode = "progressive");
 	bool wpas_p2p_listen();
