@@ -16,10 +16,9 @@ class DbusUtils {
 	GDBusProxy * proxy_if_base = nullptr;
 	GDBusProxy * proxy_if_p2p  = nullptr;
 
-	std::shared_ptr<spdlog::logger> logger;
+	GCancellable * cancellable = nullptr;
 
-	std::string GO_interface;
-	std::string GO_obj_pth;
+	std::shared_ptr<spdlog::logger> logger;
 
   public:
 	DbusUtils();
@@ -40,11 +39,13 @@ class DbusUtils {
 
 	// common
 	std::string get_hostname();
+	bool        run_dhcp_on_interface(SView ifname);
 
 	// wpa_supplicant
 	bool         wpas_is_p2p_capable();
 	std::string  wpas_get_obj_path(SView name_regex = "(^wlp.*)|(^wlan.*)");
 	std::string  wpas_get_ifname(SView path);
+	bool         wpas_remove_interface(SView path);
 	GDBusProxy * wpas_load_proxy(SView path, SView interface);
 
 	bool wpas_p2p_find(SView mode = "progressive");
@@ -57,6 +58,8 @@ class DbusUtils {
 	bool wpas_p2p_set_config(IEConfig & conf);
 	bool wpas_p2p_setup_GO(IEConfig & conf);
 	bool wpas_p2p_stop_GO();
+	bool wpas_p2p_flush();
+	bool wpas_p2p_remove_all_GO_interfaces();
 
 	void attach_wpas_p2p_signal();
 };

@@ -26,7 +26,11 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 	auto logger = spdlog::default_logger()->clone("wpas");
 
 	GVariant * v = nullptr;
-	g_variant_get(parameters, "a{sv}", &v);
+	g_variant_get(parameters, "(a{sv})", &v);
+
+	return;
+
+	// TODO: un stopped lookup
 
 	char * base_opath = nullptr;
 	g_variant_lookup(v, "interface_object", "&o", &base_opath);
@@ -37,6 +41,8 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 	auto ifname_base  = dbus->wpas_get_ifname(base_opath);
 	auto ifname_group = dbus->wpas_get_ifname(group_opath);
 
+	dbus->run_dhcp_on_interface(ifname_group);
+
 	logger->debug("group started, ifname: {}, base: {}", ifname_group, ifname_base);
 
 	g_variant_unref(v);
@@ -45,9 +51,6 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 static void on_group_finished(GVariant * parameters, DbusUtils * dbus) {
 	auto logger = spdlog::default_logger()->clone("wpas");
 	logger->debug("GO finished");
-
-	dbus->GO_interface = "";
-	dbus->GO_obj_pth   = "";
 }
 
 static void on_go_neg_request(GVariant * parameters, DbusUtils * dbus) {
