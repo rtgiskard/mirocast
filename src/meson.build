@@ -9,6 +9,7 @@ src = [
   'dbus_p2p.cc',
   'dbus_wpas.cc',
   'wfd_p2p.cc',
+  'wfd_peer.cc',
   'wfd_mice.cc',
   'wfd_rtsp.cc',
   'wfd_rtsp_stage.cc',

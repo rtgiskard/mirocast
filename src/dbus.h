@@ -7,6 +7,7 @@
 #include "types.h"
 #include "log.h"
 #include "wfd_types.h"
+#include "wfd_peer.h"
 
 enum WpasProxyID {
 	WPAS_PROXY_MAIN,
@@ -23,16 +24,18 @@ inline const char * WPAS_DBUS_NAME    = "fi.w1.wpa_supplicant1";
 inline const char * WPAS_DBUS_IF      = "fi.w1.wpa_supplicant1";
 inline const char * WPAS_DBUS_IF_BASE = "fi.w1.wpa_supplicant1.Interface";
 inline const char * WPAS_DBUS_IF_P2P  = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
+inline const char * WPAS_DBUS_IF_PEER = "fi.w1.wpa_supplicant1.Peer";
 
 const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
 
 class DbusUtils {
   public:
-	GDBusConnection * bus = nullptr;
-
-	GCancellable * cancellable = nullptr;
+	GDBusConnection * bus         = nullptr;
+	GCancellable *    cancellable = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
+
+	WfdPeerManager peer_mgr;
 
   public:
 	DbusUtils();

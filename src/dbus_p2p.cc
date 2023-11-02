@@ -8,11 +8,17 @@ using namespace std::literals;
 static void on_ignore(GVariant * parameters, DbusUtils * dbus) {}
 
 static void on_device_found(GVariant * parameters, DbusUtils * dbus) {
-	// DeviceFound: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',)')
+	// DeviceFound: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',)'
+	char * path = nullptr;
+	g_variant_get(parameters, "&o", &path);
+
+	auto logger = spdlog::default_logger()->clone("wpas");
+
+	logger->debug("find device: {}", path);
 }
 
 static void on_device_lost(GVariant * parameters, DbusUtils * dbus) {
-	// DeviceLost: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',)')
+	// DeviceLost: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',)
 }
 
 static void on_group_started(GVariant * parameters, DbusUtils * dbus) {

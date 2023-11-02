@@ -69,6 +69,8 @@ bool DbusUtils::detach() {
 
 	logger->debug("detach ..");
 
+	peer_mgr.reset();
+
 	if (cancellable) {
 		if (!g_cancellable_is_cancelled(cancellable))
 			g_cancellable_cancel(cancellable);
