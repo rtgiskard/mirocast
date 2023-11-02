@@ -284,9 +284,10 @@ void WfdP2P::nm_setup_p2p() {
 }
 
 void WfdP2P::dbus_setup_p2p() {
-	// load the related dbus proxy, p2p check is also present
-	if (!dbus->load_proxies()) {
-		logger->warn("failed to load wpas related dbus proxies");
+
+	// check p2p capability
+	if (!dbus->wpas_is_p2p_capable()) {
+		logger->warn("p2p capability not found!");
 		return;
 	}
 

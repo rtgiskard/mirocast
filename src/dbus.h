@@ -8,13 +8,27 @@
 #include "log.h"
 #include "wfd_types.h"
 
+enum WpasProxyID {
+	WPAS_PROXY_MAIN,
+	WPAS_PROXY_BASE,
+	WPAS_PROXY_P2P,
+	WPAS_PROXY_GROUP,
+};
+
+inline constexpr SView IFNAME_REGEX_WIFI = "(^wlp.*)|(^wlan.*)";
+inline constexpr SView IFNAME_REGEX_P2P  = "^p2p-((wlp.*)|(wlan.*))-\\d+";
+
+inline const char * WPAS_DBUS_PATH    = "/fi/w1/wpa_supplicant1";
+inline const char * WPAS_DBUS_NAME    = "fi.w1.wpa_supplicant1";
+inline const char * WPAS_DBUS_IF      = "fi.w1.wpa_supplicant1";
+inline const char * WPAS_DBUS_IF_BASE = "fi.w1.wpa_supplicant1.Interface";
+inline const char * WPAS_DBUS_IF_P2P  = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
+
+const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
+
 class DbusUtils {
   public:
 	GDBusConnection * bus = nullptr;
-
-	GDBusProxy * proxy_wpas    = nullptr;
-	GDBusProxy * proxy_if_base = nullptr;
-	GDBusProxy * proxy_if_p2p  = nullptr;
 
 	GCancellable * cancellable = nullptr;
 
@@ -25,7 +39,6 @@ class DbusUtils {
 	~DbusUtils();
 
 	bool init();
-	bool load_proxies();
 	bool setup_p2p(IEConfig & conf);
 	bool detach();
 	bool test();
@@ -43,10 +56,11 @@ class DbusUtils {
 
 	// wpa_supplicant
 	bool         wpas_is_p2p_capable();
-	std::string  wpas_get_obj_path(SView name_regex = "(^wlp.*)|(^wlan.*)");
+	std::string  wpas_get_obj_path(SView name_regex = IFNAME_REGEX_WIFI);
 	std::string  wpas_get_ifname(SView path);
+	GDBusProxy * wpas_get_proxy(SView path, SView interface);
+	GDBusProxy * wpas_get_proxy_by_id(WpasProxyID id);
 	bool         wpas_remove_interface(SView path);
-	GDBusProxy * wpas_load_proxy(SView path, SView interface);
 
 	bool wpas_p2p_find(SView mode = "progressive");
 	bool wpas_p2p_listen();

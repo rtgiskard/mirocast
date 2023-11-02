@@ -107,5 +107,6 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 }
 
 void DbusUtils::attach_wpas_p2p_signal() {
-	g_signal_connect(proxy_if_p2p, "g-signal", G_CALLBACK(on_wpas_p2p_signal), this);
+	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_P2P);
+	g_signal_connect(proxy, "g-signal", G_CALLBACK(on_wpas_p2p_signal), this);
 }
