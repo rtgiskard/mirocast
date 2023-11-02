@@ -9,39 +9,53 @@ WfdPeerManager::~WfdPeerManager() { reset(); }
 void WfdPeerManager::reset() { pool.clear(); }
 
 void WfdPeerManager::add(WfdPeer & peer) {
-	// override if exist
-	pool[peer.addr] = peer;
+	auto key  = key_from_mac(peer.addr);
+	pool[key] = peer;
 }
 
 void WfdPeerManager::remove(MAC & addr) {
-	if (pool.contains(addr))
-		pool.erase(addr);
+	auto key = key_from_mac(addr);
+	if (pool.contains(key))
+		pool.erase(key);
 }
 
 void WfdPeerManager::remove(WfdPeer & peer) {
-	if (pool.contains(peer.addr))
-		pool.erase(peer.addr);
+	auto key = key_from_mac(peer.addr);
+	if (pool.contains(key))
+		pool.erase(key);
 }
 
 WfdPeer * WfdPeerManager::get(MAC & addr) {
-	if (pool.contains(addr))
-		return &pool[addr];
+	auto key = key_from_mac(addr);
+	if (pool.contains(key))
+		return &pool[key];
 	else
 		return nullptr;
+}
+
+size_t WfdPeerManager::key_from_mac(MAC & addr) {
+	size_t v = 0;
+
+	for (uint i = 0; i < sizeof(MAC); i++)
+		v = (v << 8) | addr[i];
+
+	return v;
 }
 
 bool WfdPeerManager::parse_obj_path(SView path, MAC & addr) {
 	auto size     = path.size();
 	auto mac_size = sizeof(MAC) * 2;
 	if (size > mac_size && path[size - mac_size - 1] == '/') {
-		auto   mac_str = path.substr(size - mac_size, mac_size);
-		size_t v       = 0;
-
-		std::istringstream iss(mac_str.data());
+		size_t             v = 0;
+		std::istringstream iss(path.substr(size - mac_size).data());
 		iss >> std::hex >> v;
 
-		// TODO: assume little endian
-		std::memcpy(addr, &v, sizeof(MAC));
+		// string is wrote from left to right
+		for (uint i = sizeof(MAC); i > 0;) {
+			addr[--i] = v & 0xff;
+
+			v >>= 8;
+		}
 
 		return true;
 	} else // invalid path

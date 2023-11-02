@@ -3,8 +3,10 @@ src_test = files([
   'test_log.cc',
   'test_toml.cc',
   'test_dbus.cc',
+  'test_peer.cc',
 
   '../src/log.cc',
+  '../src/wfd_peer.cc',
   ])
 
 inc_test = ['../src']
