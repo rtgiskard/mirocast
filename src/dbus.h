@@ -14,6 +14,7 @@ enum WpasProxyID {
 	WPAS_PROXY_BASE,
 	WPAS_PROXY_P2P,
 	WPAS_PROXY_GROUP,
+	WPAS_PROXY_PEER,
 };
 
 inline constexpr SView IFNAME_REGEX_WIFI = "(^wlp.*)|(^wlan.*)";
@@ -62,7 +63,7 @@ class DbusUtils {
 	std::string  wpas_get_obj_path(SView name_regex = IFNAME_REGEX_WIFI);
 	std::string  wpas_get_ifname(SView path);
 	GDBusProxy * wpas_get_proxy(SView path, SView interface);
-	GDBusProxy * wpas_get_proxy_by_id(WpasProxyID id);
+	GDBusProxy * wpas_get_proxy_by_id(WpasProxyID id, SView info = "");
 	bool         wpas_remove_interface(SView path);
 
 	bool wpas_p2p_find(SView mode = "progressive");

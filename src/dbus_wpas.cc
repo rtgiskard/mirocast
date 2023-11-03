@@ -4,7 +4,7 @@
 #include "utils.h"
 #include "dbus.h"
 
-GDBusProxy * DbusUtils::wpas_get_proxy_by_id(WpasProxyID id) {
+GDBusProxy * DbusUtils::wpas_get_proxy_by_id(WpasProxyID id, SView info) {
 	std::string obj_path;
 
 	switch (id) {
@@ -20,6 +20,9 @@ GDBusProxy * DbusUtils::wpas_get_proxy_by_id(WpasProxyID id) {
 		obj_path = wpas_get_obj_path();
 		return wpas_get_proxy(obj_path.c_str(), WPAS_DBUS_IF_P2P);
 
+	case WPAS_PROXY_PEER:
+		obj_path = fmt::format("{}/Peers/{}", wpas_get_obj_path(), info);
+		return wpas_get_proxy(obj_path.c_str(), WPAS_DBUS_IF_PEER);
 	case WPAS_PROXY_GROUP:
 	default:
 		return nullptr;
