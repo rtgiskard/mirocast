@@ -93,7 +93,7 @@ std::string DbusUtils::wpas_get_obj_path(SView name_regex) {
 	return path;
 }
 
-bool DbusUtils::wpas_p2p_setup_GO(IEConfig & conf) {
+bool DbusUtils::wpas_p2p_setup_GO() {
 	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_P2P);
 	bool pass  = true;
 

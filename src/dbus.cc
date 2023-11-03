@@ -57,9 +57,6 @@ bool DbusUtils::setup_p2p(IEConfig & conf) {
 	// attach the signal handler of p2p device
 	attach_wpas_p2p_signal();
 
-	// setup GO, no GO negotiate
-	// wpas_p2p_setup_GO(conf);
-
 	return true;
 }
 

@@ -74,7 +74,7 @@ class DbusUtils {
 	void wpas_p2p_reset_IE();
 	bool wpas_p2p_set_IE(IEConfig & conf);
 	bool wpas_p2p_set_config(IEConfig & conf);
-	bool wpas_p2p_setup_GO(IEConfig & conf);
+	bool wpas_p2p_setup_GO();
 	bool wpas_p2p_stop_GO();
 	bool wpas_p2p_flush();
 	bool wpas_p2p_remove_all_GO_interfaces();
