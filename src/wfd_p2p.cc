@@ -27,9 +27,6 @@ WfdP2P::~WfdP2P() {
 	if (wloop)
 		g_object_unref(wloop);
 
-	if (nm_cli)
-		g_object_unref(nm_cli);
-
 	if (dbus)
 		delete dbus;
 }
