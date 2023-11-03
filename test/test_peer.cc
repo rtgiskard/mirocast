@@ -39,4 +39,6 @@ TEST_CASE("wfd_peer") {
 	CHECK(std::memcmp(tmp, addr, sizeof(MAC)) == 0);
 	// check parsed value by key from mac
 	CHECK(mgr.key_from_mac(tmp) == mgr.key_from_mac(addr));
+	// check hex from converted mac
+	CHECK(mgr.hex_of_mac(tmp) == mgr.hex_of_mac(addr));
 }

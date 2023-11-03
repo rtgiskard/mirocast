@@ -27,8 +27,9 @@ class WfdPeerManager {
 
 	WfdPeer * get(MAC & addr);
 
-	static size_t key_from_mac(MAC & addr);
-	static bool   parse_obj_path(SView path, MAC & addr);
+	static std::string hex_of_mac(MAC & addr);
+	static size_t      key_from_mac(MAC & addr);
+	static bool        parse_obj_path(SView path, MAC & addr);
 };
 
 #endif

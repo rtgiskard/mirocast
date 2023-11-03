@@ -1,4 +1,5 @@
 #include <sstream>
+#include <iomanip>
 
 #include "wfd_peer.h"
 
@@ -40,6 +41,12 @@ size_t WfdPeerManager::key_from_mac(MAC & addr) {
 		v = (v << 8) | addr[i];
 
 	return v;
+}
+
+std::string WfdPeerManager::hex_of_mac(MAC & addr) {
+	std::ostringstream oss;
+	oss << std::setfill('0') << std::setw(sizeof(MAC) * 2) << std::hex << key_from_mac(addr);
+	return oss.str();
 }
 
 bool WfdPeerManager::parse_obj_path(SView path, MAC & addr) {
