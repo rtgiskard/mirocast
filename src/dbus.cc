@@ -189,6 +189,13 @@ std::string DbusUtils::get_hostname() {
 	return hostname;
 }
 
+guint32 DbusUtils::notify(SView body, SView summary, SView app_name, SView app_icon,
+                          guint32 replaces_id, GVariant * actions, GVariant * hints,
+                          gint32 timeout) {
+	// TODO: get the correct user session
+	return 0;
+}
+
 bool DbusUtils::run_dhcp_on_interface(SView ifname) {
 	logger->info("run dhcp server on: {}", ifname);
 	// TODO: run dhcp server
@@ -196,11 +203,8 @@ bool DbusUtils::run_dhcp_on_interface(SView ifname) {
 }
 
 bool DbusUtils::test() {
-	printf(">>>>>> get obj path\n");
 	auto base_opath = wpas_get_obj_path();
-	printf(">>>>>> loop if: %s\n", base_opath.c_str());
-	auto ifname = wpas_get_ifname(base_opath);
-	printf("<<<<<<<done\n");
+	auto ifname     = wpas_get_ifname(base_opath);
 
 	logger->info("--------");
 	logger->info("wifi capability: {}", wpas_is_p2p_capable());

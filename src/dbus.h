@@ -34,6 +34,8 @@ class DbusUtils {
 	GDBusConnection * bus         = nullptr;
 	GCancellable *    cancellable = nullptr;
 
+	guint32 notification_id = 0;
+
 	std::shared_ptr<spdlog::logger> logger;
 
 	WfdPeerManager peer_mgr;
@@ -58,6 +60,12 @@ class DbusUtils {
 	std::string get_hostname();
 	bool        run_dhcp_on_interface(SView ifname);
 
+	// ref:
+	// https://specifications.freedesktop.org/notification-spec/notification-spec-latest.html
+	guint32 notify(SView body, SView summary, SView app_name = "", SView app_icon = "",
+	               guint32 replaces_id = 0, GVariant * actions = nullptr,
+	               GVariant * hints = nullptr, gint32 timeout = -1);
+
 	// wpa_supplicant
 	bool         wpas_is_p2p_capable();
 	std::string  wpas_get_obj_path(SView name_regex = IFNAME_REGEX_WIFI);
@@ -78,6 +86,10 @@ class DbusUtils {
 	bool wpas_p2p_stop_GO();
 	bool wpas_p2p_flush();
 	bool wpas_p2p_remove_all_GO_interfaces();
+
+	bool wpas_notify_pin();
+	bool wpas_notify_closed();
+	bool wpas_notify_connected();
 
 	void attach_wpas_p2p_signal();
 };
