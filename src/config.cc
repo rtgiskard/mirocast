@@ -1,25 +1,54 @@
 #include <fstream>
 #include <filesystem>
 #include <map>
+#include <vector>
+
+#include <gio/gio.h>
+
 #include <toml++/toml.h>
 #include <spdlog/spdlog.h>
 
 #include "const.h"
 #include "config.h"
 
+std::string Config::try_get_config_path(SView path) {
+	std::vector<std::string> dirs;
+
+	dirs.push_back(std::string(path));
+	dirs.push_back("config.toml");
+	dirs.push_back("data/config.toml");
+	dirs.push_back(std::string(g_get_user_config_dir()) + "/mirocast/config.toml");
+	dirs.push_back("/etc/mirocast/config.toml");
+
+	for (auto path : dirs) {
+		if (std::filesystem::is_regular_file(path))
+			return path;
+	}
+
+	return "";
+}
+
+std::string Config::get_fallback_log_dir() {
+	std::string home_dir = g_get_home_dir();
+	if (home_dir != "/root")
+		return home_dir + "/.local/state/log";
+	else
+		return "/var/log/mirocast/";
+}
+
 bool Config::load(SView path) {
 
 	toml::table tbl;
 
-	if (std::filesystem::is_regular_file(path))
+	if (!std::filesystem::is_regular_file(path))
+		std::cout << "* config not find, using default" << std::endl;
+	else
 		try {
 			tbl = toml::parse_file(path);
 		} catch (const toml::parse_error & err) {
 			std::cout << err << std::endl;
 			return false;
 		}
-	else
-		std::cout << "* config not find, using default" << std::endl;
 
 	name    = tbl["name"].value_or(PRJ_NAME);
 	version = tbl["version"].value_or(CONF_VERSION);
@@ -156,13 +185,19 @@ Config get_config_with_args(argparse::ArgumentParser & parser) {
 		{"test", OP_TEST       },
 	}[parser.get<std::string>("op")];
 
-	// load config from path given by args
-	config.load(parser.get<std::string>("--config"));
+	// try get config path given by args
+	auto cfg_path = parser.get<std::string>("--config");
+	cfg_path      = config.try_get_config_path(cfg_path);
+
+	// load config
+	config.load(cfg_path);
 	config.path_dump = parser.get<std::string>("-o");
 
 	// override config with args
 	if (parser.is_used("--log-dir"))
 		config.log.dir = parser.get<std::string>("--log-dir");
+	else if (config.log.dir == "")
+		config.log.dir = config.get_fallback_log_dir();
 
 	if (parser.is_used("--log-level"))
 		config.log.level_term = parser.get<std::string>("--log-level");

@@ -2,7 +2,6 @@
 #define INCLUDE_CONFIG_H
 
 #include <string>
-#include <map>
 #include <argparse/argparse.hpp>
 
 #include "types.h"
@@ -33,7 +32,7 @@ struct ServiceSettings {
 
 struct LogSettings {
 	std::string name       = "main";
-	std::string dir        = "./logs";
+	std::string dir        = "";
 	std::string level_term = "info";
 	std::string level_file = "trace";
 	std::string pattern    = "%Y%m%d_%H%M%S.%e %^%L%$ %n: %v";
@@ -57,6 +56,9 @@ struct Config {
 
 	LogSettings     log;
 	ServiceSettings service;
+
+	std::string try_get_config_path(SView path = "");
+	std::string get_fallback_log_dir();
 
 	bool load(SView path);
 	void dump(SView path = "");
