@@ -1,6 +1,34 @@
-a miracast implementation
+= 关于
 
-== build && install
+mirocast 是一个现代化的 linux 环境 Miracast 接收端实现
 
+== 编译，安装，运行
+
+	# 编译
 	meson setup build --prefix=/usr
-	meson install -C build --skip-subprojects
+	ninja -C build
+
+	# 安装
+	sudo meson install -C build --skip-subprojects
+
+	# 运行
+	systemctl start mirocast.service
+
+== 备注
+
+- 运行方式
+. 作为 systemd 服务时，mirocast 需要作为用户服务运行，且不得早于 `graphical-session.target`
+	启动，以正确获取用户显示环境和 dbus session 会话
+. 因作为普通用户运行，需要通过 dbus 访问部分特权系统服务，因此需要添加对应 dbus 策略配置
+. MICE 设备发现依赖 mdns，需要启用 `avahi-daemon.service` 服务（作为普通用户服务运行时，无法
+	自动启动前置依赖的系统服务）
+
+- 路径查找
+. 配置文件路径查找顺序：
+
+	args > config.toml > data/config.toml > .config/mirocast/config.toml > /etc/mirocast/config.toml
+
+. 未制定日志时，日志目录：
+
+	普通用户：	.local/state/log
+	root：		/var/log/mirocast/
