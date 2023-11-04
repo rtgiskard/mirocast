@@ -4,13 +4,13 @@ install_data('config.toml',
   rename: 'config.toml.sample',
   install_dir: join_paths(get_option('sysconfdir'), name))
 
-## dbus policy to access wpas for wheel group (for dev test without install)
-#install_data('dbus_policy.conf',
-#  rename: name + '.conf',
-#  install_dir: join_paths(get_option('datadir'), 'dbus-1/system.d'))
+## dbus policy to access wpas for wheel group
+install_data('dbus_policy.conf',
+  rename: name + '.conf',
+  install_dir: join_paths(get_option('datadir'), 'dbus-1/system.d'))
 
 dep_systemd = dependency('systemd', version: '>=230')
-sysunit_dir = dep_systemd.get_variable('systemdsystemunitdir')
+sysunit_dir = dep_systemd.get_variable('systemduserunitdir')
 
 install_data(
   sources: ['mirocast.service'],
