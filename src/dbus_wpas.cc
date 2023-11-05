@@ -81,11 +81,16 @@ std::string DbusUtils::wpas_get_obj_path(SView name_regex) {
 	// TODO: use the first match
 	// NOTE: when group is on, the returned path may not be present
 
-	std::string path;
+	std::string path, ifname;
 	std::regex  re(name_regex.data());
 
 	for (auto ptr = interfaces; *ptr; ptr++) {
-		auto ifname = wpas_get_ifname(*ptr);
+		// check in p2p map first
+		if (GO_path_to_name_map.contains(*ptr))
+			ifname = GO_path_to_name_map[*ptr];
+		else
+			ifname = wpas_get_ifname(*ptr);
+
 		if (std::regex_match(ifname, re)) {
 			path = *ptr;
 			break;
@@ -123,6 +128,7 @@ bool DbusUtils::wpas_p2p_setup_GO() {
 }
 
 bool DbusUtils::wpas_p2p_set_WPSVendorExtensions() {
+
 	// TODO: generate wps vendor extensions
 	guint8 bytes[][20] = {
 		{0x00, 0x01, 0x02, 0x03},
@@ -134,9 +140,8 @@ bool DbusUtils::wpas_p2p_set_WPSVendorExtensions() {
 	for (auto v : std::span{bytes})
 		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(v, sizeof(v)));
 
-	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_GROUP, group_path);
-	proxy_set_property(proxy, "WPSVendorExtensions",
-	                   g_variant_new("aay", g_variant_builder_end(&builder)));
+	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_GROUP, GO_path);
+	proxy_set_property(proxy, "WPSVendorExtensions", g_variant_builder_end(&builder));
 	return true;
 }
 
@@ -145,7 +150,7 @@ bool DbusUtils::wpas_p2p_stop_GO() {
 	wpas_p2p_flush();
 	wpas_p2p_remove_all_GO_interfaces();
 
-	group_path = "";
+	GO_path = "";
 	return true;
 }
 

@@ -59,8 +59,8 @@ bool DbusUtils::setup_p2p(IEConfig & conf) {
 	// extended listen
 	wpas_p2p_listen();
 
-	// attach the signal handler of p2p device
-	attach_wpas_p2p_signal();
+	// attach wpas related signals
+	attach_wpas_signals();
 
 	return true;
 }

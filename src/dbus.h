@@ -47,8 +47,9 @@ class DbusUtils {
 	guint32 notification_id     = 0;
 	guint32 notification_source = 0;
 
-	std::string    group_path;
-	WfdPeerManager peer_mgr;
+	std::map<std::string, std::string> GO_path_to_name_map;
+	std::string                        GO_path;
+	WfdPeerManager                     peer_mgr;
 
 	std::shared_ptr<spdlog::logger> logger;
 
@@ -105,7 +106,7 @@ class DbusUtils {
 	bool wpas_notify_closed(SView peer);
 	bool wpas_notify_connected(SView peer);
 
-	void attach_wpas_p2p_signal();
+	void attach_wpas_signals();
 };
 
 #endif

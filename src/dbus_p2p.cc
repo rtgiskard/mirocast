@@ -1,3 +1,5 @@
+#include <regex>
+
 #include "utils.h"
 #include "dbus.h"
 
@@ -70,13 +72,15 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 	g_variant_lookup(v, "group_object", "&o", &group_opath);
 
 	logger->debug("group started: {}", group_opath);
-	dbus->group_path = group_opath;
+	dbus->GO_path = group_opath;
 
-	// TODO: group interface may not be present
-	// auto ifname_base  = dbus->wpas_get_ifname(base_opath);
-	// auto ifname_group = dbus->wpas_get_ifname(group_opath);
+	// check group ifname from the map
+	if (dbus->GO_path_to_name_map.contains(base_opath)) {
+		auto ifname_group = dbus->GO_path_to_name_map[base_opath];
+		dbus->run_dhcp_on_interface(ifname_group);
+	} else
+		logger->warn("group ifname not found");
 
-	// dbus->run_dhcp_on_interface(ifname_group);
 	dbus->wpas_p2p_set_WPSVendorExtensions();
 
 	g_variant_unref(v);
@@ -132,7 +136,7 @@ static void on_go_neg_request(GVariant * parameters, DbusUtils * dbus) {
 	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, go_intent, byte);
 	dbus->wpas_notify_connected(peer_mac);
 
-	if (dbus->group_path == "")
+	if (dbus->GO_path == "")
 		dbus->wpas_p2p_setup_GO();
 }
 
@@ -178,6 +182,45 @@ static void on_wps_failed(GVariant * parameters, DbusUtils * dbus) {
 	logger->warn("WPS failed");
 }
 
+static void on_interface_added(GVariant * parameters, DbusUtils * dbus) {
+	auto logger = spdlog::default_logger()->clone("wpas");
+
+	gchar *    ifname = nullptr;
+	gchar *    path   = nullptr;
+	GVariant * props  = nullptr;
+
+	g_variant_get_child(parameters, 0, "&o", &path);
+	g_variant_get_child(parameters, 1, "@a{sv}", &props);
+
+	g_variant_lookup(props, "Ifname", "&s", &ifname);
+	logger->trace("interface added: {}, {}", ifname, path);
+
+	// TODO: maintain a path-ifname map for p2p device,
+	// when a group device created, the interface will be added and removed
+	// in a very short time, not found any easy way to get the ifname of the
+	// created group, now watch the create event and maintain the path to ifname
+	// map for later refernce in wpas_get_obj_path()
+
+	// if get any new device alreay in the map, remove it
+	if (dbus->GO_path_to_name_map.contains(path))
+		dbus->GO_path_to_name_map.erase(path);
+
+	// check to add only p2p device to the map
+	std::regex re(IFNAME_REGEX_P2P.data());
+	if (std::regex_match(ifname, re))
+		dbus->GO_path_to_name_map[path] = ifname;
+}
+
+static void on_interface_removed(GVariant * parameters, DbusUtils * dbus) {
+	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/0/Peers/7ab462cbc250',)
+	auto logger = spdlog::default_logger()->clone("wpas");
+
+	char * path = nullptr;
+	g_variant_get(parameters, "(&o)", &path);
+
+	logger->trace("interface removed: {}", path);
+}
+
 static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
                                GVariant * parameters, gpointer user_data) {
 	auto dbus   = (DbusUtils *)user_data;
@@ -208,10 +251,30 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 	if (map.find(signal_name) != map.end())
 		map[signal_name](parameters, dbus);
 	else
-		logger->trace("** ignored signal: {}", signal_name);
+		logger->trace("** [p2p] ignored signal: {}", signal_name);
 }
 
-void DbusUtils::attach_wpas_p2p_signal() {
-	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_P2P);
-	g_signal_connect(proxy, "g-signal", G_CALLBACK(on_wpas_p2p_signal), this);
+static void on_wpas_main_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
+                                GVariant * parameters, gpointer user_data) {
+	auto dbus   = (DbusUtils *)user_data;
+	auto logger = spdlog::default_logger()->clone("wpas");
+
+	// g_autofree gchar * parameters_str = g_variant_print(parameters, true);
+	// logger->trace("** get signal: {}: {}", signal_name, parameters_str);
+
+	std::unordered_map<SView, std::function<void(GVariant *, DbusUtils *)>> map = {
+		{"InterfaceAdded",   on_interface_added  },
+		{"InterfaceRemoved", on_interface_removed},
+	};
+
+	if (map.find(signal_name) != map.end())
+		map[signal_name](parameters, dbus);
+}
+
+void DbusUtils::attach_wpas_signals() {
+	auto proxy_main = wpas_get_proxy_by_id(WPAS_PROXY_MAIN);
+	g_signal_connect(proxy_main, "g-signal", G_CALLBACK(on_wpas_main_signal), this);
+
+	auto proxy_p2p = wpas_get_proxy_by_id(WPAS_PROXY_P2P);
+	g_signal_connect(proxy_p2p, "g-signal", G_CALLBACK(on_wpas_p2p_signal), this);
 }
