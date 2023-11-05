@@ -1,10 +1,10 @@
-#include <string_view>
-#include <vector>
-
 #include "utils.h"
 #include "dbus.h"
 
 using namespace std::literals;
+
+// reference:
+//	[Wi-Fi Direct® Specification]::(Figure A1—P2P State Machine)
 
 static void on_device_found(GVariant * parameters, DbusUtils * dbus) {
 	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',)'
@@ -86,12 +86,51 @@ static void on_group_finished(GVariant * parameters, DbusUtils * dbus) {
 	logger->debug("GO finished");
 }
 
+static void on_req_display_pin(GVariant * parameters, DbusUtils * dbus) {
+	// case: ProvisionDiscoveryRequestDisplayPin
+	// data: (
+	//	objectpath '/fi/w1/wpa_supplicant1/Interfaces/0/Peers/7ab462cbc250',
+	//	'78267374')
+	auto logger = spdlog::default_logger()->clone("wpas");
+	auto mgr    = dbus->peer_mgr;
+
+	gchar * path = nullptr;
+	gchar * pin  = nullptr;
+
+	g_variant_get_child(parameters, 0, "&o", &path);
+	g_variant_get_child(parameters, 1, "&s", &pin);
+
+	MAC addr;
+	mgr.parse_obj_path(path, addr);
+	auto peer_mac = mgr.hex_of_mac(addr);
+
+	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
+	dbus->wpas_notify_pin(pin);
+}
+
 static void on_go_neg_request(GVariant * parameters, DbusUtils * dbus) {
 	// data: (
 	// 	objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',
 	// 	uint16 1, byte 0x00
 	// )
-	dbus->wpas_p2p_setup_GO();
+	auto logger = spdlog::default_logger()->clone("wpas");
+	auto mgr    = dbus->peer_mgr;
+
+	gchar * path      = nullptr;
+	guint16 go_intent = 0;
+	guint8  byte      = 0;
+
+	g_variant_get_child(parameters, 0, "&o", &path);
+	g_variant_get_child(parameters, 1, "q", &go_intent);
+	g_variant_get_child(parameters, 2, "y", &byte);
+
+	MAC addr;
+	mgr.parse_obj_path(path, addr);
+	auto peer_mac = mgr.hex_of_mac(addr);
+
+	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, go_intent, byte);
+	dbus->wpas_notify_connected(peer_mac);
+	// dbus->wpas_p2p_setup_GO();
 }
 
 static void on_invitation(GVariant * parameters, DbusUtils * dbus) {
@@ -145,14 +184,16 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 	logger->trace("** get signal: {}: {}", signal_name, parameters_str);
 
 	// the handler map
-	std::unordered_map<std::string_view, std::function<void(GVariant *, DbusUtils *)>> map = {
-		{"DeviceFound"sv,          on_device_found  },
-		{"DeviceLost"sv,           on_device_lost   },
-		{"GroupStarted"sv,         on_group_started },
-		{"GroupFinished"sv,        on_group_finished},
-		{"GONegotiationRequest"sv, on_go_neg_request},
-		{"InvitationReceived"sv,   on_invitation    },
-		{"WpsFailed"sv,            on_wps_failed    },
+	std::unordered_map<SView, std::function<void(GVariant *, DbusUtils *)>> map = {
+		{"DeviceFound",						 on_device_found   },
+		{"DeviceLost",						  on_device_lost    },
+		{"GroupStarted",                        on_group_started  },
+		{"GroupFinished",                       on_group_finished },
+		{"InvitationReceived",                  on_invitation     },
+		{"GONegotiationRequest",                on_go_neg_request },
+		{"WpsFailed",						   on_wps_failed     },
+
+		{"ProvisionDiscoveryRequestDisplayPin", on_req_display_pin},
 	};
 
 	//{"FindStopped"sv,              on_ignore        },

@@ -7,6 +7,8 @@
 inline constexpr std::string_view PRJ_NAME    = "@NAME@";
 inline constexpr std::string_view PRJ_VERSION = "<VERSION>";
 
+inline constexpr std::string_view PRJ_NOTIFY_ICON = "application-rss+xml-symbolic";
+
 // maximum supported config version
 inline constexpr std::string_view CONF_VERSION = "0.1";
 

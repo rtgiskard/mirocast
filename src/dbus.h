@@ -27,14 +27,22 @@ inline const char * WPAS_DBUS_IF_BASE = "fi.w1.wpa_supplicant1.Interface";
 inline const char * WPAS_DBUS_IF_P2P  = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
 inline const char * WPAS_DBUS_IF_PEER = "fi.w1.wpa_supplicant1.Peer";
 
-const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000; // unit: ms
+inline const char * NOTIFY_DBUS_PATH = "/org/freedesktop/Notifications";
+inline const char * NOTIFY_DBUS_NAME = "org.freedesktop.Notifications";
+inline const char * NOTIFY_DBUS_IF   = "org.freedesktop.Notifications";
+
+const uint DBUS_CALL_TIMEOUT_MS = 4 * 1000;  // unit: ms
+const uint NOTIFY_PIN_TIMEOUT   = 60 * 1000; // ms
+const uint NOTIFY_MSG_TIMEOUT   = 5 * 1000;  // ms
 
 class DbusUtils {
   public:
-	GDBusConnection * bus         = nullptr;
+	GDBusConnection * bus_system  = nullptr;
+	GDBusConnection * bus_session = nullptr;
 	GCancellable *    cancellable = nullptr;
 
-	guint32 notification_id = 0;
+	guint32 notification_id     = 0;
+	guint32 notification_source = 0;
 
 	std::shared_ptr<spdlog::logger> logger;
 
@@ -51,7 +59,7 @@ class DbusUtils {
 
 	// wrap the dbus call
 	GVariant * call(SView dest, SView path, SView interface, SView member, GVariant * params,
-	                SView types = "(v)");
+	                SView rtype = "(v)", GBusType bus_type = G_BUS_TYPE_SYSTEM);
 
 	bool       proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * value);
 	GVariant * proxy_get_property(GDBusProxy * proxy, SView prop);
@@ -63,8 +71,9 @@ class DbusUtils {
 	// ref:
 	// https://specifications.freedesktop.org/notification-spec/notification-spec-latest.html
 	guint32 notify(SView body, SView summary, SView app_name = "", SView app_icon = "",
-	               guint32 replaces_id = 0, GVariant * actions = nullptr,
-	               GVariant * hints = nullptr, gint32 timeout = -1);
+	               guint32 replaces_id = 0, const std::vector<SView> actions = {},
+	               const std::map<SView, GVariant *> hints = {}, gint32 timeout = -1);
+	bool    notify_close(guint32 id);
 
 	// wpa_supplicant
 	bool         wpas_is_p2p_capable();
@@ -87,9 +96,9 @@ class DbusUtils {
 	bool wpas_p2p_flush();
 	bool wpas_p2p_remove_all_GO_interfaces();
 
-	bool wpas_notify_pin();
-	bool wpas_notify_closed();
-	bool wpas_notify_connected();
+	bool wpas_notify_pin(SView pin);
+	bool wpas_notify_closed(SView peer);
+	bool wpas_notify_connected(SView peer);
 
 	void attach_wpas_p2p_signal();
 };

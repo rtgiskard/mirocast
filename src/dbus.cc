@@ -10,14 +10,14 @@ DbusUtils::DbusUtils() {
 }
 
 DbusUtils::~DbusUtils() {
-	if (bus)
+	if (bus_system)
 		detach();
 }
 
 bool DbusUtils::init() {
 	logger->debug("init ..");
 
-	if (bus) {
+	if (bus_system) {
 		logger->warn("already init");
 		return false;
 	}
@@ -27,22 +27,27 @@ bool DbusUtils::init() {
 
 	GError * err = nullptr;
 
-	bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, &err);
+	bus_system = g_bus_get_sync(G_BUS_TYPE_SYSTEM, cancellable, &err);
 	if (err) {
 		logger->error("failed to get system bus: {}", err->message);
 		g_error_free(err);
 		return false;
 	}
 
-	assert(bus);
+	bus_session = g_bus_get_sync(G_BUS_TYPE_SESSION, cancellable, &err);
+	if (err) {
+		logger->error("failed to get session bus: {}", err->message);
+		g_error_free(err);
+		return false;
+	}
+
+	assert(bus_system);
+	assert(bus_session);
 	return true;
 }
 
 bool DbusUtils::setup_p2p(IEConfig & conf) {
 	logger->info("setup p2p ..");
-
-	// reference:
-	//	[Wi-Fi Direct® Specification]::(Figure A1—P2P State Machine)
 
 	// scan
 	wpas_p2p_find();
@@ -61,7 +66,7 @@ bool DbusUtils::setup_p2p(IEConfig & conf) {
 }
 
 bool DbusUtils::detach() {
-	if (!bus)
+	if (!bus_system)
 		return true;
 
 	logger->debug("detach ..");
@@ -78,46 +83,45 @@ bool DbusUtils::detach() {
 
 	wpas_p2p_stop_GO();
 
-	/** TODO: enable this to debug the issue:
-	 * . malloc_consolidate(): invalid chunk size
-	 * . corrupted size vs. prev_size in fastbins
-	 */
-	// m_gobj_unref(proxy_if_p2p);
-	// m_gobj_unref(proxy_wpas);
+	// NOTE: dbus proxy should not be freed manually:
+	// . malloc_consolidate(): invalid chunk size
+	// . corrupted size vs. prev_size in fastbins
 
 	GError * err = nullptr;
-	g_dbus_connection_close_sync(bus, NULL, &err);
-	if (err) {
-		logger->error("failed to close connection: {}", err->message);
-		g_error_free(err);
+	for (auto bus : std::vector{bus_system, bus_session}) {
+		g_dbus_connection_close_sync(bus, NULL, &err);
+		if (err) {
+			logger->error("failed to close connection: {}", err->message);
+			g_error_free(err);
+			err = nullptr;
+		}
+
+		m_gobj_unref(bus);
 	}
 
-	m_gobj_unref(bus);
+	bus_system  = nullptr;
+	bus_session = nullptr;
 
 	return true;
 }
 
 GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member,
-                           GVariant * params, SView types) {
+                           GVariant * params, SView rtype, GBusType bus_type) {
+	auto bus = bus_type == G_BUS_TYPE_SYSTEM ? bus_system : bus_session;
 	assert(bus);
 
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
 
-	auto vtype = g_variant_type_new(types.data());
-	assert(vtype);
-
 	vret = g_dbus_connection_call_sync(bus, dest.data(), path.data(), interface.data(),
-	                                   member.data(), params, vtype, G_DBUS_CALL_FLAGS_NONE,
-	                                   DBUS_CALL_TIMEOUT_MS, cancellable, &err);
+	                                   member.data(), params, G_VARIANT_TYPE(rtype.data()),
+	                                   G_DBUS_CALL_FLAGS_NONE, DBUS_CALL_TIMEOUT_MS,
+	                                   cancellable, &err);
 
 	if (err) {
 		logger->error("method: {}:{}, {}", path, member, err->message);
 		g_error_free(err);
 	}
-
-	if (vtype)
-		g_variant_type_free(vtype);
 
 	return vret;
 }
@@ -190,10 +194,56 @@ std::string DbusUtils::get_hostname() {
 }
 
 guint32 DbusUtils::notify(SView body, SView summary, SView app_name, SView app_icon,
-                          guint32 replaces_id, GVariant * actions, GVariant * hints,
-                          gint32 timeout) {
-	// TODO: get the correct user session
-	return 0;
+                          guint32 replaces_id, std::vector<SView> actions,
+                          std::map<SView, GVariant *> hints, gint32 timeout) {
+
+	GVariantBuilder params;
+	g_variant_builder_init(&params, G_VARIANT_TYPE("(susssasa{sv}i)"));
+	g_variant_builder_add(&params, "s", app_name.data());
+	g_variant_builder_add(&params, "u", replaces_id);
+	g_variant_builder_add(&params, "s", app_icon.data());
+	g_variant_builder_add(&params, "s", summary.data());
+	g_variant_builder_add(&params, "s", body.data());
+
+	g_variant_builder_open(&params, G_VARIANT_TYPE("as"));
+	for (auto s : actions)
+		g_variant_builder_add(&params, "s", s.data());
+	g_variant_builder_close(&params);
+
+	g_variant_builder_open(&params, G_VARIANT_TYPE_VARDICT);
+	for (const auto & [key, value] : hints)
+		g_variant_builder_add(&params, "{sv}", key.data(), value);
+	g_variant_builder_close(&params);
+
+	g_variant_builder_add(&params, "i", 0);
+
+	GVariant * vret = nullptr;
+
+	vret = call(NOTIFY_DBUS_NAME, NOTIFY_DBUS_PATH, NOTIFY_DBUS_IF, "Notify",
+	            g_variant_builder_end(&params), "(u)", G_BUS_TYPE_SESSION);
+	if (!vret) {
+		logger->warn("failed to notify via dbus");
+		return 0;
+	}
+
+	guint32 ret = 0;
+	g_variant_get(vret, "(u)", &ret);
+	g_variant_unref(vret);
+
+	return ret;
+}
+
+bool DbusUtils::notify_close(guint32 id) {
+	GVariant * vret = nullptr;
+
+	vret = call(NOTIFY_DBUS_NAME, NOTIFY_DBUS_PATH, NOTIFY_DBUS_IF, "CloseNotification",
+	            g_variant_new("(u)", id), "()", G_BUS_TYPE_SESSION);
+	if (!vret) {
+		logger->warn("failed to close notification via dbus");
+		return false;
+	}
+	g_variant_unref(vret);
+	return true;
 }
 
 bool DbusUtils::run_dhcp_on_interface(SView ifname) {
