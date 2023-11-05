@@ -6,7 +6,7 @@
 #include "utils.h"
 #include "dbus.h"
 
-GDBusProxy * DbusUtils::wpas_get_proxy_by_id(WpasProxyID id, SView info) {
+GDBusProxy * DbusUtils::wpas_get_proxy_by_id(WpasProxyID id, SView path) {
 	std::string obj_path;
 
 	switch (id) {
@@ -15,17 +15,19 @@ GDBusProxy * DbusUtils::wpas_get_proxy_by_id(WpasProxyID id, SView info) {
 		return wpas_get_proxy(WPAS_DBUS_PATH, WPAS_DBUS_IF);
 
 	case WPAS_PROXY_BASE:
-		obj_path = wpas_get_obj_path();
+		obj_path = path.size() > 0 ? path : wpas_get_obj_path();
 		return wpas_get_proxy(obj_path.c_str(), WPAS_DBUS_IF_BASE);
 
 	case WPAS_PROXY_P2P:
-		obj_path = wpas_get_obj_path();
+		obj_path = path.size() > 0 ? path : wpas_get_obj_path();
 		return wpas_get_proxy(obj_path.c_str(), WPAS_DBUS_IF_P2P);
 
 	case WPAS_PROXY_PEER:
-		obj_path = fmt::format("{}/Peers/{}", wpas_get_obj_path(), info);
-		return wpas_get_proxy(obj_path.c_str(), WPAS_DBUS_IF_PEER);
+		return wpas_get_proxy(path.data(), WPAS_DBUS_IF_PEER);
+
 	case WPAS_PROXY_GROUP:
+		return wpas_get_proxy(path.data(), WPAS_DBUS_IF_GROUP);
+
 	default:
 		return nullptr;
 	}
@@ -120,10 +122,30 @@ bool DbusUtils::wpas_p2p_setup_GO() {
 	return pass;
 }
 
+bool DbusUtils::wpas_p2p_set_WPSVendorExtensions() {
+	// TODO: generate wps vendor extensions
+	guint8 bytes[][20] = {
+		{0x00, 0x01, 0x02, 0x03},
+		{0x01, 0x00, 0x02},
+	};
+
+	GVariantBuilder builder;
+	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
+	for (auto v : std::span{bytes})
+		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(v, sizeof(v)));
+
+	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_GROUP, group_path);
+	proxy_set_property(proxy, "WPSVendorExtensions",
+	                   g_variant_new("aay", g_variant_builder_end(&builder)));
+	return true;
+}
+
 bool DbusUtils::wpas_p2p_stop_GO() {
 	// TODO: find a way to remove the unused GO interface
 	wpas_p2p_flush();
 	wpas_p2p_remove_all_GO_interfaces();
+
+	group_path = "";
 	return true;
 }
 

@@ -2,6 +2,7 @@
 #define INCLUDE_DBUS_H
 
 #include <string>
+#include <vector>
 #include <gio/gio.h>
 
 #include "types.h"
@@ -20,12 +21,13 @@ enum WpasProxyID {
 inline constexpr SView IFNAME_REGEX_WIFI = "(^wlp.*)|(^wlan.*)";
 inline constexpr SView IFNAME_REGEX_P2P  = "^p2p-((wlp.*)|(wlan.*))-\\d+";
 
-inline const char * WPAS_DBUS_PATH    = "/fi/w1/wpa_supplicant1";
-inline const char * WPAS_DBUS_NAME    = "fi.w1.wpa_supplicant1";
-inline const char * WPAS_DBUS_IF      = "fi.w1.wpa_supplicant1";
-inline const char * WPAS_DBUS_IF_BASE = "fi.w1.wpa_supplicant1.Interface";
-inline const char * WPAS_DBUS_IF_P2P  = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
-inline const char * WPAS_DBUS_IF_PEER = "fi.w1.wpa_supplicant1.Peer";
+inline const char * WPAS_DBUS_PATH     = "/fi/w1/wpa_supplicant1";
+inline const char * WPAS_DBUS_NAME     = "fi.w1.wpa_supplicant1";
+inline const char * WPAS_DBUS_IF       = "fi.w1.wpa_supplicant1";
+inline const char * WPAS_DBUS_IF_BASE  = "fi.w1.wpa_supplicant1.Interface";
+inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
+inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
+inline const char * WPAS_DBUS_IF_GROUP = "fi.w1.wpa_supplicant1.Group";
 
 inline const char * NOTIFY_DBUS_PATH = "/org/freedesktop/Notifications";
 inline const char * NOTIFY_DBUS_NAME = "org.freedesktop.Notifications";
@@ -44,9 +46,10 @@ class DbusUtils {
 	guint32 notification_id     = 0;
 	guint32 notification_source = 0;
 
-	std::shared_ptr<spdlog::logger> logger;
-
+	std::string    group_path;
 	WfdPeerManager peer_mgr;
+
+	std::shared_ptr<spdlog::logger> logger;
 
   public:
 	DbusUtils();
@@ -80,7 +83,7 @@ class DbusUtils {
 	std::string  wpas_get_obj_path(SView name_regex = IFNAME_REGEX_WIFI);
 	std::string  wpas_get_ifname(SView path);
 	GDBusProxy * wpas_get_proxy(SView path, SView interface);
-	GDBusProxy * wpas_get_proxy_by_id(WpasProxyID id, SView info = "");
+	GDBusProxy * wpas_get_proxy_by_id(WpasProxyID id, SView path = "");
 	bool         wpas_remove_interface(SView path);
 
 	bool wpas_p2p_find(SView mode = "progressive");
@@ -94,6 +97,8 @@ class DbusUtils {
 	bool wpas_p2p_setup_GO();
 	bool wpas_p2p_stop_GO();
 	bool wpas_p2p_flush();
+
+	bool wpas_p2p_set_WPSVendorExtensions();
 	bool wpas_p2p_remove_all_GO_interfaces();
 
 	bool wpas_notify_pin(SView pin);

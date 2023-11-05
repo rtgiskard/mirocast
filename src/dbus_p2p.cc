@@ -1,8 +1,6 @@
 #include "utils.h"
 #include "dbus.h"
 
-using namespace std::literals;
-
 // reference:
 //	[Wi-Fi Direct® Specification]::(Figure A1—P2P State Machine)
 
@@ -18,7 +16,7 @@ static void on_device_found(GVariant * parameters, DbusUtils * dbus) {
 	mgr.parse_obj_path(path, peer.addr);
 
 	// get peer name from dbus
-	auto proxy = dbus->wpas_get_proxy_by_id(WPAS_PROXY_PEER, mgr.hex_of_mac(peer.addr));
+	auto proxy = dbus->wpas_get_proxy_by_id(WPAS_PROXY_PEER, path);
 	auto vprop = dbus->proxy_get_property(proxy, "DeviceName");
 	if (!vprop) {
 		logger->warn("peer found: failed to access peer via dbus");
@@ -71,12 +69,15 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 	const char * group_opath = nullptr;
 	g_variant_lookup(v, "group_object", "&o", &group_opath);
 
-	auto ifname_base  = dbus->wpas_get_ifname(base_opath);
-	auto ifname_group = dbus->wpas_get_ifname(group_opath);
+	logger->debug("group started: {}", group_opath);
+	dbus->group_path = group_opath;
 
-	dbus->run_dhcp_on_interface(ifname_group);
+	// TODO: group interface may not be present
+	// auto ifname_base  = dbus->wpas_get_ifname(base_opath);
+	// auto ifname_group = dbus->wpas_get_ifname(group_opath);
 
-	logger->debug("group started, ifname: {}, base: {}", ifname_group, ifname_base);
+	// dbus->run_dhcp_on_interface(ifname_group);
+	dbus->wpas_p2p_set_WPSVendorExtensions();
 
 	g_variant_unref(v);
 }
@@ -130,7 +131,9 @@ static void on_go_neg_request(GVariant * parameters, DbusUtils * dbus) {
 
 	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, go_intent, byte);
 	dbus->wpas_notify_connected(peer_mac);
-	// dbus->wpas_p2p_setup_GO();
+
+	if (dbus->group_path == "")
+		dbus->wpas_p2p_setup_GO();
 }
 
 static void on_invitation(GVariant * parameters, DbusUtils * dbus) {
