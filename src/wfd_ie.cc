@@ -2,27 +2,8 @@
 #include <cassert>
 #include <algorithm>
 
+#include "utils.h"
 #include "wfd_ie.h"
-
-template <typename T>
-static void buf_write_BE(std::byte *& ptr, const T & value) {
-	// bytes order use big-endian
-	assert(ptr);
-
-	if constexpr (std::endian::native == std::endian::big) {
-		// native big endian, just copy
-		*(T *)ptr  = value;
-		ptr       += sizeof(T);
-
-	} else if constexpr (std::endian::native == std::endian::little) {
-		// le -> be, reverse byte by byte
-		for (int i = sizeof(T); i--;)
-			*ptr++ = ((std::byte *)&value)[i];
-
-	} else
-		// TODO: mixed endian, unhandled
-		return;
-}
 
 WfdSubElement::WfdSubElement(uint id, uint len) : id(id), len(len) {
 	if (len > 0)
@@ -68,7 +49,7 @@ WfdSubElement * WfdSubElement::new_device_info(const IEConfig * conf) {
 	};
 
 	std::byte * ptr = el->body;
-	buf_write_BE(ptr, info);                       // fill the device info field
+	buf_write_BE(ptr, *(uint16_t *)&info);         // fill the device info field
 	buf_write_BE<uint16_t>(ptr, 0);                // this is sink, not the source
 	buf_write_BE<uint16_t>(ptr, conf->throughput); // throughput: 1000 Mbps
 

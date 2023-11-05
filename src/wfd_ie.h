@@ -20,6 +20,7 @@ struct IEConfig {
 
 	std::vector<std::byte *> bssids;   // ap/go bssid
 	std::vector<std::byte *> macaddrs; // wifi macaddr (which connect to an ap)
+	std::vector<std::string> addrs;    // ip addrs
 };
 
 struct R2DeviceInfoField {

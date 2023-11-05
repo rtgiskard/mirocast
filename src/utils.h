@@ -1,8 +1,10 @@
 #ifndef INCLUDE_M_UTILS_H
 #define INCLUDE_M_UTILS_H
 
-#include <gio/gio.h>
 #include <string>
+#include <cassert>
+
+#include <gio/gio.h>
 
 static inline void m_gv_free(GVariant * v) {
 	if (v)
@@ -42,6 +44,26 @@ static inline void m_gloop_wait(uint msec) {
 
 	g_main_loop_run(loop);
 	g_main_loop_unref(loop);
+}
+
+template <typename T>
+inline void buf_write_BE(std::byte *& ptr, const T & value) {
+	// bytes order use big-endian
+	assert(ptr);
+
+	if constexpr (std::endian::native == std::endian::big) {
+		// native big endian, just copy
+		*(T *)ptr  = value;
+		ptr       += sizeof(T);
+
+	} else if constexpr (std::endian::native == std::endian::little) {
+		// le -> be, reverse byte by byte
+		for (int i = sizeof(T); i--;)
+			*ptr++ = ((std::byte *)&value)[i];
+
+	} else
+		// TODO: mixed endian, unhandled
+		return;
 }
 
 #endif
