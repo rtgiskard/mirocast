@@ -14,7 +14,7 @@ void WfdPeerManager::add(WfdPeer & peer) {
 	pool[key] = peer;
 }
 
-void WfdPeerManager::remove(MAC & addr) {
+void WfdPeerManager::remove(const MAC & addr) {
 	auto key = key_from_mac(addr);
 	if (pool.contains(key))
 		pool.erase(key);
@@ -26,7 +26,7 @@ void WfdPeerManager::remove(WfdPeer & peer) {
 		pool.erase(key);
 }
 
-WfdPeer * WfdPeerManager::get(MAC & addr) {
+WfdPeer * WfdPeerManager::get(const MAC & addr) {
 	auto key = key_from_mac(addr);
 	if (pool.contains(key))
 		return &pool[key];
@@ -34,7 +34,7 @@ WfdPeer * WfdPeerManager::get(MAC & addr) {
 		return nullptr;
 }
 
-size_t WfdPeerManager::key_from_mac(MAC & addr) {
+size_t WfdPeerManager::key_from_mac(const MAC & addr) {
 	size_t v = 0;
 
 	for (uint i = 0; i < sizeof(MAC); i++)
@@ -43,7 +43,7 @@ size_t WfdPeerManager::key_from_mac(MAC & addr) {
 	return v;
 }
 
-std::string WfdPeerManager::hex_of_mac(MAC & addr) {
+std::string WfdPeerManager::hex_of_mac(const MAC & addr) {
 	std::ostringstream oss;
 	oss << std::setfill('0') << std::setw(sizeof(MAC) * 2) << std::hex << key_from_mac(addr);
 	return oss.str();

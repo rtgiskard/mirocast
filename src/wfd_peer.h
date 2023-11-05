@@ -22,13 +22,13 @@ class WfdPeerManager {
 	void reset();
 	void add(WfdPeer & peer);
 
-	void remove(MAC & addr);
+	void remove(const MAC & addr);
 	void remove(WfdPeer & peer);
 
-	WfdPeer * get(MAC & addr);
+	WfdPeer * get(const MAC & addr);
 
-	static std::string hex_of_mac(MAC & addr);
-	static size_t      key_from_mac(MAC & addr);
+	static std::string hex_of_mac(const MAC & addr);
+	static size_t      key_from_mac(const MAC & addr);
 	static bool        parse_obj_path(SView path, MAC & addr);
 };
 
