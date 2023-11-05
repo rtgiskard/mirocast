@@ -81,7 +81,7 @@ static void on_group_started(GVariant * parameters, DbusUtils * dbus) {
 	} else
 		logger->warn("group ifname not found");
 
-	dbus->wpas_p2p_set_WPSVendorExtensions();
+	dbus->wpas_p2p_set_WPSVendorExtension();
 
 	g_variant_unref(v);
 }
@@ -219,6 +219,9 @@ static void on_interface_removed(GVariant * parameters, DbusUtils * dbus) {
 	g_variant_get(parameters, "(&o)", &path);
 
 	logger->trace("interface removed: {}", path);
+
+	if (dbus->GO_path_to_name_map.contains(path))
+		dbus->GO_path_to_name_map.erase(path);
 }
 
 static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,

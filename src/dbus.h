@@ -44,6 +44,8 @@ class DbusUtils {
 	GDBusConnection * bus_session = nullptr;
 	GCancellable *    cancellable = nullptr;
 
+	IEConfig * ie_conf = nullptr;
+
 	guint32 notification_id     = 0;
 	guint32 notification_source = 0;
 
@@ -99,7 +101,7 @@ class DbusUtils {
 	bool wpas_p2p_stop_GO();
 	bool wpas_p2p_flush();
 
-	bool wpas_p2p_set_WPSVendorExtensions();
+	bool wpas_p2p_set_WPSVendorExtension();
 	bool wpas_p2p_remove_all_GO_interfaces();
 
 	bool wpas_notify_pin(SView pin);

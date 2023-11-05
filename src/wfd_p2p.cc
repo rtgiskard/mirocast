@@ -291,12 +291,30 @@ void WfdP2P::dbus_setup_p2p() {
 	// fill the IEConfig from wifi device info
 	auto bssids   = get_active_wifi_bssids();
 	auto macaddrs = get_active_wifi_macaddrs();
+	auto ip_addrs = std::vector<std::string>();
+
+	// select only 1 ip: wifi > eth > p2p
+	std::vector<NMDevice *> devices;
+	if (dev_wifi.size() > 0)
+		devices.push_back((NMDevice *)dev_wifi.front());
+	if (dev_eth.size() > 0)
+		devices.push_back((NMDevice *)dev_eth.front());
+	if (dev_p2p.size() > 0)
+		devices.push_back((NMDevice *)dev_p2p.front());
+
+	if (devices.size() > 0) {
+		auto addrs = get_device_addrs_ip4(devices.front());
+		if (addrs.size() > 0)
+			ip_addrs.push_back(addrs.front());
+	}
 
 	// use the first active wifi connection
 	if (bssids.size() > 0)
 		conf.bssids.push_back(bssids.front());
 	if (macaddrs.size() > 0)
 		conf.macaddrs.push_back(macaddrs.front());
+	if (ip_addrs.size() > 0)
+		conf.addrs.push_back(ip_addrs.front());
 
 	dbus->setup_p2p(conf);
 }
@@ -314,14 +332,6 @@ bool WfdP2P::test() {
 	dbus->test();
 
 	check_and_update_conf();
-	auto ie = WfdIE(&conf);
-
-	std::byte * bytes = nullptr;
-	uint32_t    size  = ie.to_bytes(bytes, true);
-	if (!size) {
-		logger->warn("ie to bytes failed");
-		return false;
-	}
 
 	// update the devices
 	nm_scan_devices();
@@ -329,14 +339,27 @@ bool WfdP2P::test() {
 	auto bssids   = get_active_wifi_bssids();
 	auto macaddrs = get_active_wifi_macaddrs();
 
-	std::vector<const char *> ip4addrs;
+	std::vector<std::string> ip4addrs;
 	for (auto wdev : dev_wifi) {
 		auto new_addrs = get_device_addrs_ip4((NMDevice *)wdev);
 		ip4addrs.insert(ip4addrs.end(), new_addrs.begin(), new_addrs.end());
 	}
 
+	conf.bssids   = bssids;
+	conf.macaddrs = macaddrs;
+	conf.addrs    = ip4addrs;
+
+	auto        ie    = WfdIE(&conf);
+	std::byte * bytes = nullptr;
+	uint32_t    size  = ie.to_bytes(bytes, true);
+
+	auto        attrs  = WPSVendorExtention(&conf);
+	std::byte * bytes2 = nullptr;
+	uint32_t    size2  = attrs.to_bytes(bytes2, true);
+
 	logger->info("--------");
 	logger->info("ie bytes[{}]: {}", size, spdlog::to_hex(bytes, bytes + size));
+	logger->info("VendorEA bytes[{}]: {}", size, spdlog::to_hex(bytes2, bytes2 + size2));
 
 	for (auto dev : dev_p2p)
 		logger->info("wifi p2p device: {}", nm_device_get_iface((NMDevice *)dev));

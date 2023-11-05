@@ -127,21 +127,30 @@ bool DbusUtils::wpas_p2p_setup_GO() {
 	return pass;
 }
 
-bool DbusUtils::wpas_p2p_set_WPSVendorExtensions() {
+bool DbusUtils::wpas_p2p_set_WPSVendorExtension() {
+	logger->debug("set wps vendor extensions");
 
 	// TODO: generate wps vendor extensions
-	guint8 bytes[][20] = {
-		{0x00, 0x01, 0x02, 0x03},
-		{0x01, 0x00, 0x02},
-	};
+	auto attrs = WPSVendorExtention(ie_conf);
 
 	GVariantBuilder builder;
 	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
-	for (auto v : std::span{bytes})
-		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(v, sizeof(v)));
+	for (auto v : attrs.subs) {
+		std::byte * bytes = nullptr;
+		uint32_t    size  = v->to_bytes(bytes);
+		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(bytes, size));
+	}
 
+	auto v_attrs = g_variant_builder_end(&builder);
+
+	// log
+	g_autofree gchar * attrs_str = g_variant_print(v_attrs, true);
+	logger->debug("** WPSVendorExtensions: {}: ", attrs_str);
+
+	// set via dbus
 	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_GROUP, GO_path);
-	proxy_set_property(proxy, "WPSVendorExtensions", g_variant_builder_end(&builder));
+	proxy_set_property(proxy, "WPSVendorExtensions", v_attrs);
+
 	return true;
 }
 
@@ -249,6 +258,8 @@ bool DbusUtils::wpas_is_p2p_capable() {
 bool DbusUtils::wpas_p2p_set_IE(IEConfig & conf) {
 	logger->info("wpas p2p set ie ..");
 	auto proxy = wpas_get_proxy_by_id(WPAS_PROXY_MAIN);
+
+	ie_conf = &conf;
 
 	auto ie = WfdIE(&conf);
 
