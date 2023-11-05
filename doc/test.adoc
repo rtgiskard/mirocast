@@ -17,3 +17,12 @@
 
 	# ffplay a/v
 	ffplay udp://127.0.0.1:7236/wfd1.0/streamid=0
+
+== dbus notification
+
+	# timeout not work for Critical notification
+	gdbus call --session --dest=org.freedesktop.Notifications \
+	   --object-path=/org/freedesktop/Notifications \
+	   --method=org.freedesktop.Notifications.Notify \
+	   "mirocast" 0 "application-rss+xml-symbolic" 'PIN' 'PIN code: <b>12345678</b>' \
+	   '[]' '{"urgency": <2>, "category": <"device">}' 60000000

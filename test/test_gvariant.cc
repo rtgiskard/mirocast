@@ -85,7 +85,6 @@ TEST_CASE("gvariant") {
 		g_variant_unref(v_ay);
 
 		// **** variant dict, use variant in the upper block
-
 		// (a{sv}) read with dict
 
 		auto dict = g_variant_dict_new(vt);
@@ -144,4 +143,52 @@ TEST_CASE("gvariant") {
 
 		g_variant_unref(v);
 	}
+}
+
+TEST_CASE("gv_notify") {
+	auto type = "(susssasa{sv}i)";
+
+	GVariantBuilder params;
+	g_variant_builder_init(&params, G_VARIANT_TYPE(type));
+	g_variant_builder_add(&params, "s", "mirocast");
+	g_variant_builder_add(&params, "u", 0);
+	g_variant_builder_add(&params, "s", "application-rss+xml-symbolic");
+	g_variant_builder_add(&params, "s", "Mirocast PIN:");
+	g_variant_builder_add(&params, "s", "code: <b>12345678</b>");
+
+	g_variant_builder_open(&params, G_VARIANT_TYPE("as"));
+	g_variant_builder_close(&params);
+
+	g_variant_builder_open(&params, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&params, "{sv}", "urgency",
+	                      g_variant_new_byte(0x02)); // Critical, no auto hide
+	g_variant_builder_add(&params, "{sv}", "category", g_variant_new_string("device"));
+	g_variant_builder_close(&params);
+
+	g_variant_builder_add(&params, "i", 0);
+
+	auto v_params = g_variant_builder_end(&params); // end with data on stack, no free
+	m_gv_print(v_params, "params");
+
+	const char * NOTIFY_DBUS_PATH = "/org/freedesktop/Notifications";
+	const char * NOTIFY_DBUS_NAME = "org.freedesktop.Notifications";
+	const char * NOTIFY_DBUS_IF   = "org.freedesktop.Notifications";
+
+	GError * err = nullptr;
+
+	auto bus  = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+	auto vret = g_dbus_connection_call_sync(
+		bus, NOTIFY_DBUS_NAME, NOTIFY_DBUS_PATH, NOTIFY_DBUS_IF, "Notify", v_params,
+		G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, &err);
+	if (err) {
+		std::cout << err->message << std::endl;
+		g_error_free(err);
+	} else {
+		guint32 ret = 0;
+		g_variant_get(vret, "(u)", &ret);
+		g_variant_unref(vret);
+	}
+
+	g_dbus_connection_close_sync(bus, NULL, NULL);
+	g_object_unref(bus);
 }
