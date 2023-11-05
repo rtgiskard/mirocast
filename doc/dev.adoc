@@ -27,3 +27,6 @@
 - dbus variant
 . https://docs.gtk.org/glib/gvariant-format-strings.html
 . https://docs.gtk.org/glib/gvariant-text.html
+
+- misc spec
+. https://specifications.freedesktop.org/notification-spec/notification-spec-latest.html

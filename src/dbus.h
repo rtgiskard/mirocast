@@ -7,7 +7,8 @@
 
 #include "types.h"
 #include "log.h"
-#include "wfd_types.h"
+#include "wfd_ie.h"
+#include "wfd_vea.h"
 #include "wfd_peer.h"
 
 enum WpasProxyID {
@@ -71,8 +72,7 @@ class DbusUtils {
 	std::string get_hostname();
 	bool        run_dhcp_on_interface(SView ifname);
 
-	// ref:
-	// https://specifications.freedesktop.org/notification-spec/notification-spec-latest.html
+	// desktop notifications
 	guint32 notify(SView body, SView summary, SView app_name = "", SView app_icon = "",
 	               guint32 replaces_id = 0, const std::vector<SView> actions = {},
 	               const std::map<SView, GVariant *> hints = {}, gint32 timeout = -1);

@@ -1,9 +1,8 @@
-#include <bit>
 #include <cstring>
 #include <cassert>
 #include <algorithm>
 
-#include "wfd_types.h"
+#include "wfd_ie.h"
 
 template <typename T>
 static void buf_write_BE(std::byte *& ptr, const T & value) {

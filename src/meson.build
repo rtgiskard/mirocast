@@ -8,13 +8,14 @@ src = [
   'dbus.cc',
   'dbus_p2p.cc',
   'dbus_wpas.cc',
+  'wfd_ie.cc',
+  'wfd_vea.cc',
   'wfd_p2p.cc',
   'wfd_peer.cc',
   'wfd_mice.cc',
   'wfd_rtsp.cc',
   'wfd_rtsp_stage.cc',
   'wfd_renderer.cc',
-  'wfd_types.cc',
   ]
 
 # processed on project setup only, update of input will trigger setup

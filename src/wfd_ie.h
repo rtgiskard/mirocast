@@ -1,5 +1,5 @@
-#ifndef INCLUDE_WFD_TYPES_H
-#define INCLUDE_WFD_TYPES_H
+#ifndef INCLUDE_WFD_IE_H
+#define INCLUDE_WFD_IE_H
 
 #include <stdint.h>
 #include <string>
