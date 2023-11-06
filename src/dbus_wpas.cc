@@ -1,5 +1,5 @@
-#include <format>
 #include <regex>
+#include <fmt/core.h>
 #include <spdlog/fmt/bin_to_hex.h>
 
 #include "const.h"
@@ -422,7 +422,7 @@ bool DbusUtils::wpas_p2p_disconnect() {
 
 bool DbusUtils::wpas_notify_pin(SView pin) {
 	auto summary = "Mirocast PIN:";
-	auto body    = std::format("PIN code: <b>{}</b>", pin);
+	auto body    = fmt::format("PIN code: <b>{}</b>", pin);
 
 	std::vector<SView>          actions;
 	std::map<SView, GVariant *> hints = {
@@ -463,7 +463,7 @@ bool DbusUtils::wpas_notify_connected(SView peer) {
 		return false;
 
 	auto summary = "Mirocast:";
-	auto body    = std::format("device connected: {}", peer);
+	auto body    = fmt::format("device connected: {}", peer);
 
 	std::vector<SView>          actions;
 	std::map<SView, GVariant *> hints = {
