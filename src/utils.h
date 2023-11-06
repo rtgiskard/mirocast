@@ -1,6 +1,7 @@
 #ifndef INCLUDE_M_UTILS_H
 #define INCLUDE_M_UTILS_H
 
+#include <bit>
 #include <string>
 #include <cassert>
 
