@@ -23,14 +23,14 @@ bool DbusUtils::init() {
 
 	bus_system = g_bus_get_sync(G_BUS_TYPE_SYSTEM, cancellable, &err);
 	if (err) {
-		logger->error("failed to get system bus: {}", err->message);
+		logger->error("get system bus: {}", err->message);
 		g_error_free(err);
 		return false;
 	}
 
 	bus_session = g_bus_get_sync(G_BUS_TYPE_SESSION, cancellable, &err);
 	if (err) {
-		logger->error("failed to get session bus: {}", err->message);
+		logger->error("get session bus: {}", err->message);
 		g_error_free(err);
 		return false;
 	}
@@ -62,7 +62,7 @@ bool DbusUtils::detach() {
 
 		g_dbus_connection_close_sync(bus, nullptr, &err);
 		if (err) {
-			logger->error("failed to close connection: {}", err->message);
+			logger->error("close connection: {}", err->message);
 			g_error_free(err);
 			err = nullptr;
 		}
@@ -105,7 +105,7 @@ GDBusProxy * DbusUtils::get_proxy(SView dest, SView path, SView interface) {
 		g_dbus_proxy_new_sync(bus_system, G_DBUS_PROXY_FLAGS_NONE, nullptr, dest.data(),
 	                          path.data(), interface.data(), cancellable, &err);
 	if (err) {
-		logger->error("wpas proxy: {}", err->message);
+		logger->error("get proxy: {}", err->message);
 		g_error_free(err);
 		return nullptr;
 	}
@@ -126,7 +126,7 @@ bool DbusUtils::proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * va
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
 
 	if (err) {
-		logger->error("failed to set property {}: {}", prop, err->message);
+		logger->error("set property {}: {}", prop, err->message);
 		g_error_free(err);
 		return false;
 	}
@@ -147,7 +147,7 @@ GVariant * DbusUtils::proxy_get_property(GDBusProxy * proxy, SView prop) {
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
 
 	if (err) {
-		logger->error("failed to get property {}: {}", prop, err->message);
+		logger->error("get property {}: {}", prop, err->message);
 		g_error_free(err);
 	}
 

@@ -8,7 +8,6 @@
 #include "types.h"
 #include "log.h"
 #include "wpas.h"
-#include "wfd_mice.h"
 #include "wfd_ie.h"
 
 constexpr int MAC_SIZE = 6;

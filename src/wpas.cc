@@ -277,7 +277,7 @@ bool WPASupplicant::is_p2p_capable() {
 }
 
 bool WPASupplicant::p2p_set_IE(IEConfig & conf) {
-	logger->info("wpas p2p set ie ..");
+	logger->info("p2p set ie ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_MAIN);
 
 	ie_conf = &conf;
@@ -303,13 +303,13 @@ bool WPASupplicant::p2p_set_IE(IEConfig & conf) {
 }
 
 void WPASupplicant::p2p_reset_IE() {
-	logger->info("wpas p2p reset ie ..");
+	logger->info("p2p reset ie ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_MAIN);
 	dbus->proxy_set_property(proxy, "WFDIEs", m_gv_new_ay((std::byte *){}, 0));
 }
 
 bool WPASupplicant::p2p_set_config(IEConfig & conf) {
-	logger->info("wpas p2p set config ..");
+	logger->info("p2p set config ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
 
 	// NOTE: the dev type, ref: hostapd.conf
@@ -336,7 +336,7 @@ bool WPASupplicant::p2p_set_config(IEConfig & conf) {
 }
 
 bool WPASupplicant::p2p_find(SView mode) {
-	logger->info("wpas p2p find ..");
+	logger->info("> p2p find ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
 
 	GError *   err  = nullptr;
@@ -360,7 +360,7 @@ bool WPASupplicant::p2p_find(SView mode) {
 }
 
 bool WPASupplicant::p2p_listen() {
-	logger->info("wpas p2p listen ..");
+	logger->info("> p2p listen ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
 	bool pass  = true;
 
@@ -386,7 +386,7 @@ bool WPASupplicant::p2p_listen() {
 }
 
 bool WPASupplicant::p2p_connect(SView name) {
-	logger->info("wpas p2p connect ..");
+	logger->info("> p2p connect ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
 	bool pass  = true;
 
@@ -421,7 +421,7 @@ bool WPASupplicant::p2p_connect(SView name) {
 }
 
 bool WPASupplicant::p2p_disconnect() {
-	logger->info("wpas p2p disconnect ..");
+	logger->info("> p2p disconnect ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
 	bool pass  = true;
 
