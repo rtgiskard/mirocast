@@ -1,0 +1,89 @@
+#ifndef INCLUDE_WPAS_H
+#define INCLUDE_WPAS_H
+
+#include <string>
+#include <vector>
+#include <gio/gio.h>
+
+#include "types.h"
+#include "log.h"
+#include "dbus.h"
+
+#include "wfd_ie.h"
+#include "wfd_vea.h"
+#include "wfd_peer.h"
+
+enum WpasProxyID {
+	WPAS_PROXY_MAIN,
+	WPAS_PROXY_BASE,
+	WPAS_PROXY_P2P,
+	WPAS_PROXY_GROUP,
+	WPAS_PROXY_PEER,
+};
+
+inline constexpr SView IFNAME_REGEX_WIFI = "(^wlp.*)|(^wlan.*)";
+inline constexpr SView IFNAME_REGEX_P2P  = "^p2p-((wlp.*)|(wlan.*))-\\d+";
+
+inline const char * WPAS_DBUS_PATH     = "/fi/w1/wpa_supplicant1";
+inline const char * WPAS_DBUS_NAME     = "fi.w1.wpa_supplicant1";
+inline const char * WPAS_DBUS_IF       = "fi.w1.wpa_supplicant1";
+inline const char * WPAS_DBUS_IF_BASE  = "fi.w1.wpa_supplicant1.Interface";
+inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
+inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
+inline const char * WPAS_DBUS_IF_GROUP = "fi.w1.wpa_supplicant1.Group";
+
+class WPASupplicant {
+  public:
+	GCancellable * cancellable = nullptr;
+	DbusUtils *    dbus        = nullptr;
+
+	IEConfig * ie_conf = nullptr;
+
+	WfdPeerManager peer_mgr;
+	guint32        notification_id     = 0;
+	guint32        notification_source = 0;
+
+	std::map<std::string, std::string> GO_path_to_name_map;
+	std::string                        GO_path;
+
+	std::shared_ptr<spdlog::logger> logger;
+
+  public:
+	WPASupplicant();
+	~WPASupplicant();
+
+	bool init();
+	bool detach();
+	bool test();
+
+	bool setup_p2p(IEConfig & conf);
+	void attach_signals();
+
+	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
+	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);
+	std::string  get_ifname(SView path);
+	bool         remove_interface(SView path);
+	bool         is_p2p_capable();
+
+	bool p2p_find(SView mode = "progressive");
+	bool p2p_listen();
+	bool p2p_connect(SView name);
+	bool p2p_disconnect();
+
+	void p2p_reset_IE();
+	bool p2p_set_IE(IEConfig & conf);
+	bool p2p_set_config(IEConfig & conf);
+	bool p2p_setup_GO();
+	bool p2p_stop_GO();
+	bool p2p_flush();
+
+	bool p2p_set_WPSVendorExtension();
+	bool p2p_remove_all_GO_interfaces();
+	bool run_dhcp_on_interface(SView ifname);
+
+	bool notify_pin(SView pin);
+	bool notify_closed(SView peer);
+	bool notify_connected(SView peer);
+};
+
+#endif

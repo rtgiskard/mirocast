@@ -1,6 +1,3 @@
-#include <regex>
-#include <spdlog/fmt/bin_to_hex.h>
-
 #include "utils.h"
 #include "dbus.h"
 
@@ -9,15 +6,12 @@ DbusUtils::DbusUtils() {
 	logger = spdlog::default_logger()->clone("dbus");
 }
 
-DbusUtils::~DbusUtils() {
-	if (bus_system)
-		detach();
-}
+DbusUtils::~DbusUtils() { detach(); }
 
 bool DbusUtils::init() {
 	logger->debug("init ..");
 
-	if (bus_system) {
+	if (bus_system || bus_session) {
 		logger->warn("already init");
 		return false;
 	}
@@ -46,32 +40,8 @@ bool DbusUtils::init() {
 	return true;
 }
 
-bool DbusUtils::setup_p2p(IEConfig & conf) {
-	logger->info("setup p2p ..");
-
-	// scan
-	wpas_p2p_find();
-
-	// config setup
-	wpas_p2p_set_IE(conf);
-	wpas_p2p_set_config(conf);
-
-	// extended listen
-	wpas_p2p_listen();
-
-	// attach wpas related signals
-	attach_wpas_signals();
-
-	return true;
-}
-
 bool DbusUtils::detach() {
-	if (!bus_system)
-		return true;
-
 	logger->debug("detach ..");
-
-	peer_mgr.reset();
 
 	if (cancellable) {
 		if (!g_cancellable_is_cancelled(cancellable))
@@ -81,15 +51,16 @@ bool DbusUtils::detach() {
 		cancellable = nullptr;
 	}
 
-	wpas_p2p_stop_GO();
-
 	// NOTE: dbus proxy should not be freed manually:
 	// . malloc_consolidate(): invalid chunk size
 	// . corrupted size vs. prev_size in fastbins
 
 	GError * err = nullptr;
 	for (auto bus : std::vector{bus_system, bus_session}) {
-		g_dbus_connection_close_sync(bus, NULL, &err);
+		if (!bus)
+			continue;
+
+		g_dbus_connection_close_sync(bus, nullptr, &err);
 		if (err) {
 			logger->error("failed to close connection: {}", err->message);
 			g_error_free(err);
@@ -115,7 +86,7 @@ GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member
 
 	vret = g_dbus_connection_call_sync(bus, dest.data(), path.data(), interface.data(),
 	                                   member.data(), params, G_VARIANT_TYPE(rtype.data()),
-	                                   G_DBUS_CALL_FLAGS_NONE, DBUS_CALL_TIMEOUT_MS,
+	                                   G_DBUS_CALL_FLAGS_NONE, TIMEOUT_DBUS_CALL_MS,
 	                                   cancellable, &err);
 
 	if (err) {
@@ -124,6 +95,24 @@ GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member
 	}
 
 	return vret;
+}
+
+GDBusProxy * DbusUtils::get_proxy(SView dest, SView path, SView interface) {
+	assert(bus_system);
+	GError * err = nullptr;
+
+	auto proxy =
+		g_dbus_proxy_new_sync(bus_system, G_DBUS_PROXY_FLAGS_NONE, nullptr, dest.data(),
+	                          path.data(), interface.data(), cancellable, &err);
+	if (err) {
+		logger->error("wpas proxy: {}", err->message);
+		g_error_free(err);
+		return nullptr;
+	}
+
+	g_dbus_proxy_set_default_timeout(proxy, TIMEOUT_DBUS_CALL_MS);
+
+	return proxy;
 }
 
 bool DbusUtils::proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * value) {
@@ -243,25 +232,5 @@ bool DbusUtils::notify_close(guint32 id) {
 		return false;
 	}
 	g_variant_unref(vret);
-	return true;
-}
-
-bool DbusUtils::run_dhcp_on_interface(SView ifname) {
-	logger->info("run dhcp server on: {}", ifname);
-	// TODO: run dhcp server
-	return true;
-}
-
-bool DbusUtils::test() {
-	auto base_opath = wpas_get_obj_path();
-	auto ifname     = wpas_get_ifname(base_opath);
-
-	logger->info("--------");
-	logger->info("wifi capability: {}", wpas_is_p2p_capable());
-	logger->info("wifi object path: {}", base_opath);
-	logger->info("wifi interface name: {}", ifname);
-	logger->info("hostname: {}", get_hostname());
-	logger->info("--------");
-
 	return true;
 }
