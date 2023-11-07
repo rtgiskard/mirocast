@@ -59,9 +59,9 @@ P2PAttr * P2PAttr::new_hostname(SView hostname) {
 	return el;
 }
 
-P2PAttr * P2PAttr::new_bssid(std::byte * mac) {
+P2PAttr * P2PAttr::new_bssid(const MAC & mac) {
 	auto el = new P2PAttr(0x2003, 0x0006);
-	std::memcpy(el->body, mac, 6);
+	std::memcpy(el->body, mac.begin(), sizeof(MAC));
 	return el;
 }
 

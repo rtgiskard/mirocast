@@ -71,15 +71,15 @@ WfdSubElement * WfdSubElement::new_device_info_r2() {
 	return el;
 }
 
-WfdSubElement * WfdSubElement::new_associated_bssid(std::byte * mac) {
+WfdSubElement * WfdSubElement::new_associated_bssid(const MAC & mac) {
 	auto el = new WfdSubElement(0x01, 0x0006);
-	std::memcpy(el->body, mac, 6);
+	std::memcpy(el->body, mac.begin(), sizeof(MAC));
 	return el;
 }
 
-WfdSubElement * WfdSubElement::new_alternative_macaddr(std::byte * mac) {
+WfdSubElement * WfdSubElement::new_alternative_macaddr(const MAC & mac) {
 	auto el = new WfdSubElement(0x0a, 0x0006);
-	std::memcpy(el->body, mac, 6);
+	std::memcpy(el->body, mac.begin(), sizeof(MAC));
 	return el;
 }
 
@@ -93,8 +93,8 @@ WfdSubElement * WfdSubElement::new_coupled_sink_status(CoupledState state) {
 	};
 
 	std::byte * ptr = el->body;
-	buf_write_BE(ptr, info); // copy coupled sink status
-	std::memset(ptr, 0, 6);  // empty mac addr: available for coupling
+	buf_write_BE(ptr, info);          // copy coupled sink status
+	std::memset(ptr, 0, sizeof(MAC)); // empty mac addr: available for coupling
 
 	return el;
 }

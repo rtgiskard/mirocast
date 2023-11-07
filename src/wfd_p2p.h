@@ -4,13 +4,11 @@
 #include <string>
 #include <NetworkManager.h>
 
-#include "config.h"
 #include "types.h"
 #include "log.h"
+#include "config.h"
 #include "wpas.h"
 #include "wfd_ie.h"
-
-constexpr int MAC_SIZE = 6;
 
 enum WfdP2PState {
 	WFD_P2P_NULL,
@@ -53,8 +51,8 @@ class WfdP2P {
 	bool disconnect();
 	bool stop();
 
-	bool check_and_update_conf();
-	bool check_wifi_devices();
+	bool conf_sync_from_scan();
+	bool nm_wifi_p2p_yes();
 
 	void wpas_setup_p2p();
 
@@ -64,8 +62,8 @@ class WfdP2P {
 	bool nm_enable_dhcp_on_device(NMDevice * device);
 
 	// the returned mac bytes need to be freed manually
-	std::vector<std::byte *> get_active_wifi_bssids();
-	std::vector<std::byte *> get_active_wifi_macaddrs();
+	std::vector<MAC> get_active_wifi_bssids();
+	std::vector<MAC> get_active_wifi_macaddrs();
 
 	// internal reference of libnm, no need to free
 	std::vector<const char *> get_device_addrs_ip4(NMDevice * dev);

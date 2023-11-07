@@ -15,7 +15,7 @@ TEST_CASE("wfd_peer") {
 	WfdPeer peer1 = {"peer 1", MAC_SAMPLE};
 
 	// mac addr with different address
-	CHECK((void *)peer0.addr != (void *)peer1.addr);
+	CHECK(peer0.addr.begin() != peer1.addr.begin());
 
 	mgr.add(peer0);
 	mgr.add(peer1);
@@ -36,7 +36,7 @@ TEST_CASE("wfd_peer") {
 	mgr.parse_obj_path(path, tmp);
 
 	// check parsed value by memcmp
-	CHECK(std::memcmp(tmp, addr, sizeof(MAC)) == 0);
+	CHECK(std::memcmp(tmp.begin(), addr.begin(), sizeof(MAC)) == 0);
 	// check parsed value by key from mac
 	CHECK(mgr.key_from_mac(tmp) == mgr.key_from_mac(addr));
 	// check hex from converted mac

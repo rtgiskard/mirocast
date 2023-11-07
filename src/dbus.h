@@ -12,10 +12,10 @@ inline const char * NOTIFY_DBUS_PATH = "/org/freedesktop/Notifications";
 inline const char * NOTIFY_DBUS_NAME = "org.freedesktop.Notifications";
 inline const char * NOTIFY_DBUS_IF   = "org.freedesktop.Notifications";
 
-const uint TIMEOUT_NOTIFY_PIN_MS = 60 * 1000; // ms
-const uint TIMEOUT_NOTIFY_MSG_MS = 5 * 1000;  // ms
+const unsigned int TIMEOUT_NOTIFY_PIN_MS = 60 * 1000; // ms
+const unsigned int TIMEOUT_NOTIFY_MSG_MS = 5 * 1000;  // ms
 
-const uint TIMEOUT_DBUS_CALL_MS = 4 * 1000; // ms
+const unsigned int TIMEOUT_DBUS_CALL_MS = 4 * 1000; // ms
 
 class DbusUtils {
   private:

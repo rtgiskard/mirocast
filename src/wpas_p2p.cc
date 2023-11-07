@@ -170,7 +170,7 @@ static void on_invitation(GVariant * parameters, WPASupplicant * wpas) {
 	auto   p = (guint8 *)g_variant_get_fixed_array(v_ay, &n, 1);
 
 	MAC mac;
-	memcpy(mac, p, sizeof(MAC));
+	memcpy(mac.begin(), p, sizeof(MAC));
 	logger->info("invitation from: {}", wpas->peer_mgr.hex_of_mac(mac));
 
 	g_variant_unref(v);

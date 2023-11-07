@@ -33,7 +33,7 @@ class P2PAttr {
 
 	static P2PAttr * new_capability(const IEConfig * conf);
 	static P2PAttr * new_hostname(SView hostname);
-	static P2PAttr * new_bssid(std::byte * mac);
+	static P2PAttr * new_bssid(const MAC & mac);
 	static P2PAttr * new_conn_preference();
 	static P2PAttr * new_ip_addr(SView addr);
 };

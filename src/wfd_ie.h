@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "types.h"
+
 enum CoupledState {
 	CS_NONE     = 0b00,
 	CS_COUPLED  = 0b01,
@@ -18,8 +20,8 @@ struct IEConfig {
 	int          throughput;
 	CoupledState cp_state;
 
-	std::vector<std::byte *> bssids;   // ap/go bssid
-	std::vector<std::byte *> macaddrs; // wifi macaddr (which connect to an ap)
+	std::vector<MAC>         bssids;   // ap/go bssid
+	std::vector<MAC>         macaddrs; // wifi macaddr (which connect to an ap)
 	std::vector<std::string> addrs;    // ip addrs
 };
 
@@ -77,8 +79,8 @@ class WfdSubElement {
 
 	static WfdSubElement * new_device_info(const IEConfig * conf);
 	static WfdSubElement * new_device_info_r2();
-	static WfdSubElement * new_associated_bssid(std::byte * mac);
-	static WfdSubElement * new_alternative_macaddr(std::byte * mac);
+	static WfdSubElement * new_associated_bssid(const MAC & mac);
+	static WfdSubElement * new_alternative_macaddr(const MAC & mac);
 	static WfdSubElement * new_coupled_sink_status(CoupledState state);
 	static WfdSubElement * new_ext_caps();
 };

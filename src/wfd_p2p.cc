@@ -17,12 +17,6 @@ WfdP2P::~WfdP2P() {
 		cancellable = nullptr;
 	}
 
-	// free the scanned mac addrs
-	for (auto mac : conf.bssids)
-		delete[] mac;
-	for (auto mac : conf.macaddrs)
-		delete[] mac;
-
 	if (wloop)
 		g_object_unref(wloop);
 
@@ -154,7 +148,7 @@ bool WfdP2P::start() {
 		return false;
 	}
 
-	if (!check_and_update_conf()) {
+	if (!conf_sync_from_scan()) {
 		logger->warn("failed to check and update p2p dev config");
 		return false;
 	}
@@ -179,7 +173,7 @@ bool WfdP2P::stop() {
 	return true;
 }
 
-bool WfdP2P::check_wifi_devices() {
+bool WfdP2P::nm_wifi_p2p_yes() {
 	bool p2p_yes = false;
 
 	for (auto wdev : dev_wifi) {
@@ -229,16 +223,15 @@ bool WfdP2P::check_wifi_devices() {
 	return false;
 }
 
-std::vector<std::byte *> WfdP2P::get_active_wifi_bssids() {
-	// TODO: the ap macs for MICE
-	std::vector<std::byte *> bssids;
+std::vector<MAC> WfdP2P::get_active_wifi_bssids() {
+	std::vector<MAC> bssids;
 
 	for (auto wdev : dev_wifi) {
 		auto ap = nm_device_wifi_get_active_access_point(wdev);
 		if (ap) {
 			auto bssid = nm_access_point_get_bssid(ap);
-			auto buf   = new std::byte[MAC_SIZE];
-			nm_utils_hwaddr_aton(bssid, buf, MAC_SIZE);
+			MAC  buf;
+			nm_utils_hwaddr_aton(bssid, buf.begin(), sizeof(MAC));
 			bssids.push_back(buf);
 		}
 	}
@@ -246,16 +239,15 @@ std::vector<std::byte *> WfdP2P::get_active_wifi_bssids() {
 	return bssids;
 }
 
-std::vector<std::byte *> WfdP2P::get_active_wifi_macaddrs() {
-	// TODO: alternative local wifi macs
-	std::vector<std::byte *> macaddrs;
+std::vector<MAC> WfdP2P::get_active_wifi_macaddrs() {
+	std::vector<MAC> macaddrs;
 
 	for (auto wdev : dev_wifi) {
 		auto aconn = nm_device_get_active_connection((NMDevice *)wdev);
 		if (aconn) {
 			auto mac = nm_device_get_hw_address((NMDevice *)wdev);
-			auto buf = new std::byte[MAC_SIZE];
-			nm_utils_hwaddr_aton(mac, buf, MAC_SIZE);
+			MAC  buf;
+			nm_utils_hwaddr_aton(mac, buf.begin(), sizeof(MAC));
 			macaddrs.push_back(buf);
 		}
 	}
@@ -283,7 +275,7 @@ void WfdP2P::nm_setup_p2p() {
 	// no full support for p2p with NM at the time
 
 	// check p2p support with NM, log some wifi info
-	if (!check_wifi_devices())
+	if (!nm_wifi_p2p_yes())
 		return;
 }
 
@@ -326,7 +318,7 @@ void WfdP2P::wpas_setup_p2p() {
 	wpas->setup_p2p(conf);
 }
 
-bool WfdP2P::check_and_update_conf() {
+bool WfdP2P::conf_sync_from_scan() {
 	// TODO: p2p scan and update config info
 	conf.throughput = 1000;
 	conf.cp_state   = CS_NONE;
@@ -338,11 +330,12 @@ bool WfdP2P::test() {
 	// run wpas test
 	wpas->test();
 
-	check_and_update_conf();
+	conf_sync_from_scan();
 
 	// update the devices
 	nm_scan_devices();
 
+	// scan wifi info
 	auto bssids   = get_active_wifi_bssids();
 	auto macaddrs = get_active_wifi_macaddrs();
 
@@ -366,21 +359,19 @@ bool WfdP2P::test() {
 
 	logger->info("--------");
 	logger->info("ie bytes[{}]: {}", size, spdlog::to_hex(bytes, bytes + size));
-	logger->info("VendorEA bytes[{}]: {}", size, spdlog::to_hex(bytes2, bytes2 + size2));
+	logger->info("VendorEA bytes[{}]: {}", size2, spdlog::to_hex(bytes2, bytes2 + size2));
 
 	for (auto dev : dev_p2p)
 		logger->info("wifi p2p device: {}", nm_device_get_iface((NMDevice *)dev));
 
 	// convert, log and free
 	for (auto bytes : bssids) {
-		g_autofree char * mac = nm_utils_hwaddr_ntoa(bytes, MAC_SIZE);
+		g_autofree char * mac = nm_utils_hwaddr_ntoa(bytes.begin(), sizeof(MAC));
 		logger->info("bssid: {}", mac);
-		delete[] bytes;
 	}
 	for (auto bytes : macaddrs) {
-		g_autofree char * mac = nm_utils_hwaddr_ntoa(bytes, MAC_SIZE);
+		g_autofree char * mac = nm_utils_hwaddr_ntoa(bytes.begin(), sizeof(MAC));
 		logger->info("mac: {}", mac);
-		delete[] bytes;
 	}
 	for (auto addr : ip4addrs) {
 		logger->info("addr: {}", addr);
@@ -389,6 +380,8 @@ bool WfdP2P::test() {
 
 	if (bytes)
 		delete[] bytes;
+	if (bytes2)
+		delete[] bytes2;
 
 	return true;
 }

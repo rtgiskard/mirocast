@@ -2,8 +2,9 @@
 #define INCLUDE_TYPES_H
 
 #include <string_view>
+#include <array>
 
 using SView = std::string_view;
-using MAC   = unsigned char[6];
+using MAC   = std::array<unsigned char, 6>;
 
 #endif
