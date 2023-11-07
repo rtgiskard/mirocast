@@ -30,7 +30,7 @@ WPASupplicant::~WPASupplicant() {
 		cancellable = nullptr;
 	}
 
-	delete dbus;
+	delete dbus; // with auto detach
 }
 
 bool WPASupplicant::test() {

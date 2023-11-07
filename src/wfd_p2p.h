@@ -7,7 +7,7 @@
 #include "config.h"
 #include "types.h"
 #include "log.h"
-#include "dbus.h"
+#include "wpas.h"
 #include "wfd_mice.h"
 #include "wfd_ie.h"
 
@@ -23,21 +23,21 @@ class WfdP2P {
   public:
 	std::shared_ptr<spdlog::logger> logger;
 
-	NMClient *  nm_cli = nullptr;
-	DbusUtils * dbus   = nullptr;
-
-	// for nm_client_new_async()
-	GCancellable * cancellable = nullptr;
-	GMainLoop *    wloop       = nullptr;
+	WPASupplicant * wpas   = nullptr;
+	NMClient *      nm_cli = nullptr;
 
 	WfdP2PState state;
 
   private:
-	IEConfig conf;
+	// for nm_client_new_async()
+	GCancellable * cancellable = nullptr;
+	GMainLoop *    wloop       = nullptr;
 
 	std::vector<NMDeviceWifi *>     dev_wifi;
 	std::vector<NMDeviceWifiP2P *>  dev_p2p;
 	std::vector<NMDeviceEthernet *> dev_eth;
+
+	IEConfig conf;
 
   public:
 	WfdP2P();
@@ -57,7 +57,7 @@ class WfdP2P {
 	bool check_and_update_conf();
 	bool check_wifi_devices();
 
-	void dbus_setup_p2p();
+	void wpas_setup_p2p();
 
 	void nm_setup_p2p();
 	void nm_scan_devices();

@@ -52,8 +52,6 @@ class WPASupplicant {
 	WPASupplicant();
 	~WPASupplicant();
 
-	bool init();
-	bool detach();
 	bool test();
 
 	bool setup_p2p(IEConfig & conf);

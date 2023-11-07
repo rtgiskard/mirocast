@@ -5,7 +5,6 @@
 WfdP2P::WfdP2P() {
 	logger = spdlog::default_logger()->clone("wfd_p2p");
 
-	dbus  = new DbusUtils();
 	state = WFD_P2P_NULL;
 }
 
@@ -27,8 +26,8 @@ WfdP2P::~WfdP2P() {
 	if (wloop)
 		g_object_unref(wloop);
 
-	if (dbus)
-		delete dbus;
+	if (wpas)
+		delete wpas;
 }
 
 void WfdP2P::load_settings(const ServiceSettings * settings) {
@@ -39,8 +38,6 @@ void WfdP2P::load_settings(const ServiceSettings * settings) {
 
 bool WfdP2P::init(const ServiceSettings * settings) {
 	logger->debug("init ..");
-
-	dbus->init();
 
 	// update conf with the service settings
 	load_settings(settings);
@@ -90,6 +87,10 @@ bool WfdP2P::init(const ServiceSettings * settings) {
 	g_main_loop_unref(wloop);
 	wloop = nullptr;
 
+	// setup wpas after nm client
+	if (!wpas)
+		wpas = new WPASupplicant();
+
 	return true;
 }
 
@@ -127,12 +128,12 @@ void WfdP2P::nm_scan_devices() {
 }
 
 bool WfdP2P::scan() {
-	dbus->wpas_p2p_find();
+	wpas->p2p_find();
 	return true;
 }
 
 bool WfdP2P::connect(SView name) {
-	if (state == WFD_P2P_READY && dbus->wpas_p2p_connect(name)) {
+	if (state == WFD_P2P_READY && wpas->p2p_connect(name)) {
 		state = WFD_P2P_CONNECTED;
 		return true;
 	}
@@ -140,11 +141,16 @@ bool WfdP2P::connect(SView name) {
 	return false;
 }
 
-bool WfdP2P::disconnect() { return dbus->wpas_p2p_disconnect(); }
+bool WfdP2P::disconnect() { return wpas->p2p_disconnect(); }
 
 bool WfdP2P::start() {
 	if (state != WFD_P2P_READY) {
 		logger->warn("state not ready");
+		return false;
+	}
+
+	if (!nm_client_wireless_get_enabled(nm_cli)) {
+		logger->warn("wireless not enabled");
 		return false;
 	}
 
@@ -153,8 +159,12 @@ bool WfdP2P::start() {
 		return false;
 	}
 
-	nm_setup_p2p();
-	dbus_setup_p2p();
+	// scan to get a fresh device list
+	nm_scan_devices();
+
+	// TODO: setup wifi p2p with NM or wpas
+	nm_setup_p2p();   // this only log info at the time
+	wpas_setup_p2p(); // do the real jobs
 
 	return true;
 }
@@ -164,8 +174,7 @@ bool WfdP2P::stop() {
 		disconnect();
 
 	// TODO: reset IE: check proxy first
-	dbus->wpas_p2p_reset_IE();
-	dbus->detach();
+	wpas->p2p_reset_IE();
 
 	return true;
 }
@@ -270,20 +279,18 @@ std::vector<const char *> WfdP2P::get_device_addrs_ip4(NMDevice * dev) {
 }
 
 void WfdP2P::nm_setup_p2p() {
+	// TODO: setup p2p with networkmanager
+	// no full support for p2p with NM at the time
 
-	if (!nm_client_wireless_get_enabled(nm_cli)) {
-		logger->warn("wireless not enabled");
-	}
-
-	nm_scan_devices();
-
-	check_wifi_devices();
+	// check p2p support with NM, log some wifi info
+	if (!check_wifi_devices())
+		return;
 }
 
-void WfdP2P::dbus_setup_p2p() {
+void WfdP2P::wpas_setup_p2p() {
 
 	// check p2p capability
-	if (!dbus->wpas_is_p2p_capable()) {
+	if (!wpas->is_p2p_capable()) {
 		logger->warn("p2p capability not found!");
 		return;
 	}
@@ -316,7 +323,7 @@ void WfdP2P::dbus_setup_p2p() {
 	if (ip_addrs.size() > 0)
 		conf.addrs.push_back(ip_addrs.front());
 
-	dbus->setup_p2p(conf);
+	wpas->setup_p2p(conf);
 }
 
 bool WfdP2P::check_and_update_conf() {
@@ -328,8 +335,8 @@ bool WfdP2P::check_and_update_conf() {
 }
 
 bool WfdP2P::test() {
-	// run dbus test first
-	dbus->test();
+	// run wpas test
+	wpas->test();
 
 	check_and_update_conf();
 
