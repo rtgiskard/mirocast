@@ -15,10 +15,12 @@
 // init_spdlog set default to async logger with multi sink (stdout, rotating_file)
 bool init_log(const LogSettings & setting) {
 	try {
+		auto log_dir = setting.dir.size() > 0 ? setting.dir : "./logs";
+
 		// use multi sink: stdout, rotating_file
 		auto stdout_sink   = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
 		auto rotating_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
-			fmt::format("{}/{}.log", setting.dir, setting.name), setting.rotate_size,
+			fmt::format("{}/{}.log", log_dir, setting.name), setting.rotate_size,
 			setting.rotate_count, false);
 
 		spdlog::sinks_init_list sink_list = {stdout_sink, rotating_sink};
