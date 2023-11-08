@@ -72,14 +72,11 @@ int MrService::run() {
 int MrService::test() {
 	logger->debug(">> test ..");
 
-	// prepare
-	if (wfd_p2p)
-		wfd_p2p->start();
-
 	// test
 	if (mdns)
 		mdns->test();
-	if (wfd_p2p)
+
+	if (wfd_p2p && wfd_p2p->start())
 		wfd_p2p->test();
 
 	// the timeout callback handler
