@@ -190,6 +190,11 @@ bool WPASupplicant::p2p_set_WPSVendorExtension() {
 }
 
 bool WPASupplicant::p2p_stop_GO() {
+	if (!is_wifi_present()) {
+		logger->warn("wifi not present");
+		return false;
+	}
+
 	// TODO: find a way to remove the unused GO interface
 	p2p_flush();
 	p2p_remove_all_GO_interfaces();
@@ -263,6 +268,11 @@ bool WPASupplicant::remove_interface(SView path) {
 	m_gv_free(vret);
 
 	return true;
+}
+
+bool WPASupplicant::is_wifi_present() {
+	auto path = get_obj_path();
+	return path.size() > 0;
 }
 
 bool WPASupplicant::is_p2p_capable() {

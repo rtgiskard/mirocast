@@ -63,6 +63,7 @@ class WPASupplicant {
 	std::string  get_ifname(SView path);
 	bool         remove_interface(SView path);
 	bool         is_p2p_capable();
+	bool         is_wifi_present();
 
 	bool p2p_find(SView mode = "progressive");
 	bool p2p_listen();
