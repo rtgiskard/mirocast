@@ -47,8 +47,7 @@ P2PAttr * P2PAttr::new_capability(const IEConfig * conf) {
 		.mice = 0b1,   // mice support
 	};
 
-	std::byte * ptr = el->body;
-	buf_write_BE(ptr, *(uint8_t *)&info);
+	memcpy(el->body, &info, sizeof(info));
 
 	return el;
 }
@@ -66,10 +65,8 @@ P2PAttr * P2PAttr::new_bssid(const MAC & mac) {
 }
 
 P2PAttr * P2PAttr::new_conn_preference() {
-	auto el = new P2PAttr(0x2004, 0x0004);
-
-	std::byte * ptr = el->body;
-	buf_write_BE(ptr, (uint8_t)0x0102);
+	auto el     = new P2PAttr(0x2004, 0x0004);
+	el->body[0] = std::byte(0x12);
 	return el;
 }
 
@@ -133,7 +130,7 @@ uint32_t WPSVendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 
 	// move oui to the first 3 bytes, and offset cursor
 	memcpy(ptr, oui.cbegin(), oui.size());
-	ptr += wscvea.size();
+	ptr += oui.size();
 
 	for (auto el : subs) {
 		// write in place to ptr
