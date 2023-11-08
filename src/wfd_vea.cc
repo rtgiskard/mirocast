@@ -84,15 +84,14 @@ P2PAttr * P2PAttr::new_ip_addr(SView addr) {
 WPSVendorExtention::WPSVendorExtention(const IEConfig * conf) {
 
 	wscvea = 0x1049;   // it's a WSC vendor extension
-	len    = 4;        // calc: 4 + sum_len(subs)
 	oui    = 0x000137; // Wi-Fi Protected Setup (WPS) OUI
+	len    = 4 + 3;    // calc: 4 + 3(oui) + sum_len(subs)
 
 	if (conf) {
 		subs.push_back(P2PAttr::new_capability(conf));
 		subs.push_back(P2PAttr::new_hostname(conf->name));
 		subs.push_back(P2PAttr::new_conn_preference());
 
-		// TDLS related, not ready at the time
 		if (conf->bssids.size() > 0)
 			subs.push_back(P2PAttr::new_bssid(conf->bssids.front()));
 
@@ -116,7 +115,7 @@ uint32_t WPSVendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 	// pass nullptr to malloc new bytes
 
 	uint32_t size = only_subs ? (len - 4) : nbytes();
-	assert(size > 0);
+	assert(size > 3);
 
 	if (!buf) {
 		buf = new std::byte[size];
@@ -129,11 +128,11 @@ uint32_t WPSVendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 	if (!only_subs) {
 		buf_write_BE<uint16_t>(ptr, wscvea);
 		buf_write_BE<uint16_t>(ptr, len);
-
-		// move oui to the first 3 bytes, and offset cursor
-		buf_write_BE<uint32_t>(ptr, oui << 8);
-		ptr--;
 	}
+
+	// move oui to the first 3 bytes, and offset cursor
+	buf_write_BE<uint32_t>(ptr, oui << 8);
+	ptr--;
 
 	for (auto el : subs) {
 		// write in place to ptr
