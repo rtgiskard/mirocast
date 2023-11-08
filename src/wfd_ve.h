@@ -8,11 +8,11 @@
 #include "wfd_ie.h"
 
 struct CapabilityInfo {
-	uint8_t rsvd : 2; // reserved
-	uint8_t pin  : 1; // pin support
-	uint8_t ver  : 3; // version
-	uint8_t enc  : 1; // stream encryption
 	uint8_t mice : 1; // mice support
+	uint8_t enc  : 1; // stream encryption
+	uint8_t ver  : 3; // version
+	uint8_t pin  : 1; // pin support
+	uint8_t rsvd : 2; // reserved
 };
 
 class P2PAttr {

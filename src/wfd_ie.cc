@@ -54,7 +54,7 @@ WfdSubElement * WfdSubElement::new_device_info(const IEConfig * conf) {
 	};
 
 	std::byte * ptr = el->body;
-	buf_write_BE(ptr, *(uint16_t *)&info);         // fill the device info field
+	buf_write_BE(ptr, info);                       // fill the device info field
 	buf_write_BE<uint16_t>(ptr, 0);                // this is sink, not the source
 	buf_write_BE<uint16_t>(ptr, conf->throughput); // throughput: 1000 Mbps
 

@@ -46,13 +46,14 @@ P2PAttr * P2PAttr::new_capability(const IEConfig * conf) {
 	assert(el);
 
 	auto info = CapabilityInfo{
-		.pin  = 0b1,   // pin support
-		.ver  = 0b001, // mice protocol
-		.enc  = 0b1,   // must be 1 for pin = 1
 		.mice = 0b1,   // mice support
+		.enc  = 0b1,   // must be 1 for pin = 1
+		.ver  = 0b001, // mice protocol
+		.pin  = 0b1,   // pin support
 	};
 
-	memcpy(el->body, &info, sizeof(info));
+	auto ptr = el->body;
+	buf_write_BE(ptr, info);
 
 	return el;
 }
