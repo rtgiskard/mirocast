@@ -3,7 +3,7 @@
 #include <algorithm>
 
 #include "utils.h"
-#include "wfd_vea.h"
+#include "wfd_ve.h"
 
 P2PAttr::P2PAttr(uint id, uint len) : id(id), len(len) {
 	if (len > 0) {

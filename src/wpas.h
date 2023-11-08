@@ -10,7 +10,7 @@
 #include "dbus.h"
 
 #include "wfd_ie.h"
-#include "wfd_vea.h"
+#include "wfd_ve.h"
 #include "wfd_peer.h"
 
 enum WpasProxyID {

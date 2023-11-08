@@ -9,7 +9,7 @@ src = [
   'wpas.cc',
   'wpas_p2p.cc',
   'wfd_ie.cc',
-  'wfd_vea.cc',
+  'wfd_ve.cc',
   'wfd_p2p.cc',
   'wfd_peer.cc',
   'wfd_mice.cc',

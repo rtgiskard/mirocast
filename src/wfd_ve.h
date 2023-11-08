@@ -1,5 +1,5 @@
-#ifndef INCLUDE_WFD_VEA_H
-#define INCLUDE_WFD_VEA_H
+#ifndef INCLUDE_WFD_VE_H
+#define INCLUDE_WFD_VE_H
 
 #include <stdint.h>
 #include <vector>
