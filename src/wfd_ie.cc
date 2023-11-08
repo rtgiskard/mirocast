@@ -119,10 +119,10 @@ WfdSubElement * WfdSubElement::new_ext_caps() {
 
 WfdIE::WfdIE(const IEConfig * conf) {
 
-	id       = 0xdd;     // IEEE 802.11 vendor specific usage
-	len      = 4;        // calc: 4 + sum_len(subs)
-	oui      = 0x506f9a; // Wi-Fi Alliance Specific OUI
-	oui_type = 0x0a;     // WFD IE version, WFD v1.0
+	id       = 0xdd;                         // IEEE 802.11 vendor specific usage
+	len      = 4;                            // calc: 4 + sum_len(subs)
+	oui      = make_bytes(0x50, 0x6f, 0x9a); // Wi-Fi Alliance Specific OUI
+	oui_type = 0x0a;                         // WFD IE version, WFD v1.0
 
 	if (conf) {
 		subs.push_back(WfdSubElement::new_device_info(conf));
@@ -168,12 +168,10 @@ uint32_t WfdIE::to_bytes(std::byte *& buf, bool only_subs) {
 		buf_write_BE<uint8_t>(ptr, id);
 		buf_write_BE<uint8_t>(ptr, len);
 
-		// NOTE: for little endian, oui_type byte should be after oui bytes,
-		// so move oui_type to the higher part of uin32_t:
-		// . 0x78 << 24 | 0x123456 == 0x78123456 -> 56 34 12 78 (o)
-		// . 0x123456 << 8 | 0x78 == 0x12345678 -> 78 56 34 12 (x)
-		// now that there is conversion, just treat it as big-endian
-		buf_write_BE<uint32_t>(ptr, (oui << 8) | oui_type);
+		memcpy(ptr, oui.cbegin(), oui.size());
+		ptr += oui.size();
+
+		*ptr++ = std::byte(oui_type);
 	}
 
 	for (auto el : subs) {

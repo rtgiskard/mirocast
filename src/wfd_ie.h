@@ -87,10 +87,10 @@ class WfdSubElement {
 
 class WfdIE {
   private:
-	uint8_t  id       : 8;  // 0xdd: IEEE 802.11 vendor specific usage
-	uint8_t  len      : 8;  // calc: 4 + sum_len(subs)
-	uint32_t oui      : 24; // 0x506f9a: Wi-Fi Alliance Specific OUI
-	uint8_t  oui_type : 8;  // 0x0a: WFD IE version, Wi-Fi Alliance WFD v1.0
+	uint8_t                  id;       // 0xdd: IEEE 802.11 vendor specific usage
+	uint8_t                  len;      // calc: 4 + sum_len(subs)
+	std::array<std::byte, 3> oui;      // 0x506f9a: Wi-Fi Alliance Specific OUI
+	uint8_t                  oui_type; // 0x0a: WFD IE version, Wi-Fi Alliance WFD v1.0
 
 	std::vector<WfdSubElement *> subs;
 
