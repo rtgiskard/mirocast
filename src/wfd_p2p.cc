@@ -349,17 +349,20 @@ bool WfdP2P::test() {
 	conf.macaddrs = macaddrs;
 	conf.addrs    = ip4addrs;
 
-	auto        ie    = WfdIE(&conf);
-	std::byte * bytes = nullptr;
-	uint32_t    size  = ie.to_bytes(bytes, true);
+	auto        ie     = WfdIE(&conf);
+	std::byte * buf_ie = nullptr;
+	uint32_t    len_ie = ie.to_bytes(buf_ie, true);
 
-	auto        attrs  = WPSVendorExtention(&conf);
-	std::byte * bytes2 = nullptr;
-	uint32_t    size2  = attrs.to_bytes(bytes2, true);
+	auto        ve     = WPSVendorExtention(&conf);
+	std::byte * buf_ve = nullptr;
+	uint32_t    len_ve = ve.to_bytes(buf_ve, true);
 
 	logger->info("--------");
-	logger->info("ie bytes[{}]: {}", size, spdlog::to_hex(bytes, bytes + size));
-	logger->info("VendorEA bytes[{}]: {}", size2, spdlog::to_hex(bytes2, bytes2 + size2));
+	logger->info("ie bytes[{}]: {}", len_ie, spdlog::to_hex(buf_ie, buf_ie + len_ie));
+	logger->info("VendorEA bytes[{}]: {}", len_ve, spdlog::to_hex(buf_ve, buf_ve + len_ve));
+
+	delete[] buf_ie;
+	delete[] buf_ve;
 
 	for (auto dev : dev_p2p)
 		logger->info("wifi p2p device: {}", nm_device_get_iface((NMDevice *)dev));
@@ -377,11 +380,6 @@ bool WfdP2P::test() {
 		logger->info("addr: {}", addr);
 	}
 	logger->info("--------");
-
-	if (bytes)
-		delete[] bytes;
-	if (bytes2)
-		delete[] bytes2;
 
 	return true;
 }

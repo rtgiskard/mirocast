@@ -6,8 +6,13 @@
 #include "wfd_vea.h"
 
 P2PAttr::P2PAttr(uint id, uint len) : id(id), len(len) {
-	if (len > 0)
+	if (len > 0) {
 		body = new std::byte[len];
+		assert(body);
+
+		// reset for std::byte
+		memset(body, 0, len);
+	}
 }
 
 P2PAttr::~P2PAttr() {

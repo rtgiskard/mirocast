@@ -6,8 +6,13 @@
 #include "wfd_ie.h"
 
 WfdSubElement::WfdSubElement(uint id, uint len) : id(id), len(len) {
-	if (len > 0)
+	if (len > 0) {
 		body = new std::byte[len];
+		assert(body);
+
+		// reset for std::byte
+		memset(body, 0, len);
+	}
 }
 
 WfdSubElement::~WfdSubElement() {
