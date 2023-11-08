@@ -5,6 +5,6 @@
 #include <array>
 
 using SView = std::string_view;
-using MAC   = std::array<unsigned char, 6>;
+using MAC   = std::array<std::byte, 6>;
 
 #endif

@@ -2,10 +2,10 @@
 #include <doctest.h>
 #include <cstring>
 
+#include "utils.h"
 #include "wfd_peer.h"
 
-#define MAC_SAMPLE \
-	{ 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 }
+#define MAC_SAMPLE make_bytes(0x01, 0x02, 0x03, 0x04, 0x05, 0x06)
 
 TEST_CASE("wfd_peer") {
 	WfdPeerManager mgr;

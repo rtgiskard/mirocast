@@ -67,4 +67,9 @@ inline void buf_write_BE(std::byte *& ptr, const T & value) {
 		return;
 }
 
+template <typename... Ts>
+std::array<std::byte, sizeof...(Ts)> make_bytes(Ts &&... args) noexcept {
+	return {std::byte(std::forward<Ts>(args))...};
+}
+
 #endif

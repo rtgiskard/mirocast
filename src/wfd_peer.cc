@@ -38,7 +38,7 @@ size_t WfdPeerManager::key_from_mac(const MAC & addr) {
 	size_t v = 0;
 
 	for (uint i = 0; i < sizeof(MAC); i++)
-		v = (v << 8) | addr[i];
+		v = (v << 8) | (size_t)addr[i];
 
 	return v;
 }
@@ -59,7 +59,7 @@ bool WfdPeerManager::parse_obj_path(SView path, MAC & addr) {
 
 		// string is wrote from left to right
 		for (uint i = sizeof(MAC); i > 0;) {
-			addr[--i] = v & 0xff;
+			addr[--i] = std::byte(v & 0xff);
 
 			v >>= 8;
 		}
