@@ -61,7 +61,7 @@ P2PAttr * P2PAttr::new_hostname(SView hostname) {
 
 P2PAttr * P2PAttr::new_bssid(const MAC & mac) {
 	auto el = new P2PAttr(0x2003, 0x0006);
-	std::memcpy(el->body, mac.begin(), sizeof(MAC));
+	std::memcpy(el->body, mac.cbegin(), sizeof(MAC));
 	return el;
 }
 
@@ -83,9 +83,9 @@ P2PAttr * P2PAttr::new_ip_addr(SView addr) {
 
 WPSVendorExtention::WPSVendorExtention(const IEConfig * conf) {
 
-	wscvea = 0x1049;   // it's a WSC vendor extension
-	oui    = 0x000137; // Wi-Fi Protected Setup (WPS) OUI
-	len    = 4 + 3;    // calc: 4 + 3(oui) + sum_len(subs)
+	wscvea = make_bytes(0x10, 0x49);       // it's a WSC vendor extension
+	oui    = make_bytes(0x00, 0x01, 0x37); // Wi-Fi Protected Setup (WPS) OUI
+	len    = 4 + 3;                        // calc: 4 + 3(oui) + sum_len(subs)
 
 	if (conf) {
 		subs.push_back(P2PAttr::new_capability(conf));
@@ -126,13 +126,14 @@ uint32_t WPSVendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 	auto ptr = buf;
 
 	if (!only_subs) {
-		buf_write_BE<uint16_t>(ptr, wscvea);
+		memcpy(ptr, wscvea.cbegin(), wscvea.size());
+		ptr += wscvea.size();
 		buf_write_BE<uint16_t>(ptr, len);
 	}
 
 	// move oui to the first 3 bytes, and offset cursor
-	buf_write_BE<uint32_t>(ptr, oui << 8);
-	ptr--;
+	memcpy(ptr, oui.cbegin(), oui.size());
+	ptr += wscvea.size();
 
 	for (auto el : subs) {
 		// write in place to ptr

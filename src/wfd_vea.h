@@ -40,9 +40,9 @@ class P2PAttr {
 
 class WPSVendorExtention {
   public:
-	uint16_t wscvea;
-	uint16_t len;
-	uint32_t oui : 24;
+	std::array<std::byte, 2> wscvea;
+	std::array<std::byte, 3> oui;
+	uint16_t                 len;
 
 	std::vector<P2PAttr *> subs;
 
