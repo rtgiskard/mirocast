@@ -43,6 +43,7 @@ class WPASupplicant {
 	guint32        notification_id     = 0;
 	guint32        notification_source = 0;
 
+	bool                               GO_negotiate_lock = false;
 	std::map<std::string, std::string> GO_path_to_name_map;
 	std::string                        GO_path;
 
@@ -79,7 +80,7 @@ class WPASupplicant {
 	bool p2p_remove_all_GO_interfaces();
 	bool run_dhcp_on_interface(SView ifname);
 
-	bool notify_pin(SView pin);
+	bool notify_pin(SView pin, SView peer = "");
 	bool notify_closed(SView peer);
 	bool notify_connected(SView peer);
 };

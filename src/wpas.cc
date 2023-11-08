@@ -152,17 +152,31 @@ bool WPASupplicant::p2p_set_WPSVendorExtension() {
 	logger->debug("set wps vendor extensions");
 
 	// TODO: generate wps vendor extensions
-	auto attrs = WPSVendorExtention(ie_conf);
+	auto        attrs = WPSVendorExtention(ie_conf);
+	std::byte * bytes = nullptr;
+	uint32_t    size  = attrs.to_bytes(bytes, true);
+	assert(bytes);
 
 	GVariantBuilder builder;
 	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
+
+	std::byte * ptr = bytes;
+
+	// write oui bytes
+	g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, attrs.oui.size()));
+	ptr += attrs.oui.size();
+
+	// write sub bytes
 	for (auto v : attrs.subs) {
-		std::byte * bytes = nullptr;
-		uint32_t    size  = v->to_bytes(bytes);
-		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(bytes, size));
+		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, v->nbytes()));
+		ptr += v->nbytes();
 	}
 
 	auto v_attrs = g_variant_builder_end(&builder);
+
+	// release the buf
+	assert(bytes + size == ptr);
+	delete[] bytes;
 
 	// log
 	g_autofree gchar * attrs_str = g_variant_print(v_attrs, true);
@@ -441,9 +455,11 @@ bool WPASupplicant::p2p_disconnect() {
 	return pass;
 }
 
-bool WPASupplicant::notify_pin(SView pin) {
+bool WPASupplicant::notify_pin(SView pin, SView peer) {
 	auto summary = "Mirocast PIN:";
 	auto body    = fmt::format("PIN code: <b>{}</b>", pin);
+	if (peer.size() > 0)
+		body += fmt::format("\nPeer: {}", peer);
 
 	std::vector<SView>          actions;
 	std::map<SView, GVariant *> hints = {
@@ -464,18 +480,19 @@ bool WPASupplicant::notify_pin(SView pin) {
 	notification_id =
 		dbus->notify(body, summary, PRJ_NAME, PRJ_NOTIFY_ICON, 0, actions, hints, 0);
 
-	notification_source =
-		g_timeout_add_seconds(TIMEOUT_NOTIFY_PIN_MS / 1000, GSourceFunc([](void * data) {
-								  auto wpas = (WPASupplicant *)data;
-								  wpas->logger->debug("close PIN notification on timeout");
-								  if (wpas->notification_id) {
-									  wpas->dbus->notify_close(wpas->notification_id);
-									  wpas->notification_id = 0;
-								  }
-								  wpas->notification_source = 0;
-								  return G_SOURCE_REMOVE;
-							  }),
-	                          this);
+	notification_source = g_timeout_add_seconds(
+		TIMEOUT_NOTIFY_PIN_MS / 1000,
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+			wpas->logger->debug("close PIN notification on timeout");
+			if (wpas->notification_id) {
+				wpas->dbus->notify_close(wpas->notification_id);
+				wpas->notification_id = 0;
+			}
+			wpas->notification_source = 0;
+			return G_SOURCE_REMOVE;
+		},
+		this);
 
 	return true;
 }

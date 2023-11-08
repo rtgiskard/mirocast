@@ -72,7 +72,8 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_lookup(v, "group_object", "&o", &group_opath);
 
 	logger->debug("group started: {}", group_opath);
-	wpas->GO_path = group_opath;
+	wpas->GO_path           = group_opath;
+	wpas->GO_negotiate_lock = false;
 
 	// check group ifname from the map
 	if (wpas->GO_path_to_name_map.contains(base_opath)) {
@@ -81,7 +82,14 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	} else
 		logger->warn("group ifname not found");
 
-	wpas->p2p_set_WPSVendorExtension();
+	g_idle_add(
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+			wpas->p2p_set_WPSVendorExtension();
+
+			return G_SOURCE_REMOVE;
+		},
+		wpas);
 
 	g_variant_unref(v);
 }
@@ -110,7 +118,7 @@ static void on_req_display_pin(GVariant * parameters, WPASupplicant * wpas) {
 	auto peer_mac = mgr.hex_of_mac(addr);
 
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
-	wpas->notify_pin(pin);
+	wpas->notify_pin(pin, peer_mac);
 }
 
 static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
@@ -135,6 +143,13 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 
 	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, go_intent, byte);
 	wpas->notify_connected(peer_mac);
+
+	if (wpas->GO_negotiate_lock) {
+		logger->warn("GO neg already in process ..");
+		return;
+	}
+
+	wpas->GO_negotiate_lock = true;
 
 	if (wpas->GO_path == "")
 		wpas->p2p_setup_GO();
