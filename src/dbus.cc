@@ -152,8 +152,10 @@ GVariant * DbusUtils::proxy_get_property(GDBusProxy * proxy, SView prop) {
 	}
 
 	GVariant * v = nullptr;
-	g_variant_get(vret, "(v)", &v);
-	g_variant_unref(vret);
+	if (vret) {
+		g_variant_get(vret, "(v)", &v);
+		g_variant_unref(vret);
+	}
 
 	return v;
 }
