@@ -88,7 +88,7 @@ VendorExtention::VendorExtention(const IEConfig * conf) {
 
 	wscvea = make_bytes(0x10, 0x49);       // it's a WSC vendor extension
 	oui    = make_bytes(0x00, 0x01, 0x37); // Wi-Fi Protected Setup (WPS) OUI
-	len    = 4 + 3;                        // calc: 4 + 3(oui) + sum_len(subs)
+	len    = 3;                            // calc: 3(oui) + sum_len(subs)
 
 	if (conf) {
 		subs.push_back(P2PAttr::new_capability(conf));
@@ -117,7 +117,7 @@ VendorExtention::~VendorExtention() {
 uint32_t VendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 	// pass nullptr to malloc new bytes
 
-	uint32_t size = only_subs ? (len - 4) : nbytes();
+	uint32_t size = only_subs ? (len - 3) : nbytes();
 	assert(size > 3);
 
 	if (!buf) {
@@ -131,12 +131,12 @@ uint32_t VendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 	if (!only_subs) {
 		memcpy(ptr, wscvea.cbegin(), wscvea.size());
 		ptr += wscvea.size();
-		buf_write_BE<uint16_t>(ptr, len);
-	}
 
-	// move oui to the first 3 bytes, and offset cursor
-	memcpy(ptr, oui.cbegin(), oui.size());
-	ptr += oui.size();
+		buf_write_BE<uint16_t>(ptr, len);
+
+		memcpy(ptr, oui.cbegin(), oui.size());
+		ptr += oui.size();
+	}
 
 	for (auto el : subs) {
 		// write in place to ptr
