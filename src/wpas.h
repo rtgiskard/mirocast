@@ -52,7 +52,8 @@ class WPASupplicant {
 	guint32        notification_id     = 0;
 	guint32        notification_source = 0;
 
-	guint32 wps_provision_source = 0; // auto cancel wps on timeout
+	guint32     wps_provision_source = 0; // auto cancel wps on timeout
+	std::string wps_pin;                  // from go_nego to WPS
 
 	bool                               GO_negotiate_lock = false;
 	std::map<std::string, std::string> GO_path_to_name_map; // map group path to ifname

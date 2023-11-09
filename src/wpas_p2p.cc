@@ -152,10 +152,34 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->GO_negotiate_lock = true;
 
 	if (wpas->GO_path == "") {
-		// wpas->p2p_invite(path);
-		wpas->p2p_connect(path); // setup GO via negotiation
-		// wpas->p2p_setup_GO(); // setup GO directly
+		wpas->p2p_connect(path); // complete the GO negotiation
 	}
+}
+
+static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
+	// data: ({
+	//	'peer_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/0/Peers/7ab462cbc250'>,
+	//	'status': <0>, 'passphrase': <'SYFirGyR'>, 'role_go': <'GO'>, 'frequency': <5785>,
+	//	'ssid': <[byte 0x44, 0x49, 0x52, 0x45, 0x43, 0x54, 0x2d, 0x6e, 0x78, 0x47, 0x4f,
+	// 0x2d]>, 	'peer_device_addr': <[byte 0x7a, 0xb4, 0x62, 0xcb, 0xc2, 0x50]>,
+	//	'peer_interface_addr': <[byte 0x7a, 0xb4, 0x62, 0xcb, 0xc2, 0x50]>,
+	//	'wps_method': <'Display'>,
+	//	'frequency_list': <[5785]>, 'persistent_group': <0>,
+	//	'peer_config_timeout': <uint32 20>},)
+
+	// setup GO with the provided info
+	// wpas->p2p_setup_GO();
+}
+
+static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
+	wpas->logger->warn("GO negotiation failed");
+}
+
+static void on_find_stopped(GVariant * parameters, WPASupplicant * wpas) {
+	wpas->logger->debug("find stopped");
+
+	// find will stop on go negotiation success
+	// wpas->p2p_find(); // break go nego
 }
 
 static void on_invitation(GVariant * parameters, WPASupplicant * wpas) {
@@ -257,16 +281,13 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 		{"GroupFinished",                       on_group_finished },
 		{"InvitationReceived",                  on_invitation     },
 		{"GONegotiationRequest",                on_go_neg_request },
+		{"GONegotiationSuccess",                on_go_neg_success },
+		{"GONegotiationFailure",                on_go_neg_failure },
 		{"WpsFailed",						   on_wps_failed     },
+		{"FindStopped",						 on_find_stopped   },
 
 		{"ProvisionDiscoveryRequestDisplayPin", on_req_display_pin},
 	};
-
-	//{"FindStopped"sv,              on_ignore        },
-	//{"GONegotiationSuccess"sv,     on_ignore        },
-	//{"GONegotiationFailure"sv,     on_ignore        },
-	//{"ServiceDiscoveryRequest"sv,  on_ignore        },
-	//{"ServiceDiscoveryResponse"sv, on_ignore        },
 
 	if (map.find(signal_name) != map.end())
 		map[signal_name](parameters, wpas);
