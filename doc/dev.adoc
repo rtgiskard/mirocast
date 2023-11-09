@@ -21,6 +21,7 @@
 . https://networkmanager.dev/docs/libnm/latest/[networkmanager]
 . https://w1.fi/wpa_supplicant/devel/[wpa_supplicant]
 . https://w1.fi/wpa_supplicant/devel/dbus.html[wpa_supplicant D-Bus API]
+. http://w1.fi/wpa_supplicant/devel/p2p.html[wpa_supplicant p2p logic]
 . https://gstreamer.freedesktop.org/documentation/rtsplib/index.html[gstreamer rtsp]
 . https://www.freedesktop.org/software/systemd/man/latest/index.html[systemd]
 
