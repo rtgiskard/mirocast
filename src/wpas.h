@@ -16,9 +16,15 @@
 enum WpasProxyID {
 	WPAS_PROXY_MAIN,
 	WPAS_PROXY_BASE,
+	WPAS_PROXY_WPS,
 	WPAS_PROXY_P2P,
 	WPAS_PROXY_GROUP,
 	WPAS_PROXY_PEER,
+};
+
+enum WPSMode {
+	WPS_MODE_PIN,
+	WPS_MODE_PBC,
 };
 
 inline constexpr SView IFNAME_REGEX_WIFI = "(^wlp.*)|(^wlan.*)";
@@ -28,9 +34,12 @@ inline const char * WPAS_DBUS_PATH     = "/fi/w1/wpa_supplicant1";
 inline const char * WPAS_DBUS_NAME     = "fi.w1.wpa_supplicant1";
 inline const char * WPAS_DBUS_IF       = "fi.w1.wpa_supplicant1";
 inline const char * WPAS_DBUS_IF_BASE  = "fi.w1.wpa_supplicant1.Interface";
+inline const char * WPAS_DBUS_IF_WPS   = "fi.w1.wpa_supplicant1.Interface.WPS";
 inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
 inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
 inline const char * WPAS_DBUS_IF_GROUP = "fi.w1.wpa_supplicant1.Group";
+
+const int TIMEOUT_WPS_PROV_S = 15; // ref: wpas devel/p2p
 
 class WPASupplicant {
   public:
@@ -43,9 +52,11 @@ class WPASupplicant {
 	guint32        notification_id     = 0;
 	guint32        notification_source = 0;
 
+	guint32 wps_provision_source = 0; // auto cancel wps on timeout
+
 	bool                               GO_negotiate_lock = false;
-	std::map<std::string, std::string> GO_path_to_name_map;
-	std::string                        GO_path;
+	std::map<std::string, std::string> GO_path_to_name_map; // map group path to ifname
+	std::string                        GO_path;             // current group path
 
 	std::shared_ptr<spdlog::logger> logger;
 
@@ -61,23 +72,28 @@ class WPASupplicant {
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
 	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);
 	std::string  get_ifname(SView path);
+	guint32      get_frequency();
 	bool         remove_interface(SView path);
 	bool         is_p2p_capable();
 	bool         is_wifi_present();
+	GVariant *   gvariant_from_VE(VendorExtention & ve);
 
 	bool p2p_find(SView mode = "progressive");
 	bool p2p_listen();
-	bool p2p_connect(SView name);
+	bool p2p_invite(SView peer_path);
+	bool p2p_connect(SView peer_path);
 	bool p2p_disconnect();
+	bool p2p_flush();
 
 	void p2p_reset_IE();
 	bool p2p_set_IE(IEConfig & conf);
 	bool p2p_set_config(IEConfig & conf);
+	bool p2p_start_WPS(SView info, WPSMode mode);
+	bool p2p_cancel_WPS();
 	bool p2p_setup_GO();
 	bool p2p_stop_GO();
-	bool p2p_flush();
 
-	bool p2p_set_WPSVendorExtension();
+	bool p2p_set_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
 	bool run_dhcp_on_interface(SView ifname);
 

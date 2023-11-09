@@ -38,9 +38,11 @@ bool WPASupplicant::test() {
 	auto ifname     = get_ifname(base_opath);
 
 	logger->info("--------");
+	logger->info("wifi present: {}", is_wifi_present());
 	logger->info("wifi capability: {}", is_p2p_capable());
 	logger->info("wifi object path: {}", base_opath);
 	logger->info("wifi interface name: {}", ifname);
+	logger->info("wifi freq: {} MHz", get_frequency());
 	logger->info("hostname: {}", dbus->get_hostname());
 	logger->info("--------");
 
@@ -59,6 +61,10 @@ GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 		obj_path = path.size() > 0 ? path : get_obj_path();
 		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_BASE);
 
+	case WPAS_PROXY_WPS:
+		obj_path = path.size() > 0 ? path : get_obj_path();
+		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_WPS);
+
 	case WPAS_PROXY_P2P:
 		obj_path = path.size() > 0 ? path : get_obj_path();
 		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_P2P);
@@ -72,20 +78,6 @@ GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 	default:
 		return nullptr;
 	}
-}
-
-std::string WPASupplicant::get_ifname(SView path) {
-	auto proxy = dbus->get_proxy(WPAS_DBUS_NAME, path, WPAS_DBUS_IF_BASE);
-	auto vprop = dbus->proxy_get_property(proxy, "Ifname");
-	if (!vprop) {
-		logger->warn("failed to get ifname of {}", path);
-		return "";
-	}
-
-	auto ifname = m_gv_get_string(vprop);
-	m_gv_free(vprop);
-
-	return ifname;
 }
 
 std::string WPASupplicant::get_obj_path(SView name_regex) {
@@ -124,8 +116,48 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 	return path;
 }
 
-bool WPASupplicant::p2p_setup_GO() {
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
+std::string WPASupplicant::get_ifname(SView path) {
+	auto proxy = dbus->get_proxy(WPAS_DBUS_NAME, path, WPAS_DBUS_IF_BASE);
+	auto vprop = dbus->proxy_get_property(proxy, "Ifname");
+	if (!vprop) {
+		logger->warn("failed to get ifname of {}", path);
+		return "";
+	}
+
+	auto ifname = m_gv_get_string(vprop);
+	m_gv_free(vprop);
+
+	return ifname;
+}
+
+guint32 WPASupplicant::get_frequency() {
+	auto proxy = get_proxy_by_id(WPAS_PROXY_BASE);
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	vret = g_dbus_proxy_call_sync(proxy, "SignalPoll", g_variant_new("()"),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
+	if (err) {
+		logger->error("get frequency: {}", err->message);
+		g_error_free(err);
+	}
+
+	GVariant * v = nullptr;
+	g_variant_get(vret, "(v)", &v);
+
+	guint32 freq = 0;
+	g_variant_lookup(v, "frequency", "u", &freq);
+
+	g_variant_unref(v);
+	g_variant_unref(vret);
+
+	return freq;
+}
+
+bool WPASupplicant::p2p_start_WPS(SView info, WPSMode mode) {
+	logger->info("p2p start WPS ..");
+	auto proxy = get_proxy_by_id(WPAS_PROXY_WPS);
 	bool pass  = true;
 
 	GError *   err  = nullptr;
@@ -133,7 +165,78 @@ bool WPASupplicant::p2p_setup_GO() {
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "Role", g_variant_new_string("registrar"));
+
+	auto type = (mode == WPS_MODE_PIN) ? "pin" : "pbc";
+	g_variant_builder_add(&options, "{sv}", "Type", g_variant_new_string(type));
+
+	if (mode == WPS_MODE_PIN)
+		g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(info.data()));
+
+	vret = g_dbus_proxy_call_sync(proxy, "Start", g_variant_new("(a{sv})", &options),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
+	if (err) {
+		logger->error("p2p start WPS: {}", err->message);
+		g_error_free(err);
+		pass = false;
+	}
+
+	if (pass) {
+		// TODO: verify start on started WPS
+		if (wps_provision_source)
+			g_source_remove(wps_provision_source);
+
+		wps_provision_source = g_timeout_add_seconds(
+			TIMEOUT_WPS_PROV_S,
+			[](void * data) {
+				auto wpas = (WPASupplicant *)data;
+				wpas->logger->debug("cancel WPS provision on timeout");
+				wpas->p2p_cancel_WPS();
+				wpas->wps_provision_source = 0;
+				return G_SOURCE_REMOVE;
+			},
+			this);
+	}
+
+	m_gv_free(vret);
+	return pass;
+}
+
+bool WPASupplicant::p2p_cancel_WPS() {
+	logger->info("p2p cancel WPS ..");
+	auto proxy = get_proxy_by_id(WPAS_PROXY_WPS);
+	bool pass  = true;
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	vret = g_dbus_proxy_call_sync(proxy, "Cancel", g_variant_new("()"),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
+	if (err) {
+		logger->error("p2p cancel WPS: {}", err->message);
+		g_error_free(err);
+		pass = false;
+	}
+
+	m_gv_free(vret);
+	return pass;
+}
+
+bool WPASupplicant::p2p_setup_GO() {
+	logger->info("p2p setup GO ..");
+	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
+	bool pass  = true;
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	auto freq = get_frequency();
+
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "persistent", g_variant_new_boolean(false));
+	if (freq)
+		g_variant_builder_add(&options, "{sv}", "frequency", g_variant_new_int32(freq));
 
 	vret = g_dbus_proxy_call_sync(proxy, "GroupAdd", g_variant_new("(a{sv})", &options),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
@@ -148,48 +251,46 @@ bool WPASupplicant::p2p_setup_GO() {
 	return pass;
 }
 
-bool WPASupplicant::p2p_set_WPSVendorExtension() {
-	logger->debug("set wps vendor extensions");
-
-	// TODO: generate wps vendor extensions
-	auto        attrs = WPSVendorExtention(ie_conf);
+GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
 	std::byte * bytes = nullptr;
-	uint32_t    size  = attrs.to_bytes(bytes, true);
+	uint32_t    size  = ve.to_bytes(bytes, true);
 	assert(bytes);
+
+	// TODO:At maximum, 10 separate vendor extension byte arrays can be configured
 
 	GVariantBuilder builder;
 	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
 
 	std::byte * ptr = bytes;
 
-	// write oui bytes
-	g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, attrs.oui.size()));
-	ptr += attrs.oui.size();
-
 	// write sub bytes
-	for (auto v : attrs.subs) {
+	for (auto v : ve.subs) {
 		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, v->nbytes()));
 		ptr += v->nbytes();
 	}
-
-	auto v_attrs = g_variant_builder_end(&builder);
 
 	// release the buf
 	assert(bytes + size == ptr);
 	delete[] bytes;
 
-	// log
-	g_autofree gchar * attrs_str = g_variant_print(v_attrs, true);
-	logger->debug("** WPSVendorExtensions: {}: ", attrs_str);
+	return g_variant_new("aay", &builder);
+}
+
+bool WPASupplicant::p2p_set_VendorExtension() {
+	logger->debug("set vendor extensions");
+
+	auto ve   = VendorExtention(ie_conf);
+	auto v_ve = gvariant_from_VE(ve);
 
 	// set via dbus
 	auto proxy = get_proxy_by_id(WPAS_PROXY_GROUP, GO_path);
-	dbus->proxy_set_property(proxy, "WPSVendorExtensions", v_attrs);
+	dbus->proxy_set_property(proxy, "WPSVendorExtensions", v_ve);
 
 	return true;
 }
 
 bool WPASupplicant::p2p_stop_GO() {
+	// in case wifi is closed at the time
 	if (!is_wifi_present()) {
 		logger->warn("wifi not present");
 		return false;
@@ -201,26 +302,6 @@ bool WPASupplicant::p2p_stop_GO() {
 
 	GO_path = "";
 	return true;
-}
-
-bool WPASupplicant::p2p_flush() {
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
-	bool pass  = true;
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
-
-	vret = g_dbus_proxy_call_sync(proxy, "Flush", g_variant_new("()"), G_DBUS_CALL_FLAGS_NONE,
-	                              -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p flush: {}", err->message);
-		g_error_free(err);
-		pass = false;
-	}
-
-	m_gv_free(vret);
-
-	return pass;
 }
 
 bool WPASupplicant::p2p_remove_all_GO_interfaces() {
@@ -340,12 +421,23 @@ bool WPASupplicant::p2p_set_config(IEConfig & conf) {
 	uint8_t dev_type[] = {0x00, 0x01, 0x00, 0x50, 0xF2, 0x04, 0x00, 0x01};
 	logger->trace("dev type: {}", spdlog::to_hex(dev_type, dev_type + sizeof(dev_type)));
 
+	auto ve   = VendorExtention(ie_conf);
+	auto v_ve = gvariant_from_VE(ve);
+
+	g_autofree gchar * ve_str = g_variant_print(v_ve, true);
+	logger->trace("vendor extension:\n{}: ", ve_str);
+
+	// TODO: conf: + go_intent, ssid prefix
+
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "DeviceName",
 	                      g_variant_new_string(conf.name.c_str()));
 	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
 	                      m_gv_new_ay(dev_type, sizeof(dev_type)));
+	g_variant_builder_add(&options, "{sv}", "VendorExtension", v_ve);
+	g_variant_builder_add(&options, "{sv}", "GOIntent", g_variant_new_uint32(14));
+	g_variant_builder_add(&options, "{sv}", "SsidPostfix", g_variant_new_string("GO-"));
 
 	// set_property wants "a{sv}" rather than "(a{sv})"
 	dbus->proxy_set_property(proxy, "P2PDeviceConfig", g_variant_builder_end(&options));
@@ -409,10 +501,37 @@ bool WPASupplicant::p2p_listen() {
 	return pass;
 }
 
-bool WPASupplicant::p2p_connect(SView name) {
+bool WPASupplicant::p2p_invite(SView peer_path) {
+	logger->info("> p2p invite ..");
+	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
+	bool pass  = true;
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "peer", g_variant_new_string(peer_path.data()));
+
+	vret = g_dbus_proxy_call_sync(proxy, "Connect", g_variant_new("(a{sv})", &options),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
+	if (err) {
+		logger->error("p2p invite {}: {}", peer_path, err->message);
+		pass = false;
+		g_error_free(err);
+	}
+
+	m_gv_free(vret);
+
+	return pass;
+}
+
+bool WPASupplicant::p2p_connect(SView peer_path) {
 	logger->info("> p2p connect ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
 	bool pass  = true;
+
+	auto freq = get_frequency();
 
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
@@ -420,22 +539,26 @@ bool WPASupplicant::p2p_connect(SView name) {
 	// TODO: find peer by name, test empty pin
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-	g_variant_builder_add(&options, "{sv}", "peer", g_variant_new_string(name.data()));
+	g_variant_builder_add(&options, "{sv}", "peer",
+	                      g_variant_new_object_path(peer_path.data()));
 	g_variant_builder_add(&options, "{sv}", "authorize_only", g_variant_new_boolean(false));
+	g_variant_builder_add(&options, "{sv}", "go_intent", g_variant_new_int32(14));
 	g_variant_builder_add(&options, "{sv}", "wps_method", g_variant_new_string("pin"));
-	g_variant_builder_add(&options, "{sv}", "pin", g_variant_new_string(""));
+
+	if (freq)
+		g_variant_builder_add(&options, "{sv}", "frequency", g_variant_new_int32(freq));
 
 	vret = g_dbus_proxy_call_sync(proxy, "Connect", g_variant_new("(a{sv})", &options),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
 	if (err) {
-		logger->error("p2p connect {}: {}", name, err->message);
+		logger->error("p2p connect {}: {}", peer_path, err->message);
 		pass = false;
 		g_error_free(err);
 	}
 
 	if (vret) {
 		char * _gpin = nullptr;
-		g_variant_get(vret, "&s", &_gpin);
+		g_variant_get(vret, "(&s)", &_gpin);
 		logger->info("connect: generated pin: {}", _gpin);
 	}
 
@@ -465,6 +588,26 @@ bool WPASupplicant::p2p_disconnect() {
 	return pass;
 }
 
+bool WPASupplicant::p2p_flush() {
+	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
+	bool pass  = true;
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	vret = g_dbus_proxy_call_sync(proxy, "Flush", g_variant_new("()"), G_DBUS_CALL_FLAGS_NONE,
+	                              -1, cancellable, &err);
+	if (err) {
+		logger->error("p2p flush: {}", err->message);
+		g_error_free(err);
+		pass = false;
+	}
+
+	m_gv_free(vret);
+
+	return pass;
+}
+
 bool WPASupplicant::notify_pin(SView pin, SView peer) {
 	auto summary = "Mirocast PIN:";
 	auto body    = fmt::format("PIN code: <b>{}</b>", pin);
@@ -485,6 +628,9 @@ bool WPASupplicant::notify_pin(SView pin, SView peer) {
 		dbus->notify_close(notification_id);
 		notification_id = 0;
 	}
+
+	// start WPS for peer to connect
+	p2p_start_WPS(pin, WPS_MODE_PIN);
 
 	// save the notification id
 	notification_id =
