@@ -84,7 +84,7 @@ P2PAttr * P2PAttr::new_ip_addr(SView addr) {
 
 /* MS-MICE: Vendor Extension Attribute */
 
-WPSVendorExtention::WPSVendorExtention(const IEConfig * conf) {
+VendorExtention::VendorExtention(const IEConfig * conf) {
 
 	wscvea = make_bytes(0x10, 0x49);       // it's a WSC vendor extension
 	oui    = make_bytes(0x00, 0x01, 0x37); // Wi-Fi Protected Setup (WPS) OUI
@@ -109,12 +109,12 @@ WPSVendorExtention::WPSVendorExtention(const IEConfig * conf) {
 	}
 }
 
-WPSVendorExtention::~WPSVendorExtention() {
+VendorExtention::~VendorExtention() {
 	for (auto el : subs)
 		delete el;
 }
 
-uint32_t WPSVendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
+uint32_t VendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 	// pass nullptr to malloc new bytes
 
 	uint32_t size = only_subs ? (len - 4) : nbytes();

@@ -38,7 +38,7 @@ class P2PAttr {
 	static P2PAttr * new_ip_addr(SView addr);
 };
 
-class WPSVendorExtention {
+class VendorExtention {
   public:
 	std::array<std::byte, 2> wscvea;
 	uint16_t                 len;
@@ -47,8 +47,8 @@ class WPSVendorExtention {
 	std::vector<P2PAttr *> subs;
 
   public:
-	WPSVendorExtention(const IEConfig * conf = nullptr);
-	~WPSVendorExtention();
+	VendorExtention(const IEConfig * conf = nullptr);
+	~VendorExtention();
 
 	// byte length: 2(wscvea) + 2(len) + len(misc)
 	inline uint16_t nbytes() { return 4 + len; };

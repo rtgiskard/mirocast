@@ -353,7 +353,7 @@ bool WfdP2P::test() {
 	std::byte * buf_ie = nullptr;
 	uint32_t    len_ie = ie.to_bytes(buf_ie, true);
 
-	auto        ve     = WPSVendorExtention(&conf);
+	auto        ve     = VendorExtention(&conf);
 	std::byte * buf_ve = nullptr;
 	uint32_t    len_ve = ve.to_bytes(buf_ve, true);
 
