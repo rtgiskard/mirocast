@@ -85,7 +85,7 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	g_idle_add(
 		[](void * data) {
 			auto wpas = (WPASupplicant *)data;
-			wpas->p2p_set_WPSVendorExtension();
+			wpas->p2p_set_VendorExtension();
 
 			return G_SOURCE_REMOVE;
 		},
@@ -151,8 +151,11 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 
 	wpas->GO_negotiate_lock = true;
 
-	if (wpas->GO_path == "")
-		wpas->p2p_setup_GO();
+	if (wpas->GO_path == "") {
+		// wpas->p2p_invite(path);
+		wpas->p2p_connect(path); // setup GO via negotiation
+		// wpas->p2p_setup_GO(); // setup GO directly
+	}
 }
 
 static void on_invitation(GVariant * parameters, WPASupplicant * wpas) {
@@ -304,6 +307,9 @@ bool WPASupplicant::setup_p2p(IEConfig & conf) {
 
 	// scan
 	p2p_find();
+
+	// TODO: this info should be dynamic generated
+	// it's a long running service
 
 	// config setup
 	p2p_set_IE(conf);
