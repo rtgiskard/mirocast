@@ -62,7 +62,7 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_lookup(v, "group_object", "&o", &group_opath);
 
 	const char * role = nullptr;
-	g_variant_lookup(v, "role", "&s", &group_opath);
+	g_variant_lookup(v, "role", "&s", &role);
 
 	logger->debug("group started (role: {}): {}", role, group_opath);
 	wpas->GO_path           = group_opath;
