@@ -267,7 +267,7 @@ bool MDnsUtils::register_service(AvahiClient * client) {
 
 	// TXT record, ref: MICE SPEC: 3.1.3, Miracast SPEC: 5.5
 	auto txt_devname          = "dev_name=" + name;
-	auto txt_container_id     = "container_id={}" + settings->uuid;
+	auto txt_container_id     = "container_id=" + settings->uuid;
 	char txt_uuid[5 + 16 + 1] = "UUID="; // uuid buffer, end with '\0'
 
 	{ // parse uuid
@@ -283,9 +283,9 @@ bool MDnsUtils::register_service(AvahiClient * client) {
 
 	auto ret = avahi_entry_group_add_service(
 		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0, name.c_str(),
-		MCAST_SINK_TYPE, NULL, NULL, settings->mice_port, txt_container_id.c_str(), txt_uuid,
-		"Type=p-sink", "ses_avail=1", "Hdcp=0", "aud_psink=0", "aud_src=0", "proto_ver=2.0",
-		txt_devname.c_str(), NULL);
+		MCAST_SINK_TYPE, NULL, NULL, settings->mice_port, txt_container_id.c_str(), NULL);
+	// "Type=p-sink", "ses_avail=1", "Hdcp=0", "aud_psink=0", "aud_src=0", "proto_ver=2.0",
+	// txt_uuid, txt_devname.c_str(), NULL);
 
 	if (ret < 0) {
 		if (ret == AVAHI_ERR_COLLISION) {
