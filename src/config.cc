@@ -78,8 +78,8 @@ bool Config::load(SView path) {
 	service.p2p.go_freq = tbl["service"]["p2p"]["go_freq"].value_or(service.p2p.go_freq);
 	service.p2p.go_intent =
 		tbl["service"]["p2p"]["go_intent"].value_or(service.p2p.go_intent);
-	service.p2p.go_prefix =
-		tbl["service"]["p2p"]["go_prefix"].value_or(service.p2p.go_prefix);
+	service.p2p.go_postfix =
+		tbl["service"]["p2p"]["go_postfix"].value_or(service.p2p.go_postfix);
 	service.p2p.wps_timeout =
 		tbl["service"]["p2p"]["wps_timeout"].value_or(service.p2p.wps_timeout);
 	service.p2p.throughput =
@@ -114,7 +114,7 @@ void Config::dump(SView path) {
 	auto tbl_p2p = toml::table{
 		{"go_freq",     service.p2p.go_freq    },
         {"go_intent",   service.p2p.go_intent  },
-		{"go_prefix",   service.p2p.go_prefix  },
+		{"go_postfix",  service.p2p.go_postfix },
 
 		{"wps_pin",     service.p2p.wps_pin    },
         {"wps_timeout", service.p2p.wps_timeout},

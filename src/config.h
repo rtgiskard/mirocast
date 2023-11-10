@@ -20,18 +20,19 @@ struct RtspSettings {
 };
 
 struct P2PSettings {
-	uint        go_freq   = 0;
-	uint        go_intent = 14;
-	std::string go_prefix = "";
+	uint        go_freq    = 0;  // valid wifi freq, 0 to auto select
+	uint        go_intent  = 14; // [0,15], the sink is intent to be GO
+	std::string go_postfix = "";
 
-	std::string wps_pin     = ""; // use a fixed pin code for connection
-	uint        wps_timeout = 15; // s, WPS provisioning timeout
+	std::string wps_method  = "pin"; // "pbc", "pin"/"display", "keypad"
+	std::string wps_pin     = "";    // use a fixed pin code for connection
+	uint        wps_timeout = 15;    // s, WPS provisioning timeout, ref: wpas devel/p2p.html
+
+	uint throughput = 1000; // Mbps, Max average throughput of the WFD Device
 
 	std::vector<std::string> addrs;  // addr for direct connection
 	std::vector<MAC>         macs;   // mac addr of wifi interface
 	std::vector<MAC>         bssids; // bssid of AP/GO device
-
-	uint throughput = 1000; // Mbps, Max average throughput of the WFD Device
 };
 
 struct ServiceSettings {
