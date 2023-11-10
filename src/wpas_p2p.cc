@@ -236,6 +236,16 @@ static void on_find_stopped(GVariant * parameters, WPASupplicant * wpas) {
 
 	// find will stop on go negotiation success
 	// wpas->p2p_find(); // break go nego
+	wpas->find_restart_source = g_timeout_add_seconds(
+		wpas->conf->wps_timeout,
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+			wpas->logger->debug("p2p restart ..");
+			wpas->p2p_setup_routine();
+			wpas->find_restart_source = 0;
+			return G_SOURCE_REMOVE;
+		},
+		wpas);
 }
 
 static void on_invitation(GVariant * parameters, WPASupplicant * wpas) {
@@ -376,12 +386,7 @@ void WPASupplicant::attach_signals() {
 	g_signal_connect(proxy_p2p, "g-signal", G_CALLBACK(on_wpas_p2p_signal), this);
 }
 
-bool WPASupplicant::setup_p2p() {
-	logger->info("setup p2p ..");
-
-	// attach wpas related signals
-	attach_signals();
-
+void WPASupplicant::p2p_setup_routine() {
 	// scan
 	p2p_find();
 
@@ -391,6 +396,13 @@ bool WPASupplicant::setup_p2p() {
 
 	// extended listen
 	p2p_listen();
+}
+
+bool WPASupplicant::setup_p2p() {
+	logger->info("setup p2p ..");
+
+	attach_signals();
+	p2p_setup_routine();
 
 	return true;
 }

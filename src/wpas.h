@@ -49,9 +49,14 @@ class WPASupplicant {
 
 	WfdPeerManager peer_mgr;
 
-	guint32 notification_id      = 0;
-	guint32 notification_source  = 0;
-	guint32 wps_provision_source = 0; // auto cancel wps on timeout
+	guint32 notification_id     = 0;
+	guint32 notification_source = 0;
+
+	// TODO: auto cancel wps on timeout, [no auto cancel]
+	guint32 wps_provision_source = 0;
+
+	// on go_nego_success, find will stop, restart if not complete in time
+	guint32 find_restart_source = 0;
 
 	// PIN from ProvisionDiscoveryRequestDisplayPin, takes priority on p2p_connect
 	std::string wps_pin_request;
@@ -70,6 +75,7 @@ class WPASupplicant {
 
 	bool setup_p2p();
 	void attach_signals();
+	void p2p_setup_routine();
 
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
 	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);
