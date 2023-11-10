@@ -71,9 +71,15 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	const char * group_opath = nullptr;
 	g_variant_lookup(v, "group_object", "&o", &group_opath);
 
-	logger->debug("group started: {}", group_opath);
+	const char * role = nullptr;
+	g_variant_lookup(v, "role", "&s", &group_opath);
+
+	logger->debug("group started (role: {}): {}", role, group_opath);
 	wpas->GO_path           = group_opath;
 	wpas->GO_negotiate_lock = false;
+
+	if (strcmp(role, "GO") != 0)
+		return;
 
 	// check group ifname from the map
 	if (wpas->GO_path_to_name_map.contains(base_opath)) {
@@ -85,7 +91,7 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	g_idle_add(
 		[](void * data) {
 			auto wpas = (WPASupplicant *)data;
-			wpas->p2p_set_VendorExtension();
+			wpas->p2p_set_GO_VendorExtension();
 
 			return G_SOURCE_REMOVE;
 		},
@@ -320,7 +326,7 @@ void WPASupplicant::attach_signals() {
 	g_signal_connect(proxy_p2p, "g-signal", G_CALLBACK(on_wpas_p2p_signal), this);
 }
 
-bool WPASupplicant::setup_p2p(IEConfig & conf) {
+bool WPASupplicant::setup_p2p() {
 	logger->info("setup p2p ..");
 
 	// attach wpas related signals
@@ -329,12 +335,9 @@ bool WPASupplicant::setup_p2p(IEConfig & conf) {
 	// scan
 	p2p_find();
 
-	// TODO: this info should be dynamic generated
-	// it's a long running service
-
 	// config setup
-	p2p_set_IE(conf);
-	p2p_set_config(conf);
+	p2p_set_IE();
+	p2p_set_config();
 
 	// extended listen
 	p2p_listen();

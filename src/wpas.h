@@ -39,21 +39,19 @@ inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDev
 inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
 inline const char * WPAS_DBUS_IF_GROUP = "fi.w1.wpa_supplicant1.Group";
 
-const int TIMEOUT_WPS_PROV_S = 15; // ref: wpas devel/p2p
-
 class WPASupplicant {
   public:
-	GCancellable * cancellable = nullptr;
-	DbusUtils *    dbus        = nullptr;
+	std::string   name;
+	P2PSettings * conf = nullptr;
 
-	IEConfig * ie_conf = nullptr;
+	DbusUtils *    dbus        = nullptr;
+	GCancellable * cancellable = nullptr;
 
 	WfdPeerManager peer_mgr;
-	guint32        notification_id     = 0;
-	guint32        notification_source = 0;
 
-	guint32     wps_provision_source = 0; // auto cancel wps on timeout
-	std::string wps_pin;                  // from go_nego to WPS
+	guint32 notification_id      = 0;
+	guint32 notification_source  = 0;
+	guint32 wps_provision_source = 0; // auto cancel wps on timeout
 
 	bool                               GO_negotiate_lock = false;
 	std::map<std::string, std::string> GO_path_to_name_map; // map group path to ifname
@@ -62,12 +60,12 @@ class WPASupplicant {
 	std::shared_ptr<spdlog::logger> logger;
 
   public:
-	WPASupplicant();
+	WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus = nullptr);
 	~WPASupplicant();
 
 	bool test();
 
-	bool setup_p2p(IEConfig & conf);
+	bool setup_p2p();
 	void attach_signals();
 
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
@@ -87,14 +85,14 @@ class WPASupplicant {
 	bool p2p_flush();
 
 	void p2p_reset_IE();
-	bool p2p_set_IE(IEConfig & conf);
-	bool p2p_set_config(IEConfig & conf);
+	bool p2p_set_IE();
+	bool p2p_set_config();
 	bool p2p_start_WPS(SView info, WPSMode mode);
 	bool p2p_cancel_WPS();
 	bool p2p_setup_GO();
 	bool p2p_stop_GO();
 
-	bool p2p_set_VendorExtension();
+	bool p2p_set_GO_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
 	bool run_dhcp_on_interface(SView ifname);
 

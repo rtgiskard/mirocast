@@ -6,7 +6,8 @@
 #include "utils.h"
 #include "wpas.h"
 
-WPASupplicant::WPASupplicant() {
+WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
+	: name(name), conf(conf), dbus(dbus) {
 	logger = spdlog::default_logger()->clone("wpas");
 
 	if (!cancellable)
@@ -16,6 +17,10 @@ WPASupplicant::WPASupplicant() {
 		dbus = new DbusUtils();
 		dbus->init();
 	}
+
+	// ref: MS-MICE SPEC: 2.2.8.2
+	if (name.find('.') != name.npos)
+		logger->warn("wpas device name({}) contains '.'", name);
 }
 
 WPASupplicant::~WPASupplicant() {
@@ -187,7 +192,7 @@ bool WPASupplicant::p2p_start_WPS(SView info, WPSMode mode) {
 			g_source_remove(wps_provision_source);
 
 		wps_provision_source = g_timeout_add_seconds(
-			TIMEOUT_WPS_PROV_S,
+			conf->wps_timeout,
 			[](void * data) {
 				auto wpas = (WPASupplicant *)data;
 				wpas->logger->debug("cancel WPS provision on timeout");
@@ -276,10 +281,10 @@ GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
 	return g_variant_new("aay", &builder);
 }
 
-bool WPASupplicant::p2p_set_VendorExtension() {
+bool WPASupplicant::p2p_set_GO_VendorExtension() {
 	logger->debug("set vendor extensions");
 
-	auto ve   = VendorExtention(ie_conf);
+	auto ve   = VendorExtention(conf, name);
 	auto v_ve = gvariant_from_VE(ve);
 
 	// set via dbus
@@ -381,13 +386,11 @@ bool WPASupplicant::is_p2p_capable() {
 	return p2p_yes;
 }
 
-bool WPASupplicant::p2p_set_IE(IEConfig & conf) {
+bool WPASupplicant::p2p_set_IE() {
 	logger->info("p2p set ie ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_MAIN);
 
-	ie_conf = &conf;
-
-	auto ie = WfdIE(&conf);
+	auto ie = WfdIE(conf);
 
 	// NOTE: looks like the property want only sub element bytes
 	std::byte * bytes = nullptr;
@@ -410,10 +413,14 @@ bool WPASupplicant::p2p_set_IE(IEConfig & conf) {
 void WPASupplicant::p2p_reset_IE() {
 	logger->info("p2p reset ie ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_MAIN);
+	if (!proxy) {
+		logger->warn("failed to get proxy");
+		return;
+	}
 	dbus->proxy_set_property(proxy, "WFDIEs", m_gv_new_ay((std::byte *){}, 0));
 }
 
-bool WPASupplicant::p2p_set_config(IEConfig & conf) {
+bool WPASupplicant::p2p_set_config() {
 	logger->info("p2p set config ..");
 	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
 
@@ -421,7 +428,7 @@ bool WPASupplicant::p2p_set_config(IEConfig & conf) {
 	uint8_t dev_type[] = {0x00, 0x01, 0x00, 0x50, 0xF2, 0x04, 0x00, 0x01};
 	logger->trace("dev type: {}", spdlog::to_hex(dev_type, dev_type + sizeof(dev_type)));
 
-	auto ve   = VendorExtention(ie_conf);
+	auto ve   = VendorExtention(conf, name);
 	auto v_ve = gvariant_from_VE(ve);
 
 	g_autofree gchar * ve_str = g_variant_print(v_ve, true);
@@ -431,13 +438,16 @@ bool WPASupplicant::p2p_set_config(IEConfig & conf) {
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-	g_variant_builder_add(&options, "{sv}", "DeviceName",
-	                      g_variant_new_string(conf.name.c_str()));
+	g_variant_builder_add(&options, "{sv}", "DeviceName", g_variant_new_string(name.c_str()));
 	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
 	                      m_gv_new_ay(dev_type, sizeof(dev_type)));
 	g_variant_builder_add(&options, "{sv}", "VendorExtension", v_ve);
-	g_variant_builder_add(&options, "{sv}", "GOIntent", g_variant_new_uint32(14));
-	// g_variant_builder_add(&options, "{sv}", "SsidPostfix", g_variant_new_string("GO-"));
+	g_variant_builder_add(&options, "{sv}", "GOIntent",
+	                      g_variant_new_uint32(conf->go_intent));
+
+	if (conf->go_postfix.size())
+		g_variant_builder_add(&options, "{sv}", "SsidPostfix",
+		                      g_variant_new_string(conf->go_postfix.c_str()));
 
 	// set_property wants "a{sv}" rather than "(a{sv})"
 	dbus->proxy_set_property(proxy, "P2PDeviceConfig", g_variant_builder_end(&options));
@@ -539,8 +549,14 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "peer",
 	                      g_variant_new_object_path(peer_path.data()));
-	g_variant_builder_add(&options, "{sv}", "go_intent", g_variant_new_int32(14));
-	g_variant_builder_add(&options, "{sv}", "wps_method", g_variant_new_string("pin"));
+	g_variant_builder_add(&options, "{sv}", "go_intent",
+	                      g_variant_new_int32(conf->go_intent));
+	g_variant_builder_add(&options, "{sv}", "wps_method",
+	                      g_variant_new_string(conf->wps_method.c_str()));
+
+	if (conf->wps_pin.size()) {
+		g_variant_builder_add(&options, "{sv}", "pin", g_variant_new_string("pin"));
+	}
 
 	vret = g_dbus_proxy_call_sync(proxy, "Connect", g_variant_new("(a{sv})", &options),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
@@ -553,9 +569,11 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	if (vret) {
 		char * pin = nullptr;
 		g_variant_get(vret, "(&s)", &pin);
-		wps_pin = pin;
-		logger->info("connect: generated pin: {}", pin);
-		p2p_start_WPS(pin, WPS_MODE_PIN);
+		if (conf->wps_pin.size() == 0) {
+			conf->wps_pin = pin;
+			logger->info("connect: generated pin: {}", pin);
+		}
+		p2p_start_WPS(conf->wps_pin, WPS_MODE_PIN);
 	}
 
 	m_gv_free(vret);
