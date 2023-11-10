@@ -324,11 +324,6 @@ bool WfdP2P::test() {
 	// run wpas test
 	wpas->test();
 
-	// update the devices
-	nm_scan_devices();
-
-	conf_sync_from_scan();
-
 	auto        ie     = WfdIE(conf);
 	std::byte * buf_ie = nullptr;
 	uint32_t    len_ie = ie.to_bytes(buf_ie, true);
