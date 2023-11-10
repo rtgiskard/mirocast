@@ -41,14 +41,14 @@ uint32_t P2PAttr::to_bytes(std::byte *& buf) {
 	return size;
 }
 
-P2PAttr * P2PAttr::new_capability(const IEConfig * conf) {
+P2PAttr * P2PAttr::new_capability() {
 	auto el = new P2PAttr(0x2001, 0x0001);
 	assert(el);
 
 	auto info = CapabilityInfo{
 		.mice = 0b1,   // mice support
 		.enc  = 0b1,   // must be 1 for pin = 1
-		.ver  = 0b001, // mice protocol
+		.ver  = 0b001, // protocol version
 		.pin  = 0b1,   // pin support
 	};
 
@@ -84,17 +84,18 @@ P2PAttr * P2PAttr::new_ip_addr(SView addr) {
 
 /* MS-MICE: Vendor Extension Attribute */
 
-VendorExtention::VendorExtention(const IEConfig * conf) {
+VendorExtention::VendorExtention(const P2PSettings * conf, SView hostname) {
 
 	wscvea = make_bytes(0x10, 0x49);       // it's a WSC vendor extension
 	oui    = make_bytes(0x00, 0x01, 0x37); // Wi-Fi Protected Setup (WPS) OUI
 	len    = 3;                            // calc: 3(oui) + sum_len(subs)
 
 	if (conf) {
-		subs.push_back(P2PAttr::new_capability(conf));
-		subs.push_back(P2PAttr::new_hostname(conf->name));
+		subs.push_back(P2PAttr::new_capability());
+		subs.push_back(P2PAttr::new_hostname(hostname));
 		subs.push_back(P2PAttr::new_conn_preference());
 
+		// no more than 1 according to MS-MICE SPEC: 2.2.8.3
 		if (conf->bssids.size() > 0)
 			subs.push_back(P2PAttr::new_bssid(conf->bssids.front()));
 

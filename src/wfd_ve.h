@@ -5,12 +5,12 @@
 #include <vector>
 
 #include "types.h"
-#include "wfd_ie.h"
+#include "config.h"
 
 struct CapabilityInfo {
 	uint8_t mice : 1; // mice support
 	uint8_t enc  : 1; // stream encryption
-	uint8_t ver  : 3; // version
+	uint8_t ver  : 3; // protocol version
 	uint8_t pin  : 1; // pin support
 	uint8_t rsvd : 2; // reserved
 };
@@ -31,7 +31,7 @@ class P2PAttr {
 
 	uint32_t to_bytes(std::byte *& buf);
 
-	static P2PAttr * new_capability(const IEConfig * conf);
+	static P2PAttr * new_capability();
 	static P2PAttr * new_hostname(SView hostname);
 	static P2PAttr * new_bssid(const MAC & mac);
 	static P2PAttr * new_conn_preference();
@@ -47,7 +47,7 @@ class VendorExtention {
 	std::vector<P2PAttr *> subs;
 
   public:
-	VendorExtention(const IEConfig * conf = nullptr);
+	VendorExtention(const P2PSettings * conf, SView hostname);
 	~VendorExtention();
 
 	// byte length: 2(wscvea) + 2(len) + len(misc)
