@@ -17,10 +17,6 @@ WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
 		dbus = new DbusUtils();
 		dbus->init();
 	}
-
-	// ref: MS-MICE SPEC: 2.2.8.2
-	if (name.find('.') != name.npos)
-		logger->warn("wpas device name({}) contains '.'", name);
 }
 
 WPASupplicant::~WPASupplicant() {

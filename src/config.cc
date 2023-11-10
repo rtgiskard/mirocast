@@ -1,6 +1,7 @@
 #include <fstream>
 #include <filesystem>
 #include <map>
+#include <regex>
 #include <vector>
 
 #include <uuid.h>
@@ -197,12 +198,26 @@ bool Config::verify() {
 		service.name               = buffer;
 	}
 
-	if (service.uuid.size() > 0) {
-		uuid_t buf;
-		auto   ret = uuid_parse(service.uuid.c_str(), buf);
-		if (ret != 0) {
-			logger->warn("invalid uuid: {}", service.uuid);
+	// ref: MS-MICE SPEC: 2.2.8.2
+	if (service.name.find('.') != service.name.npos) {
+		logger->warn("service name({}) contains '.'", service.name);
+		service.name = std::regex_replace(service.name, std::regex("\\."), "_");
+		logger->info("service name set to: {}", service.name);
+	}
 
+	{ // uuid check
+		uuid_t buf;
+		auto   gen_uuid = true;
+
+		if (service.uuid.size() > 0) {
+			auto ret = uuid_parse(service.uuid.c_str(), buf);
+			if (ret == 0)
+				gen_uuid = false;
+			else
+				logger->warn("invalid uuid: {}", service.uuid);
+		}
+
+		if (gen_uuid) {
 			uuid_generate(buf);
 			char uuid_str[36];
 			uuid_unparse(buf, uuid_str);
@@ -212,17 +227,19 @@ bool Config::verify() {
 		}
 	}
 
-	auto all_digit = [](const std::string & s) {
-		for (auto c : s) {
-			if (!std::isdigit(c))
-				return false;
+	{ // wps_pin check
+		auto all_digit = [](const std::string & s) {
+			for (auto c : s) {
+				if (!std::isdigit(c))
+					return false;
+			}
+			return true;
+		};
+		auto pin_len = service.p2p.wps_pin.size();
+		if ((pin_len != 0) && !((pin_len == 8) && all_digit(service.p2p.wps_pin))) {
+			logger->warn("ignore invalid WPS PIN: {}", service.p2p.wps_pin);
+			service.p2p.wps_pin = "";
 		}
-		return true;
-	};
-	auto pin_len = service.p2p.wps_pin.size();
-	if ((pin_len != 0) && !((pin_len == 8) && all_digit(service.p2p.wps_pin))) {
-		logger->warn("ignore invalid WPS PIN: {}", service.p2p.wps_pin);
-		service.p2p.wps_pin = "";
 	}
 
 	if (service.p2p.go_intent > 15) {
