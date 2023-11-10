@@ -34,15 +34,14 @@ class WfdP2P {
 	std::vector<NMDeviceWifiP2P *>  dev_p2p;
 	std::vector<NMDeviceEthernet *> dev_eth;
 
-	IEConfig conf;
+	P2PSettings * conf = nullptr;
+	std::string   name;
 
   public:
 	WfdP2P();
 	~WfdP2P();
 
-	void load_settings(const ServiceSettings * settings);
-
-	bool init(const ServiceSettings * settings);
+	bool init(ServiceSettings * settings);
 	bool test();
 
 	bool scan();
@@ -61,9 +60,9 @@ class WfdP2P {
 	bool nm_setup_go();
 	bool nm_enable_dhcp_on_device(NMDevice * device);
 
-	// the returned mac bytes need to be freed manually
+	// the returned mac bytes need to be free manually
 	std::vector<MAC> get_active_wifi_bssids();
-	std::vector<MAC> get_active_wifi_macaddrs();
+	std::vector<MAC> get_active_wifi_macs();
 
 	// internal reference of libnm, no need to free
 	std::vector<const char *> get_device_addrs_ip4(NMDevice * dev);

@@ -24,17 +24,8 @@ WfdP2P::~WfdP2P() {
 		delete wpas;
 }
 
-void WfdP2P::load_settings(const ServiceSettings * settings) {
-	conf.name = settings->name;
-
-	conf.throughput = 1000;
-}
-
-bool WfdP2P::init(const ServiceSettings * settings) {
+bool WfdP2P::init(ServiceSettings * settings) {
 	logger->debug("init ..");
-
-	// update conf with the service settings
-	load_settings(settings);
 
 	if (state != WFD_P2P_NULL) {
 		logger->warn("already init");
@@ -43,6 +34,9 @@ bool WfdP2P::init(const ServiceSettings * settings) {
 
 	if (!cancellable)
 		cancellable = g_cancellable_new();
+
+	conf = &settings->p2p;
+	name = settings->name;
 
 	// create a nested mainloop with same context to wait until finished
 	wloop = g_main_loop_new(nullptr, false);
@@ -83,7 +77,7 @@ bool WfdP2P::init(const ServiceSettings * settings) {
 
 	// setup wpas after nm client
 	if (!wpas)
-		wpas = new WPASupplicant();
+		wpas = new WPASupplicant(conf, name);
 
 	return true;
 }
@@ -135,7 +129,10 @@ bool WfdP2P::connect(SView name) {
 	return false;
 }
 
-bool WfdP2P::disconnect() { return wpas->p2p_disconnect(); }
+bool WfdP2P::disconnect() {
+	state = WFD_P2P_READY;
+	return wpas->p2p_disconnect();
+}
 
 bool WfdP2P::start() {
 	if (state != WFD_P2P_READY) {
@@ -148,13 +145,15 @@ bool WfdP2P::start() {
 		return false;
 	}
 
+	// TODO: p2p work with dynamic conf
+
+	// scan to get a fresh device list
+	nm_scan_devices();
+
 	if (!conf_sync_from_scan()) {
 		logger->warn("failed to check and update p2p dev config");
 		return false;
 	}
-
-	// scan to get a fresh device list
-	nm_scan_devices();
 
 	// TODO: setup wifi p2p with NM or wpas
 	nm_setup_p2p();   // this only log info at the time
@@ -167,7 +166,6 @@ bool WfdP2P::stop() {
 	if (state == WFD_P2P_CONNECTED)
 		disconnect();
 
-	// TODO: reset IE: check proxy first
 	wpas->p2p_reset_IE();
 
 	return true;
@@ -239,8 +237,8 @@ std::vector<MAC> WfdP2P::get_active_wifi_bssids() {
 	return bssids;
 }
 
-std::vector<MAC> WfdP2P::get_active_wifi_macaddrs() {
-	std::vector<MAC> macaddrs;
+std::vector<MAC> WfdP2P::get_active_wifi_macs() {
+	std::vector<MAC> macs;
 
 	for (auto wdev : dev_wifi) {
 		auto aconn = nm_device_get_active_connection((NMDevice *)wdev);
@@ -248,11 +246,11 @@ std::vector<MAC> WfdP2P::get_active_wifi_macaddrs() {
 			auto mac = nm_device_get_hw_address((NMDevice *)wdev);
 			MAC  buf;
 			nm_utils_hwaddr_aton(mac, buf.begin(), sizeof(MAC));
-			macaddrs.push_back(buf);
+			macs.push_back(buf);
 		}
 	}
 
-	return macaddrs;
+	return macs;
 }
 
 std::vector<const char *> WfdP2P::get_device_addrs_ip4(NMDevice * dev) {
@@ -287,9 +285,13 @@ void WfdP2P::wpas_setup_p2p() {
 		return;
 	}
 
-	// fill the IEConfig from wifi device info
+	wpas->setup_p2p();
+}
+
+bool WfdP2P::conf_sync_from_scan() {
+	// fill conf from wifi device info
 	auto bssids   = get_active_wifi_bssids();
-	auto macaddrs = get_active_wifi_macaddrs();
+	auto macs     = get_active_wifi_macs();
 	auto ip_addrs = std::vector<std::string>();
 
 	// select only 1 ip: wifi > eth > p2p
@@ -307,21 +309,13 @@ void WfdP2P::wpas_setup_p2p() {
 			ip_addrs.push_back(addrs.front());
 	}
 
-	// use the first active wifi connection
+	// TODO: only use the first active wifi connection
 	if (bssids.size() > 0)
-		conf.bssids.push_back(bssids.front());
-	if (macaddrs.size() > 0)
-		conf.macaddrs.push_back(macaddrs.front());
+		conf->bssids.push_back(bssids.front());
+	if (macs.size() > 0)
+		conf->macs.push_back(macs.front());
 	if (ip_addrs.size() > 0)
-		conf.addrs.push_back(ip_addrs.front());
-
-	wpas->setup_p2p(conf);
-}
-
-bool WfdP2P::conf_sync_from_scan() {
-	// TODO: p2p scan and update config info
-	conf.throughput = 1000;
-	conf.cp_state   = CS_NONE;
+		conf->addrs.push_back(ip_addrs.front());
 
 	return true;
 }
@@ -330,30 +324,16 @@ bool WfdP2P::test() {
 	// run wpas test
 	wpas->test();
 
-	conf_sync_from_scan();
-
 	// update the devices
 	nm_scan_devices();
 
-	// scan wifi info
-	auto bssids   = get_active_wifi_bssids();
-	auto macaddrs = get_active_wifi_macaddrs();
+	conf_sync_from_scan();
 
-	std::vector<std::string> ip4addrs;
-	for (auto wdev : dev_wifi) {
-		auto new_addrs = get_device_addrs_ip4((NMDevice *)wdev);
-		ip4addrs.insert(ip4addrs.end(), new_addrs.begin(), new_addrs.end());
-	}
-
-	conf.bssids   = bssids;
-	conf.macaddrs = macaddrs;
-	conf.addrs    = ip4addrs;
-
-	auto        ie     = WfdIE(&conf);
+	auto        ie     = WfdIE(conf);
 	std::byte * buf_ie = nullptr;
 	uint32_t    len_ie = ie.to_bytes(buf_ie, true);
 
-	auto        ve     = VendorExtention(&conf);
+	auto        ve     = VendorExtention(conf, name);
 	std::byte * buf_ve = nullptr;
 	uint32_t    len_ve = ve.to_bytes(buf_ve, true);
 
@@ -368,15 +348,15 @@ bool WfdP2P::test() {
 		logger->info("wifi p2p device: {}", nm_device_get_iface((NMDevice *)dev));
 
 	// convert, log and free
-	for (auto bytes : bssids) {
+	for (auto bytes : conf->bssids) {
 		g_autofree char * mac = nm_utils_hwaddr_ntoa(bytes.begin(), sizeof(MAC));
 		logger->info("bssid: {}", mac);
 	}
-	for (auto bytes : macaddrs) {
+	for (auto bytes : conf->macs) {
 		g_autofree char * mac = nm_utils_hwaddr_ntoa(bytes.begin(), sizeof(MAC));
 		logger->info("mac: {}", mac);
 	}
-	for (auto addr : ip4addrs) {
+	for (auto addr : conf->addrs) {
 		logger->info("addr: {}", addr);
 	}
 	logger->info("--------");
