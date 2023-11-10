@@ -2,6 +2,7 @@
 #define INCLUDE_CONFIG_H
 
 #include <string>
+#include <vector>
 #include <argparse/argparse.hpp>
 
 #include "types.h"
@@ -18,16 +19,33 @@ struct RtspSettings {
 	std::string uibc_caps = "";
 };
 
-struct ServiceSettings {
-	std::string name = ""; // wfd name, leave empty to use hostname
+struct P2PSettings {
+	uint        go_freq   = 0;
+	uint        go_intent = 14;
+	std::string go_prefix = "";
 
-	int  rtp_port  = 7236; // udp port for renderer to attach to play rtp stream
-	int  mice_port = 7250; // mice tcp control port, should be 7250
+	std::string wps_pin     = ""; // use a fixed pin code for connection
+	uint        wps_timeout = 15; // s, WPS provisioning timeout
+
+	std::vector<std::string> addrs;  // addr for direct connection
+	std::vector<MAC>         macs;   // mac addr of wifi interface
+	std::vector<MAC>         bssids; // bssid of AP/GO device
+
+	uint throughput = 1000; // Mbps, Max average throughput of the WFD Device
+};
+
+struct ServiceSettings {
+	std::string name; // wfd name, leave empty to use hostname
+	std::string uuid; // fixed uuid, leave empty to use random uuid
+
+	uint rtp_port  = 7236; // udp port for renderer to attach to play rtp stream
+	uint mice_port = 7250; // mice tcp control port, should be 7250
 	bool no_p2p    = true; // disable wifi p2p
 
 	std::string renderer = ""; // cmd to render the media stream instead when set
 
-	RtspSettings rtsp; // rtsp params
+	RtspSettings rtsp;
+	P2PSettings  p2p;
 };
 
 struct LogSettings {

@@ -3,6 +3,7 @@
 #include <map>
 #include <vector>
 
+#include <uuid.h>
 #include <gio/gio.h>
 
 #include <toml++/toml.h>
@@ -73,6 +74,17 @@ bool Config::load(SView path) {
 	service.no_p2p    = tbl["service"]["no_p2p"].value_or(service.no_p2p);
 	service.renderer  = tbl["service"]["renderer"].value_or(service.renderer);
 
+	service.p2p.wps_pin = tbl["service"]["p2p"]["wps_pin"].value_or(service.p2p.wps_pin);
+	service.p2p.go_freq = tbl["service"]["p2p"]["go_freq"].value_or(service.p2p.go_freq);
+	service.p2p.go_intent =
+		tbl["service"]["p2p"]["go_intent"].value_or(service.p2p.go_intent);
+	service.p2p.go_prefix =
+		tbl["service"]["p2p"]["go_prefix"].value_or(service.p2p.go_prefix);
+	service.p2p.wps_timeout =
+		tbl["service"]["p2p"]["wps_timeout"].value_or(service.p2p.wps_timeout);
+	service.p2p.throughput =
+		tbl["service"]["p2p"]["throughput"].value_or(service.p2p.throughput);
+
 	service.rtsp.vcodec = tbl["service"]["rtsp"]["vcodec"].value_or(service.rtsp.vcodec);
 	service.rtsp.acodec = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
 	service.rtsp.uibc_caps =
@@ -99,13 +111,26 @@ void Config::dump(SView path) {
 		{"uibc_caps", service.rtsp.uibc_caps},
 	};
 
+	auto tbl_p2p = toml::table{
+		{"go_freq",     service.p2p.go_freq    },
+        {"go_intent",   service.p2p.go_intent  },
+		{"go_prefix",   service.p2p.go_prefix  },
+
+		{"wps_pin",     service.p2p.wps_pin    },
+        {"wps_timeout", service.p2p.wps_timeout},
+
+		{"throughput",  service.p2p.throughput },
+	};
+
 	auto tbl_service = toml::table{
 		{"name",      service.name     },
-        {"renderer",  service.renderer },
+		{"uuid",      service.uuid     },
+		{"renderer",  service.renderer },
 		{"rtp_port",  service.rtp_port },
-        {"mice_port", service.mice_port},
+		{"mice_port", service.mice_port},
 		{"no_p2p",    service.no_p2p   },
-        {"rtsp",      tbl_rtsp         },
+		{"rtsp",      tbl_rtsp         },
+		{"p2p",       tbl_p2p          },
 	};
 
 	auto tbl = toml::table{
@@ -152,7 +177,7 @@ bool Config::verify() {
 		logger->warn("settings: mice control port is not the standard 7250/tcp, cur: {}",
 		             service.mice_port);
 
-	if (service.name.length() == 0) {
+	if (service.name.size() == 0) {
 		logger->info("service name empty, trying to get hostname");
 
 		char buffer[28];
@@ -170,6 +195,39 @@ bool Config::verify() {
 		// anyway, the buffer must be null-terminated(in case it's too long)
 		buffer[sizeof(buffer) - 1] = 0;
 		service.name               = buffer;
+	}
+
+	if (service.uuid.size() > 0) {
+		uuid_t buf;
+		auto   ret = uuid_parse(service.uuid.c_str(), buf);
+		if (ret != 0) {
+			logger->warn("invalid uuid: {}", service.uuid);
+
+			uuid_generate(buf);
+			char uuid_str[36];
+			uuid_unparse(buf, uuid_str);
+
+			service.uuid = std::string(uuid_str, sizeof(uuid_str));
+			logger->info("gen uuid: {}", service.uuid);
+		}
+	}
+
+	auto all_digit = [](const std::string & s) {
+		for (auto c : s) {
+			if (!std::isdigit(c))
+				return false;
+		}
+		return true;
+	};
+	auto pin_len = service.p2p.wps_pin.size();
+	if ((pin_len != 0) && !((pin_len == 8) && all_digit(service.p2p.wps_pin))) {
+		logger->warn("ignore invalid WPS PIN: {}", service.p2p.wps_pin);
+		service.p2p.wps_pin = "";
+	}
+
+	if (service.p2p.go_intent > 15) {
+		logger->warn("ignore invalid go_intent: {}", service.p2p.go_intent);
+		service.p2p.go_intent = 14;
 	}
 
 	return true;
