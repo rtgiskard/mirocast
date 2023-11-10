@@ -71,6 +71,7 @@ class WPASupplicant {
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
 	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);
 	std::string  get_ifname(SView path);
+	std::string  get_peer_name(SView path);
 	guint32      get_frequency();
 	bool         remove_interface(SView path);
 	bool         is_p2p_capable();

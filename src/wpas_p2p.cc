@@ -9,47 +9,37 @@
 static void on_device_found(GVariant * parameters, WPASupplicant * wpas) {
 	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',)'
 	auto logger = wpas->logger;
-	auto mgr    = wpas->peer_mgr;
+	auto mgr    = &wpas->peer_mgr;
 
 	char * path = nullptr;
 	g_variant_get(parameters, "(&o)", &path);
 
-	WfdPeer peer = {.name = "<>"};
-	mgr.parse_obj_path(path, peer.addr);
-
-	// get peer name from dbus
-	auto proxy = wpas->get_proxy_by_id(WPAS_PROXY_PEER, path);
-	auto vprop = wpas->dbus->proxy_get_property(proxy, "DeviceName");
-	if (!vprop) {
-		logger->warn("peer found: failed to access peer via dbus");
-		return;
-	}
-	peer.name = m_gv_get_string(vprop);
-	m_gv_free(vprop);
+	WfdPeer peer = {.name = wpas->get_peer_name(path)};
+	mgr->parse_obj_path(path, peer.addr);
 
 	// add peer and log
-	mgr.add(peer);
-	logger->debug("peer found: ({}, {})", peer.name, mgr.hex_of_mac(peer.addr));
+	mgr->add(peer);
+	logger->debug("peer found: ({}, {})", peer.name, mgr->hex_of_mac(peer.addr));
 }
 
 static void on_device_lost(GVariant * parameters, WPASupplicant * wpas) {
 	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Peers/7ab462cbc250',)
 	auto logger = wpas->logger;
-	auto mgr    = wpas->peer_mgr;
+	auto mgr    = &wpas->peer_mgr;
 
 	char * path = nullptr;
 	g_variant_get(parameters, "(&o)", &path);
 
 	MAC addr;
-	mgr.parse_obj_path(path, addr);
-	auto peer = mgr.get(addr);
+	mgr->parse_obj_path(path, addr);
+	auto peer = mgr->get(addr);
 
 	// case that peer not add to the pool, peer already found before the server
 	if (peer) {
-		logger->debug("peer lost: ({}, {})", peer->name, mgr.hex_of_mac(addr));
-		mgr.remove(addr);
+		logger->debug("peer lost: ({}, {})", peer->name, mgr->hex_of_mac(addr));
+		mgr->remove(addr);
 	} else {
-		logger->debug("peer lost: (<unknown>, {})", mgr.hex_of_mac(addr));
+		logger->debug("peer lost: (<unknown>, {})", mgr->hex_of_mac(addr));
 	}
 }
 
@@ -111,7 +101,7 @@ static void on_req_display_pin(GVariant * parameters, WPASupplicant * wpas) {
 	//	objectpath '/fi/w1/wpa_supplicant1/Interfaces/0/Peers/7ab462cbc250',
 	//	'78267374')
 	auto logger = wpas->logger;
-	auto mgr    = wpas->peer_mgr;
+	auto mgr    = &wpas->peer_mgr;
 
 	gchar * path = nullptr;
 	gchar * pin  = nullptr;
@@ -120,8 +110,8 @@ static void on_req_display_pin(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_get_child(parameters, 1, "&s", &pin);
 
 	MAC addr;
-	mgr.parse_obj_path(path, addr);
-	auto peer_mac = mgr.hex_of_mac(addr);
+	mgr->parse_obj_path(path, addr);
+	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
 	wpas->notify_pin(pin, peer_mac);
@@ -133,7 +123,7 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	// 	uint16 1, byte 0x00
 	// )
 	auto logger = wpas->logger;
-	auto mgr    = wpas->peer_mgr;
+	auto mgr    = &wpas->peer_mgr;
 
 	gchar * path      = nullptr;
 	guint16 go_intent = 0;
@@ -144,8 +134,8 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_get_child(parameters, 2, "y", &byte);
 
 	MAC addr;
-	mgr.parse_obj_path(path, addr);
-	auto peer_mac = mgr.hex_of_mac(addr);
+	mgr->parse_obj_path(path, addr);
+	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, go_intent, byte);
 	wpas->notify_connected(peer_mac);
@@ -163,18 +153,78 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 }
 
 static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
-	// data: ({
+	// data android: ({
 	//	'peer_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/0/Peers/7ab462cbc250'>,
 	//	'status': <0>, 'passphrase': <'SYFirGyR'>, 'role_go': <'GO'>, 'frequency': <5785>,
 	//	'ssid': <[byte 0x44, 0x49, 0x52, 0x45, 0x43, 0x54, 0x2d, 0x6e, 0x78, 0x47, 0x4f,
-	// 0x2d]>, 	'peer_device_addr': <[byte 0x7a, 0xb4, 0x62, 0xcb, 0xc2, 0x50]>,
+	//		0x2d]>,
+	//	'peer_device_addr': <[byte 0x7a, 0xb4, 0x62, 0xcb, 0xc2, 0x50]>,
 	//	'peer_interface_addr': <[byte 0x7a, 0xb4, 0x62, 0xcb, 0xc2, 0x50]>,
 	//	'wps_method': <'Display'>,
 	//	'frequency_list': <[5785]>, 'persistent_group': <0>,
 	//	'peer_config_timeout': <uint32 20>},)
+	//
+	// data windows: ({
+	//	'peer_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/17/Peers/a4423bf5205e'>,
+	//	'status': <0>, 'role_go': <'client'>, 'frequency': <5220>,
+	//	'ssid': <[byte 0x44, 0x49, 0x52, 0x45, 0x43, 0x54, 0x2d, 0x5a, 0x78, 0x4c, 0x41, 0x50,
+	//		0x54, 0x4f, 0x50, 0x2d, 0x53, 0x4c, 0x4e, 0x46, 0x52, 0x36, 0x45, 0x4a, 0x44,
+	//		0x51, 0x4a, 0x47]>,
+	//	'peer_device_addr': <[byte 0xa4, 0x42, 0x3b, 0xf5, 0x20, 0x5e]>,
+	//	'peer_interface_addr': <[byte 0xa6, 0x42, 0x3b, 0xf5, 0x20, 0x5d]>,
+	//	'wps_method':<'Display'>,
+	//	'frequency_list': <[2412, 2417, 2422, 2427, 2432, 2437, 2442, 2447, 2452, 2457, 2462,
+	//		5180, 5220]>,
+	//	'persistent_group': <0>,
+	//	'peer_config_timeout': <uint32 50>
+	//},)
+	auto logger = wpas->logger;
+	auto mgr    = &wpas->peer_mgr;
 
-	// setup GO with the provided info
+	GVariant * v = nullptr;
+	g_variant_get(parameters, "(@a{sv})", &v);
+
+	const char * peer_path = nullptr;
+	g_variant_lookup(v, "peer_object", "&o", &peer_path);
+
+	const char * role = nullptr;
+	g_variant_lookup(v, "role_go", "&s", &role);
+
+	GVariant * v_ay = nullptr;
+	g_variant_lookup(v, "ssid", "@ay", &v_ay);
+	gsize len  = 0;
+	auto  ssid = (guint8 *)g_variant_get_fixed_array(v_ay, &len, 1);
+
+	const char * wps_method = nullptr;
+	g_variant_lookup(v, "wps_method", "&s", &wps_method);
+
+	guint32 freq = 0;
+	g_variant_lookup(v, "frequency", "u", &freq);
+
+	WfdPeer peer;
+	mgr->parse_obj_path(peer_path, peer.addr);
+	// get peer name: try first in mgr to avoid a dbus call
+	auto p = mgr->get(peer.addr);
+	if (p == nullptr)
+		peer.name = wpas->get_peer_name(peer_path);
+	else
+		peer.name = p->name;
+
+	// passphrase whill not be present if not GO
+	const char * passphrase = nullptr;
+	g_variant_lookup(v, "passphrase", "&s", &passphrase);
+
+	logger->info("GO negotiation success with peer({}, {}):\n"
+	             "\trole: {}, freq: {}, wps_method: {}\n"
+	             "\tssid: {}, passphrase: {}",
+	             peer.name, mgr->hex_of_mac(peer.addr), role, freq, wps_method, (char *)ssid,
+	             passphrase ?: "-");
+
+	// wpas will setup the GO device automatically
 	// wpas->p2p_setup_GO();
+
+	g_variant_unref(v);
+	g_variant_unref(v_ay);
 }
 
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {

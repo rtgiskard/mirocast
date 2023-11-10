@@ -131,6 +131,20 @@ std::string WPASupplicant::get_ifname(SView path) {
 	return ifname;
 }
 
+std::string WPASupplicant::get_peer_name(SView path) {
+	auto proxy = get_proxy_by_id(WPAS_PROXY_PEER, path);
+	auto vprop = dbus->proxy_get_property(proxy, "DeviceName");
+	if (!vprop) {
+		logger->warn("failed to get peer name: {}", path);
+		return "<>";
+	}
+
+	auto name = m_gv_get_string(vprop);
+	m_gv_free(vprop);
+
+	return name;
+}
+
 guint32 WPASupplicant::get_frequency() {
 	auto proxy = get_proxy_by_id(WPAS_PROXY_BASE);
 
