@@ -13,9 +13,9 @@ WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
 	if (!cancellable)
 		cancellable = g_cancellable_new();
 
-	if (!dbus) {
-		dbus = new DbusUtils();
-		dbus->init();
+	if (!this->dbus) {
+		this->dbus = new DbusUtils();
+		this->dbus->init();
 	}
 }
 
