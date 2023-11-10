@@ -231,21 +231,36 @@ static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
 }
 
-static void on_find_stopped(GVariant * parameters, WPASupplicant * wpas) {
-	wpas->logger->debug("find stopped");
+static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
+	auto logger = wpas->logger;
+	logger->warn("Group formation failed");
 
-	// find will stop on go negotiation success
-	// wpas->p2p_find(); // break go nego
-	wpas->find_restart_source = g_timeout_add_seconds(
-		wpas->conf->wps_timeout,
+	g_idle_add(
 		[](void * data) {
 			auto wpas = (WPASupplicant *)data;
 			wpas->logger->debug("p2p restart ..");
 			wpas->p2p_setup_routine();
-			wpas->find_restart_source = 0;
 			return G_SOURCE_REMOVE;
 		},
 		wpas);
+}
+
+static void on_find_stopped(GVariant * parameters, WPASupplicant * wpas) {
+	wpas->logger->debug("find stopped");
+
+	// find will stop on go negotiation success
+	/*
+	wpas->find_restart_source = g_timeout_add_seconds(
+	    wpas->conf->wps_timeout,
+	    [](void * data) {
+	        auto wpas = (WPASupplicant *)data;
+	        wpas->logger->debug("p2p restart ..");
+	        wpas->p2p_setup_routine();
+	        wpas->find_restart_source = 0;
+	        return G_SOURCE_REMOVE;
+	    },
+	    wpas);
+	*/
 }
 
 static void on_invitation(GVariant * parameters, WPASupplicant * wpas) {
@@ -341,18 +356,19 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 
 	// the handler map
 	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
-		{"DeviceFound",						 on_device_found   },
-		{"DeviceLost",						  on_device_lost    },
-		{"GroupStarted",                        on_group_started  },
-		{"GroupFinished",                       on_group_finished },
-		{"InvitationReceived",                  on_invitation     },
-		{"GONegotiationRequest",                on_go_neg_request },
-		{"GONegotiationSuccess",                on_go_neg_success },
-		{"GONegotiationFailure",                on_go_neg_failure },
-		{"WpsFailed",						   on_wps_failed     },
-		{"FindStopped",						 on_find_stopped   },
+		{"DeviceFound",						 on_device_found        },
+		{"DeviceLost",						  on_device_lost         },
+		{"GroupStarted",                        on_group_started       },
+		{"GroupFinished",                       on_group_finished      },
+		{"InvitationReceived",                  on_invitation          },
+		{"GONegotiationRequest",                on_go_neg_request      },
+		{"GONegotiationSuccess",                on_go_neg_success      },
+		{"GONegotiationFailure",                on_go_neg_failure      },
+		{"GroupFormationFailure",               on_go_formation_failure},
+		{"WpsFailed",						   on_wps_failed          },
+		{"FindStopped",						 on_find_stopped        },
 
-		{"ProvisionDiscoveryRequestDisplayPin", on_req_display_pin},
+		{"ProvisionDiscoveryRequestDisplayPin", on_req_display_pin     },
 	};
 
 	if (map.find(signal_name) != map.end())
