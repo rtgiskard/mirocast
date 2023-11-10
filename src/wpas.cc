@@ -565,9 +565,12 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	g_variant_builder_add(&options, "{sv}", "wps_method",
 	                      g_variant_new_string(conf->wps_method.c_str()));
 
-	if (conf->wps_pin.size()) {
-		g_variant_builder_add(&options, "{sv}", "pin", g_variant_new_string("pin"));
-	}
+	// PIN: wps_pin_request > conf->wps_pin > random
+	if (wps_pin_request.size() == 0 && conf->wps_pin.size() > 0)
+		wps_pin_request = conf->wps_pin;
+	if (wps_pin_request.size() > 0)
+		g_variant_builder_add(&options, "{sv}", "pin",
+		                      g_variant_new_string(wps_pin_request.c_str()));
 
 	vret = g_dbus_proxy_call_sync(proxy, "Connect", g_variant_new("(a{sv})", &options),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
@@ -580,11 +583,15 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	if (vret) {
 		char * pin = nullptr;
 		g_variant_get(vret, "(&s)", &pin);
-		if (conf->wps_pin.size() == 0) {
-			conf->wps_pin = pin;
+		if (wps_pin_request.size() == 0) {
 			logger->info("connect: generated pin: {}", pin);
+			wps_pin_request = pin;
 		}
-		p2p_start_WPS(conf->wps_pin, WPS_MODE_PIN);
+
+		p2p_start_WPS(wps_pin_request, WPS_MODE_PIN);
+
+		// wps_pin_request only comes from PD, reset to avoid interference
+		wps_pin_request = "";
 	}
 
 	m_gv_free(vret);
@@ -654,8 +661,8 @@ bool WPASupplicant::notify_pin(SView pin, SView peer) {
 		notification_id = 0;
 	}
 
-	// start WPS for peer to connect
-	p2p_start_WPS(pin, WPS_MODE_PIN);
+	// the notification comes from PD, set wps_pin_request for p2p_connect on go_neg_request
+	wps_pin_request = pin;
 
 	// save the notification id
 	notification_id =

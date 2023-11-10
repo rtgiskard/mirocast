@@ -53,6 +53,9 @@ class WPASupplicant {
 	guint32 notification_source  = 0;
 	guint32 wps_provision_source = 0; // auto cancel wps on timeout
 
+	// PIN from ProvisionDiscoveryRequestDisplayPin, takes priority on p2p_connect
+	std::string wps_pin_request;
+
 	bool                               GO_negotiate_lock = false;
 	std::map<std::string, std::string> GO_path_to_name_map; // map group path to ifname
 	std::string                        GO_path;             // current group path
