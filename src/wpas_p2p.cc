@@ -199,7 +199,7 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_lookup(v, "wps_method", "&s", &wps_method);
 
 	guint32 freq = 0;
-	g_variant_lookup(v, "frequency", "u", &freq);
+	g_variant_lookup(v, "frequency", "i", &freq);
 
 	WfdPeer peer;
 	mgr->parse_obj_path(peer_path, peer.addr);
@@ -215,7 +215,7 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_lookup(v, "passphrase", "&s", &passphrase);
 
 	logger->info("GO negotiation success with peer({}, {}):\n"
-	             "\trole: {}, freq: {}, wps_method: {}\n"
+	             "\trole: {}, freq: {} MHz, wps_method: {}\n"
 	             "\tssid: {}, passphrase: {}",
 	             peer.name, mgr->hex_of_mac(peer.addr), role, freq, wps_method, (char *)ssid,
 	             passphrase ?: "-");
