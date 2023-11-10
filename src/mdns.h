@@ -19,6 +19,7 @@ class MDnsUtils {
 	std::shared_ptr<spdlog::logger> logger;
 
 	ServiceSettings * settings = nullptr;
+	std::string       name; // local name init from settings
 
 	// avahi client over dbus
 	AvahiClient *         client  = nullptr;

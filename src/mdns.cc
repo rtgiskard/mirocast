@@ -26,8 +26,8 @@ static void on_entry_group_cb(AvahiEntryGroup * g, AvahiEntryGroupState s, void 
 	case AVAHI_ENTRY_GROUP_COLLISION:
 		logger->warn("entry group: COLLISION({})", (int)s);
 		{
-			char * alt_name = avahi_alternative_service_name(mdns->settings->name.c_str());
-			mdns->settings->name = alt_name;
+			char * alt_name = avahi_alternative_service_name(mdns->name.c_str());
+			mdns->name      = alt_name;
 			avahi_free(alt_name);
 		}
 		avahi_entry_group_reset(mdns->group);
@@ -194,6 +194,7 @@ bool MDnsUtils::init(ServiceSettings * s) {
 	logger->debug("init ..");
 
 	settings = s;
+	name     = s->name;
 
 	/* Optional: Tell avahi to use g_malloc and g_free */
 	avahi_set_allocator(avahi_glib_allocator());
@@ -252,7 +253,7 @@ bool MDnsUtils::reset() {
 }
 
 bool MDnsUtils::register_service(AvahiClient * client) {
-	logger->info("register service with name: '{}'", settings->name);
+	logger->info("register service with name: '{}'", name);
 
 	if (!group) {
 		group = avahi_entry_group_new(client, on_entry_group_cb, this);
@@ -264,31 +265,35 @@ bool MDnsUtils::register_service(AvahiClient * client) {
 		return false;
 	}
 
-	// TXT record: device name, uuid, ...
-	auto txt_devname          = "dev_name=" + settings->name;
+	// TXT record, ref: MICE SPEC: 3.1.3, Miracast SPEC: 5.5
+	auto txt_devname          = "dev_name=" + name;
+	auto txt_container_id     = "container_id={}" + settings->uuid;
 	char txt_uuid[5 + 16 + 1] = "UUID="; // uuid buffer, end with '\0'
-	char uuid_str[37];                   // buffer for uuid str, 36 + 1('\0')
 
-	auto ptr = (uuid_t *)(txt_uuid + 5); // pointer to write in place
-	uuid_generate(*ptr);                 // generate uuid in the buffer
-	uuid_unparse(*ptr, uuid_str);        // unparse uuid to string
-	logger->debug("txt uuid str: {}", uuid_str);
-	logger->trace("txt uuid hex: {}", spdlog::to_hex(txt_uuid, txt_uuid + 22));
+	{ // parse uuid
+		auto ptr = (uuid_t *)(txt_uuid + 5);
+		auto ret = uuid_parse(settings->uuid.c_str(), *ptr);
+		assert(ret == 0); // the settings should provide a valid uuid
+	}
+
+	logger->debug("txt uuid str: {}", settings->uuid);
+	logger->trace("txt uuid hex: {}", spdlog::to_hex(txt_uuid, txt_uuid + sizeof(txt_uuid)));
 
 	// TODO: multicast on all interface, all protocol, add txt data
+
 	auto ret = avahi_entry_group_add_service(
-		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0,
-		settings->name.c_str(), MCAST_SINK_TYPE, NULL, NULL, settings->mice_port,
+		group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, (AvahiPublishFlags)0, name.c_str(),
+		MCAST_SINK_TYPE, NULL, NULL, settings->mice_port, txt_container_id.c_str(), txt_uuid,
 		"Type=p-sink", "ses_avail=1", "Hdcp=0", "aud_psink=0", "aud_src=0", "proto_ver=2.0",
-		txt_devname.c_str(), txt_uuid, NULL);
+		txt_devname.c_str(), NULL);
 
 	if (ret < 0) {
 		if (ret == AVAHI_ERR_COLLISION) {
 			logger->warn("entry group collision: {}", avahi_strerror(ret));
-			char * alt_name = avahi_alternative_service_name(settings->name.c_str());
-			settings->name  = alt_name;
+			char * alt_name = avahi_alternative_service_name(name.c_str());
+			name            = alt_name;
 			avahi_free(alt_name);
-			logger->info("use alternative name: {}", settings->name);
+			logger->info("use alternative name: {}", name);
 			avahi_entry_group_reset(group);
 			return register_service(client);
 		}
