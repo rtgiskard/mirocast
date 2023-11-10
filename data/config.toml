@@ -15,6 +15,14 @@ renderer = ''		# gstreamer pipeline or external cmd with prefix 'EXT:', used to 
   #vcodec = '00 00 01 01 00000001 00000000 00000000 00 0000 0000 00 none none'
   uibc_caps = 'input_category_list=GENERIC, HIDC;generic_cap_list=Keyboard, Mouse;hidc_cap_list=Keyboard/USB, Mouse/USB;port=none'
 
+  [service.p2p]
+  go_freq = 0		# valid wifi freq, 0 to auto select
+  go_intent = 14	# [0,15], the sink is intent to be GO
+  go_postfix = ''
+  wps_pin = ''
+  wps_timeout = 15	# s, WPS provisioning timeout, ref: wpas devel/p2p.html
+  throughput = 1000	# Mbps, Max average throughput of the WFD Device
+
 [log]
 dir = './logs'
 flush_interval = 1
