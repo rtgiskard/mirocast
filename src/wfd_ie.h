@@ -6,23 +6,13 @@
 #include <vector>
 
 #include "types.h"
+#include "config.h"
 
 enum CoupledState {
-	CS_NONE     = 0b00,
-	CS_COUPLED  = 0b01,
-	CS_TEARDOWN = 0b10,
-	CS_RESERVED = 0b11,
-};
-
-struct IEConfig {
-	std::string name;
-
-	int          throughput;
-	CoupledState cp_state;
-
-	std::vector<MAC>         bssids;   // ap/go bssid
-	std::vector<MAC>         macaddrs; // wifi macaddr (which connect to an ap)
-	std::vector<std::string> addrs;    // ip addrs
+	CoupledState_NONE     = 0b00,
+	CoupledState_COUPLED  = 0b01,
+	CoupledState_TEARDOWN = 0b10,
+	CoupledState_RESERVED = 0b11,
 };
 
 struct R2DeviceInfoField {
@@ -77,7 +67,7 @@ class WfdSubElement {
 
 	uint32_t to_bytes(std::byte *& buf);
 
-	static WfdSubElement * new_device_info(const IEConfig * conf);
+	static WfdSubElement * new_device_info(const P2PSettings * conf);
 	static WfdSubElement * new_device_info_r2();
 	static WfdSubElement * new_associated_bssid(const MAC & mac);
 	static WfdSubElement * new_alternative_macaddr(const MAC & mac);
@@ -95,7 +85,7 @@ class WfdIE {
 	std::vector<WfdSubElement *> subs;
 
   public:
-	WfdIE(const IEConfig * conf = nullptr);
+	WfdIE(const P2PSettings * conf = nullptr);
 	~WfdIE();
 
 	// byte length: 1(id) + 1(len) + len(misc)

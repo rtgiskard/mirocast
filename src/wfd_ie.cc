@@ -41,7 +41,7 @@ uint32_t WfdSubElement::to_bytes(std::byte *& buf) {
 	return size;
 }
 
-WfdSubElement * WfdSubElement::new_device_info(const IEConfig * conf) {
+WfdSubElement * WfdSubElement::new_device_info(const P2PSettings * conf) {
 
 	auto el = new WfdSubElement(0x00, 0x0006);
 	assert(el);
@@ -54,9 +54,9 @@ WfdSubElement * WfdSubElement::new_device_info(const IEConfig * conf) {
 	};
 
 	std::byte * ptr = el->body;
-	buf_write_BE(ptr, info);                       // fill the device info field
-	buf_write_BE<uint16_t>(ptr, 0);                // this is sink, not the source
-	buf_write_BE<uint16_t>(ptr, conf->throughput); // throughput: 1000 Mbps
+	buf_write_BE(ptr, info);
+	buf_write_BE<uint16_t>(ptr, 0); // rtsp tcp port, 0 for is sink
+	buf_write_BE<uint16_t>(ptr, conf->throughput);
 
 	return el;
 }
@@ -122,7 +122,7 @@ WfdSubElement * WfdSubElement::new_ext_caps() {
 
 /* WFD Information Element */
 
-WfdIE::WfdIE(const IEConfig * conf) {
+WfdIE::WfdIE(const P2PSettings * conf) {
 
 	id       = 0xdd;                         // IEEE 802.11 vendor specific usage
 	len      = 4;                            // calc: 4 + sum_len(subs)
@@ -132,13 +132,13 @@ WfdIE::WfdIE(const IEConfig * conf) {
 	if (conf) {
 		subs.push_back(WfdSubElement::new_device_info(conf));
 		subs.push_back(WfdSubElement::new_device_info_r2());
-		subs.push_back(WfdSubElement::new_coupled_sink_status(conf->cp_state));
+		subs.push_back(WfdSubElement::new_coupled_sink_status(CoupledState_NONE));
 		subs.push_back(WfdSubElement::new_ext_caps());
 
 		// TDLS related, not ready at the time
 		for (auto mac : conf->bssids)
 			subs.push_back(WfdSubElement::new_associated_bssid(mac));
-		for (auto mac : conf->macaddrs)
+		for (auto mac : conf->macs)
 			subs.push_back(WfdSubElement::new_alternative_macaddr(mac));
 
 		// sort the sub elem by id, not neccessary, it's auto sorted on server side
