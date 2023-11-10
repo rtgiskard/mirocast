@@ -196,7 +196,8 @@ bool WPASupplicant::p2p_start_WPS(SView info, WPSMode mode) {
 		pass = false;
 	}
 
-	if (pass) {
+	// TODO: cancel WPS seems to reset the interface
+	if (false) {
 		// TODO: verify start on started WPS
 		if (wps_provision_source)
 			g_source_remove(wps_provision_source);
