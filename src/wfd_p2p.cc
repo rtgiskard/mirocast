@@ -303,6 +303,7 @@ bool WfdP2P::conf_sync_from_scan() {
 	if (dev_p2p.size() > 0)
 		devices.push_back((NMDevice *)dev_p2p.front());
 
+	// TODO: always use ipv6 link address: fe80::
 	if (devices.size() > 0) {
 		auto addrs = get_device_addrs_ip4(devices.front());
 		if (addrs.size() > 0)
