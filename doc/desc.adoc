@@ -1,0 +1,127 @@
+= 实现说明
+:toc: left
+:toc-class: floating-toc
+:toclevels: 3
+:toc-title: 目录
+:figure-caption!:
+:xrefstyle: short
+
+
+`mirocast` 为 linux 下 `Miracast` 的接收端实现。
+
+功能状态::
+
+- [ ] Miracast R2 (MICE) 支持
+	* [x] 兼容：Linux (>gnome-network-display-v0.90.5, 当前仅较新git提交支持 MICE)
+	* [ ] 兼容：>=Windows10, >=Android 4.2
+- [ ] Miracsat R1 (P2P) 支持，兼容：>= Windows10, >= Android 4.2
+- [ ] Miracsat R1 (P2P TDLS) 支持，兼容：>= Windows10, >= Android 4.2
+- [ ] UIBC 用户输入回传通道，用于接收端直接控制直接操作
+- [ ] HDCP 2.x, RTP 传输层数据加密（暂不考虑实现）
+- [ ] 音视频流延迟优化
+
+涉及的部分名词::
+
+* Wi-Fi Direct: Wifi P2P, WIFI 设备点对点直连
+* sink: 接收端（音视频流）
+* source: 发送端（音视频流）
+* MICE: Miracast 第二版(R2)协议
+* mdns: MICE 服务发现需要的 dns 组播，linux 下使用 avahi 提供服务
+* RTSP: 前期协商建立物理链路和网络连接后，传输及控制音视频流的协议
+* RTP: 从属 rtsp，实际承载音视频流传输
+* wpas: wpa_supplicant, linux 环境下的无线管理工具
+
+---
+
+== 程序实现逻辑
+
+.mirocast 整体逻辑
+image::./images/00_mirocast.png[align="center", width=90%]
+
+- 目前 P2P 的设备操作是主要问题：
+. GO 协商成功后，Group 设备由 wpas 内部创建 <<p2p_nego>>
+
+== Miracast 协议说明
+
+Miracast 协议实现，从链路层到应用层，由多个协议构成：
+
+* WI-FI Direct 处理 P2P 的设备发现协商及网络连接建立
+* MS-MICE 扩展，增加 mdns 服务发现，允许通过基础网络设施建立连接
+* RTSP 实时音视频流媒体传输，实现 miracast 会话协商和控制
+* RTP 承载流媒体数据，由 sink 解码播放
+* Miracast 协议及相关规范 <<Miracast>>,<<wifi_direct>>,<<MS_MICE>>
+
+image::./images/01_overview.png[align="center", width=90%]
+
+---
+
+=== P2P 流程
+
+Miracast 协议通过 WIFI P2P 进行设备协商和连接建立。linux 环境下这部分功能
+主要由 wpa_supplicant 实现 <<wpas>>。
+
+.WPAS 实现的 P2P 状态机
+image::./images/02_wpas_p2p_sm.png[align="center", width=90%]
+.Wi-Fi Direct 规范：P2P 状态机
+image::./images/02_P2PStateMachine.jpg[align="center", width=90%]
+.P2P 协商流程(部分场景)
+image::./images/03_p2p_negotiation.png[align="center", width=90%]
+
+---
+
+=== MDNS 流程
+
+通过 mdns 组播进行服务注册和设备发现，linux 环境下使用 `avahi` 提供系统服务 <<avahi>>。
+
+- sink 端程序启动时在 mdns 网络中进行服务注册，主要信息包括：设备名，mice 控制端口。
+- source 通过 mdns 进行服务查询，并获取到 sink 端的连接信息。
+
+---
+
+=== MICE 流程
+
+. sink 在 mdns 网络注册服务，并监听 mice 控制端口(固定: `7250/tcp` )
+. source 通过 mdns 网络发现设备，并获取连接信息(地址端口)
+. source 向 sink 的 mice 控制端口发起连接 [<<MS_MICE>>: 3.1]
+. sink 收到 `Source_Ready` 消息后解析得到 rtsp 连接信息，发起 rtsp 连接
+
+[cols="1,1", frame=none]
+|===
+| image:./images/12_mice_overview.png[align="center"]
+| image:./images/13_mice_conn.png[align="center"]
+|===
+
+---
+
+=== RTSP 流程
+
+. sink 端通过 MICE 或者 P2P 协商获取 source 的 rtsp 连接信息
+. sink 主动向 source 的 rtsp 控制端口（默认为 `7236/tcp` ）发起连接
+. rtsp 协商[<<Miracast>>: 4.5, 4.6`]
+
+[cols="1,1", frame=none]
+|===
+| image:./images/15_rtsp_nego.png[align="center"]
+| image:./images/16_rtsp_conn.png[align="center"]
+|===
+
+---
+
+=== UIBC 流程
+
+实现 sink 端通过本地输入设备直接操作 source 投屏，暂未实现。
+
+[cols="1,1", frame=none]
+|===
+| image:./images/20_uibc_nego.png[align="center"]
+| image:./images/21_uibc_update.png[align="center"]
+|===
+
+== 参考链接
+
+. https://www.wi-fi.org/file/miracast-specification[Miracast Spec,id=Miracast]
+. https://www.wi-fi.org/file/wi-fi-direct-specification[Wi-Fi Direct Specification,id=wifi_direct]
+. https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-mice/9598ca72-d937-466c-95f6-70401bb10bdb[MS-MICE,id=MS_MICE]
+. https://w1.fi/wpa_supplicant/devel/dbus.html[wpa_supplicant D-Bus API,id=wpas]
+. http://w1.fi/wpa_supplicant/devel/p2p.html#p2p_go_neg[wpas p2p negotiation,id=p2p_nego]
+. https://avahi.org/doxygen/html/[avahi API doc,id=avahi]
