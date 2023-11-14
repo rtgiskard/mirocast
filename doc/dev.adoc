@@ -12,6 +12,11 @@
 . 当前用户添加到 wheel 用户组（管理员）
 . dbus config 允许 wheel 用户组对响应接口的访问
 
+== 相关调试工具
+
+- dbus: d-spy/d-feet
+- rtsp: wireshark
+
 == related api doc
 
 - related modules
