@@ -277,10 +277,14 @@ GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
 	GVariantBuilder builder;
 	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
 
-	std::byte * ptr = bytes;
+	// the cursor
+	const std::byte * ptr = ve.oui.begin();
+
+	// write oui bytes
+	g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, ve.oui.size()));
 
 	// write sub bytes
-	for (auto v : ve.subs) {
+	for (ptr = bytes; auto v : ve.subs) {
 		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, v->nbytes()));
 		ptr += v->nbytes();
 	}
