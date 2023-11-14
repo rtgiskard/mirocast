@@ -33,7 +33,8 @@ class WfdMICE {
 	GSocketService *  server   = nullptr;
 	std::byte         buffer[512];
 
-	WfdRTSP * rtsp_client = nullptr;
+	WfdRTSP * rtsp_client = nullptr; // rtsp client, which can be reused
+	bool      connected   = false;   // ignore any new connection if connected
 
 	WfdMICE(ServiceSettings * settings);
 	~WfdMICE();
@@ -41,10 +42,13 @@ class WfdMICE {
 	bool attach(SView addr = "0.0.0.0", int port = 7250);
 	void detach();
 
+	void terminate_connection(GSocketConnection * conn);
+
 	void process_buffer(int length, GSocketConnection * conn);
 	bool handle_r2_cmd(R2_Message * msg, GSocketConnection * conn);
 	uint read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& value);
 	void process_cmd_source_ready(R2_Message * msg, GSocketConnection * conn);
+	void process_cmd_stop_projection(R2_Message * msg, GSocketConnection * conn);
 	bool launch_rtsp_connection(SView addr, int port);
 };
 

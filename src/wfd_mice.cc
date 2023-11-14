@@ -52,10 +52,12 @@ static gboolean on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
 	switch (status) {
 	case G_IO_STATUS_EOF:
 		logger->info("closed connection from: {}:{}", addr, port);
+		mice->terminate_connection(data->conn);
 		release(data);
 		return G_SOURCE_REMOVE;
 	case G_IO_STATUS_ERROR:
 		logger->warn("channel read: error");
+		mice->terminate_connection(data->conn);
 		release(data);
 		return G_SOURCE_REMOVE;
 	case G_IO_STATUS_AGAIN:
@@ -79,6 +81,14 @@ static bool on_incoming_cb(GSocketService * service, GSocketConnection * connect
 	connection_read_info(connection, addr, port);
 
 	mice->logger->info("incoming: {}:{}", addr, port);
+
+	// TODO: terminate new connection if already connected
+	if (mice->connected) {
+		mice->logger->warn("already connected, ignore new connection");
+		mice->terminate_connection(connection);
+		return false;
+	} else
+		mice->connected = true;
 
 	// monitor socket with gio channel
 	GSocket *    socket  = g_socket_connection_get_socket(connection);
@@ -106,6 +116,17 @@ WfdMICE::WfdMICE(ServiceSettings * settings) : settings(settings) {
 }
 
 WfdMICE::~WfdMICE() { detach(); }
+
+void WfdMICE::terminate_connection(GSocketConnection * conn) {
+	if (!conn)
+		return;
+
+	auto socket = g_socket_connection_get_socket(conn);
+	if (g_socket_is_connected(socket))
+		g_socket_close(socket, nullptr);
+
+	connected = false;
+}
 
 void WfdMICE::process_buffer(int length, GSocketConnection * conn) {
 	logger->trace("process buffer, data[{}]: {}", length,
@@ -143,7 +164,11 @@ bool WfdMICE::handle_r2_cmd(R2_Message * msg, GSocketConnection * conn) {
 	case SOURCE_READY:
 		process_cmd_source_ready(msg, conn);
 		break;
+	case STOP_PROJECTION:
+		process_cmd_stop_projection(msg, conn);
+		break;
 	default:
+		// TODO: ignore any other cmd
 		return false;
 	}
 
@@ -230,6 +255,8 @@ void WfdMICE::process_cmd_source_ready(R2_Message * msg, GSocketConnection * con
 	logger->info("peer({}, {}): source ready", name, conn_addr);
 	launch_rtsp_connection(conn_addr, port);
 }
+
+void WfdMICE::process_cmd_stop_projection(R2_Message * msg, GSocketConnection * conn) {}
 
 bool WfdMICE::launch_rtsp_connection(SView addr, int port) {
 	logger->info("launch rtsp connection");
