@@ -256,7 +256,10 @@ void WfdMICE::process_cmd_source_ready(R2_Message * msg, GSocketConnection * con
 	launch_rtsp_connection(conn_addr, port);
 }
 
-void WfdMICE::process_cmd_stop_projection(R2_Message * msg, GSocketConnection * conn) {}
+void WfdMICE::process_cmd_stop_projection(R2_Message * msg, GSocketConnection * conn) {
+	if (rtsp_client)
+		rtsp_client->disconnect();
+}
 
 bool WfdMICE::launch_rtsp_connection(SView addr, int port) {
 	logger->info("launch rtsp connection");
