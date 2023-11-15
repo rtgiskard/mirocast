@@ -10,9 +10,9 @@ install_data('dbus_policy.conf',
   install_dir: join_paths(get_option('datadir'), 'dbus-1/system.d'))
 
 dep_systemd = dependency('systemd', version: '>=230')
-sysunit_dir = dep_systemd.get_variable('systemduserunitdir')
+userunit_dir = dep_systemd.get_variable('systemduserunitdir')
 
 install_data(
   sources: ['mirocast.service'],
-  install_dir: sysunit_dir
+  install_dir: userunit_dir
 )
