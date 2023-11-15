@@ -48,9 +48,9 @@ WfdSubElement * WfdSubElement::new_device_info(const P2PSettings * conf) {
 
 	auto info = DeviceInfoField{
 		.type      = 0b01, // primary sink
-		.cs_sink   = 0b1,  // coupled sink support
+		.cs_sink   = 0b0,  // coupled sink not supportted
 		.available = 0b01, // session available
-		.discovery = 0b1,  // support discovery
+		.discovery = 0b0,  // support discovery
 	};
 
 	std::byte * ptr = el->body;

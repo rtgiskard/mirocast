@@ -23,9 +23,9 @@ struct R2DeviceInfoField {
 struct DeviceInfoField {
 	uint16_t type       : 2; // 0b01: as Primary Sink
 	uint16_t cs_src     : 1; // 0b0: Coupled Sink Operation support by WFD source
-	uint16_t cs_sink    : 1; // 0b1: Coupled Sink Operation support by WFD sink
+	uint16_t cs_sink    : 1; // 0b0: Coupled Sink Operation support by WFD sink
 	uint16_t available  : 2; // 0b01: session available
-	uint16_t discovery  : 1; // 0b1: service discovery support
+	uint16_t discovery  : 1; // 0b0: service discovery support
 	uint16_t pc         : 1; // 0b0: prefer wifi direct
 	uint16_t cp         : 1; // 0b0: Content Protection with HDCP not supported
 	uint16_t time_sync  : 1; // 0b0: Time Synchronization using 802.1AS support
