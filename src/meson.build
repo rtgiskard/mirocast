@@ -2,6 +2,7 @@ src = [
   'args.cc',
   'config.cc',
   'log.cc',
+  'utils_gio.cc',
   'main.cc',
   'mdns.cc',
   'service.cc',

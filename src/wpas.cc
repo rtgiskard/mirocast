@@ -3,7 +3,7 @@
 #include <spdlog/fmt/bin_to_hex.h>
 
 #include "const.h"
-#include "utils.h"
+#include "utils_gio.h"
 #include "wpas.h"
 
 WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
