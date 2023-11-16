@@ -3,6 +3,7 @@
 
 #include <string>
 #include <vector>
+#include <unordered_map>
 #include <gio/gio.h>
 
 #include "types.h"
@@ -15,9 +16,9 @@
 
 enum WpasProxyID {
 	WPAS_PROXY_MAIN,
-	WPAS_PROXY_BASE,
-	WPAS_PROXY_WPS,
+	WPAS_PROXY_WIFI,
 	WPAS_PROXY_P2P,
+	WPAS_PROXY_WPS,
 	WPAS_PROXY_GROUP,
 	WPAS_PROXY_PEER,
 };
@@ -33,7 +34,7 @@ inline constexpr SView IFNAME_REGEX_P2P  = "^p2p-((wlp.*)|(wlan.*))-\\d+";
 inline const char * WPAS_DBUS_PATH     = "/fi/w1/wpa_supplicant1";
 inline const char * WPAS_DBUS_NAME     = "fi.w1.wpa_supplicant1";
 inline const char * WPAS_DBUS_IF       = "fi.w1.wpa_supplicant1";
-inline const char * WPAS_DBUS_IF_BASE  = "fi.w1.wpa_supplicant1.Interface";
+inline const char * WPAS_DBUS_IF_WIFI  = "fi.w1.wpa_supplicant1.Interface";
 inline const char * WPAS_DBUS_IF_WPS   = "fi.w1.wpa_supplicant1.Interface.WPS";
 inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDevice";
 inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
@@ -61,9 +62,10 @@ class WPASupplicant {
 	// PIN from ProvisionDiscoveryRequestDisplayPin, takes priority on p2p_connect
 	std::string wps_pin_request;
 
-	bool                               GO_negotiate_lock = false;
-	std::map<std::string, std::string> GO_path_to_name_map; // map group path to ifname
-	std::string                        GO_path;             // current group path
+	std::unordered_map<std::string, std::string>
+				GO_path_to_name_map; // map group path to ifname
+	std::string GO_path;             // current group path
+	bool        GO_negotiate_lock = false;
 
 	std::shared_ptr<spdlog::logger> logger;
 
@@ -87,7 +89,10 @@ class WPASupplicant {
 	bool         is_wifi_present();
 	GVariant *   gvariant_from_VE(VendorExtention & ve);
 
+	bool wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id);
+
 	bool p2p_find(SView mode = "progressive");
+	bool p2p_find_stop();
 	bool p2p_listen();
 	bool p2p_invite(SView peer_path);
 	bool p2p_connect(SView peer_path);

@@ -58,17 +58,17 @@ GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 		// TODO: the main proxy should be stable, cache it
 		return dbus->get_proxy(WPAS_DBUS_NAME, WPAS_DBUS_PATH, WPAS_DBUS_IF);
 
-	case WPAS_PROXY_BASE:
+	case WPAS_PROXY_WIFI:
 		obj_path = path.size() > 0 ? path : get_obj_path();
-		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_BASE);
-
-	case WPAS_PROXY_WPS:
-		obj_path = path.size() > 0 ? path : get_obj_path();
-		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_WPS);
+		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_WIFI);
 
 	case WPAS_PROXY_P2P:
 		obj_path = path.size() > 0 ? path : get_obj_path();
 		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_P2P);
+
+	case WPAS_PROXY_WPS:
+		obj_path = path.size() > 0 ? path : get_obj_path();
+		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_WPS);
 
 	case WPAS_PROXY_PEER:
 		return dbus->get_proxy(WPAS_DBUS_NAME, path.data(), WPAS_DBUS_IF_PEER);
@@ -79,6 +79,36 @@ GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 	default:
 		return nullptr;
 	}
+}
+
+bool WPASupplicant::wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id) {
+	auto msg = std::unordered_map<WpasProxyID, SView>{
+		{WPAS_PROXY_MAIN,  "wpas" },
+        {WPAS_PROXY_WIFI,  "wifi" },
+        {WPAS_PROXY_P2P,   "p2p"  },
+		{WPAS_PROXY_WPS,   "wps"  },
+        {WPAS_PROXY_PEER,  "peer" },
+        {WPAS_PROXY_GROUP, "group"},
+	}[id];
+
+	logger->info("> {}: {} ..", msg, cmd);
+	auto proxy = get_proxy_by_id(id);
+	bool pass  = true;
+
+	GError *   err  = nullptr;
+	GVariant * vret = nullptr;
+
+	vret = g_dbus_proxy_call_sync(proxy, cmd.data(), v ?: g_variant_new("()"),
+	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
+	if (err) {
+		logger->error("{}: {}: {}", msg, cmd, err->message);
+		g_error_free(err);
+		pass = false;
+	}
+
+	m_gv_free(vret);
+
+	return pass;
 }
 
 std::string WPASupplicant::get_obj_path(SView name_regex) {
@@ -118,7 +148,7 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 }
 
 std::string WPASupplicant::get_ifname(SView path) {
-	auto proxy = dbus->get_proxy(WPAS_DBUS_NAME, path, WPAS_DBUS_IF_BASE);
+	auto proxy = get_proxy_by_id(WPAS_PROXY_WIFI, path);
 	auto vprop = dbus->proxy_get_property(proxy, "Ifname");
 	if (!vprop) {
 		logger->warn("failed to get ifname of {}", path);
@@ -146,7 +176,7 @@ std::string WPASupplicant::get_peer_name(SView path) {
 }
 
 guint32 WPASupplicant::get_frequency() {
-	auto proxy = get_proxy_by_id(WPAS_PROXY_BASE);
+	auto proxy = get_proxy_by_id(WPAS_PROXY_WIFI);
 
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
@@ -219,33 +249,13 @@ bool WPASupplicant::p2p_start_WPS(SView info, WPSMode mode) {
 }
 
 bool WPASupplicant::p2p_cancel_WPS() {
-	logger->info("p2p cancel WPS ..");
-	auto proxy = get_proxy_by_id(WPAS_PROXY_WPS);
-	bool pass  = true;
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
-
-	vret = g_dbus_proxy_call_sync(proxy, "Cancel", g_variant_new("()"),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p cancel WPS: {}", err->message);
-		g_error_free(err);
-		pass = false;
-	}
-
-	m_gv_free(vret);
-	return pass;
+	return wpas_dbus_call("Cancel", nullptr, WPAS_PROXY_WPS);
 }
 
 bool WPASupplicant::p2p_setup_GO() {
 	logger->info("p2p setup GO ..");
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
-	bool pass  = true;
 
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
-
+	// use current wifi channel
 	auto freq = get_frequency();
 
 	GVariantBuilder options;
@@ -254,17 +264,7 @@ bool WPASupplicant::p2p_setup_GO() {
 	if (freq)
 		g_variant_builder_add(&options, "{sv}", "frequency", g_variant_new_int32(freq));
 
-	vret = g_dbus_proxy_call_sync(proxy, "GroupAdd", g_variant_new("(a{sv})", &options),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p GroupAdd: {}", err->message);
-		g_error_free(err);
-		pass = false;
-	}
-
-	m_gv_free(vret);
-
-	return pass;
+	return wpas_dbus_call("GroupAdd", g_variant_new("(a{sv})", &options), WPAS_PROXY_P2P);
 }
 
 GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
@@ -354,21 +354,8 @@ bool WPASupplicant::p2p_remove_all_GO_interfaces() {
 }
 
 bool WPASupplicant::remove_interface(SView path) {
-	auto proxy = get_proxy_by_id(WPAS_PROXY_MAIN);
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
-
-	vret = g_dbus_proxy_call_sync(proxy, "RemoveInterface", g_variant_new("(o)", path.data()),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("remove interface: {}", err->message);
-		return false;
-	}
-
-	m_gv_free(vret);
-
-	return true;
+	return wpas_dbus_call("RemoveInterface", g_variant_new("(o)", path.data()),
+	                      WPAS_PROXY_MAIN);
 }
 
 bool WPASupplicant::is_wifi_present() {
@@ -467,7 +454,7 @@ bool WPASupplicant::p2p_set_config() {
 	// set_property wants "a{sv}" rather than "(a{sv})"
 	dbus->proxy_set_property(proxy, "P2PDeviceConfig", g_variant_builder_end(&options));
 
-	auto proxy_base = get_proxy_by_id(WPAS_PROXY_BASE);
+	auto proxy_base = get_proxy_by_id(WPAS_PROXY_WIFI);
 	dbus->proxy_set_property(proxy_base, "P2pGoHe", g_variant_new_string("1"));
 	dbus->proxy_set_property(proxy_base, "P2pGoHt40", g_variant_new_string("1"));
 	dbus->proxy_set_property(proxy_base, "P2pGoVht", g_variant_new_string("1"));
@@ -477,78 +464,33 @@ bool WPASupplicant::p2p_set_config() {
 }
 
 bool WPASupplicant::p2p_find(SView mode) {
-	logger->info("> p2p find ..");
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "DiscoveryType",
 	                      g_variant_new_string(mode.data()));
 
-	vret = g_dbus_proxy_call_sync(proxy, "Find", g_variant_new("(a{sv})", &options),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p find: {}", err->message);
-		return false;
-	}
-
-	m_gv_free(vret);
-
-	return true;
+	return wpas_dbus_call("Find", g_variant_new("(a{sv})", &options), WPAS_PROXY_P2P);
 }
 
 bool WPASupplicant::p2p_listen() {
-	logger->info("> p2p listen ..");
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
-	bool pass  = true;
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "period", g_variant_new_int32(60000));
 	g_variant_builder_add(&options, "{sv}", "interval", g_variant_new_int32(60000));
 
-	vret = g_dbus_proxy_call_sync(proxy, "ExtendedListen", g_variant_new("(a{sv})", &options),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p listen: {}", err->message);
-		pass = false;
-		g_error_free(err);
-	}
-
-	m_gv_free(vret);
-
-	return pass;
+	return wpas_dbus_call("ExtendedListen", g_variant_new("(a{sv})", &options),
+	                      WPAS_PROXY_P2P);
 }
 
 bool WPASupplicant::p2p_invite(SView peer_path) {
-	logger->info("> p2p invite ..");
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
-	bool pass  = true;
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "peer", g_variant_new_string(peer_path.data()));
 
-	vret = g_dbus_proxy_call_sync(proxy, "Connect", g_variant_new("(a{sv})", &options),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p invite {}: {}", peer_path, err->message);
-		pass = false;
-		g_error_free(err);
-	}
-
-	m_gv_free(vret);
-
-	return pass;
+	return wpas_dbus_call("Invite", g_variant_new("(a{sv})", &options), WPAS_PROXY_P2P);
 }
 
 bool WPASupplicant::p2p_connect(SView peer_path) {
@@ -603,46 +545,15 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	return pass;
 }
 
+bool WPASupplicant::p2p_find_stop() {
+	return wpas_dbus_call("StopFind", nullptr, WPAS_PROXY_P2P);
+}
+
 bool WPASupplicant::p2p_disconnect() {
-	logger->info("> p2p disconnect ..");
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
-	bool pass  = true;
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
-
-	vret = g_dbus_proxy_call_sync(proxy, "Disconnect", g_variant_new("()"),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p disconnect: {}", err->message);
-		g_error_free(err);
-		pass = false;
-	}
-
-	m_gv_free(vret);
-
-	return pass;
+	return wpas_dbus_call("Disconnect", nullptr, WPAS_PROXY_P2P);
 }
 
-bool WPASupplicant::p2p_flush() {
-	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
-	bool pass  = true;
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
-
-	vret = g_dbus_proxy_call_sync(proxy, "Flush", g_variant_new("()"), G_DBUS_CALL_FLAGS_NONE,
-	                              -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p flush: {}", err->message);
-		g_error_free(err);
-		pass = false;
-	}
-
-	m_gv_free(vret);
-
-	return pass;
-}
+bool WPASupplicant::p2p_flush() { return wpas_dbus_call("Flush", nullptr, WPAS_PROXY_P2P); }
 
 bool WPASupplicant::notify_pin(SView pin, SView peer) {
 	auto summary = "Mirocast PIN:";
@@ -650,8 +561,8 @@ bool WPASupplicant::notify_pin(SView pin, SView peer) {
 	if (peer.size() > 0)
 		body += fmt::format("\nPeer: {}", peer);
 
-	std::vector<SView>          actions;
-	std::map<SView, GVariant *> hints = {
+	std::vector<SView>                    actions;
+	std::unordered_map<SView, GVariant *> hints = {
 		{"urgency",  g_variant_new_byte(0x02)      }, // Critical, no auto hide
 		{"category", g_variant_new_string("device")},
 	};
@@ -696,8 +607,8 @@ bool WPASupplicant::notify_connected(SView peer) {
 	auto summary = "Mirocast:";
 	auto body    = fmt::format("device connected: {}", peer);
 
-	std::vector<SView>          actions;
-	std::map<SView, GVariant *> hints = {
+	std::vector<SView>                    actions;
+	std::unordered_map<SView, GVariant *> hints = {
 		{"urgency",   g_variant_new_byte(0x01)      },
 		{"category",  g_variant_new_string("device")},
 		{"transient", g_variant_new_boolean(true)   },
