@@ -30,5 +30,6 @@ static inline std::string m_gv_get_string(GVariant * v) {
 }
 
 void m_gloop_wait(uint msec);
+bool m_gsub_call(std::string cmd, bool block = false, GCallback cb = nullptr);
 
 #endif

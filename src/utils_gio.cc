@@ -1,3 +1,4 @@
+#include "log.h"
 #include "utils_gio.h"
 
 void m_gloop_wait(uint msec) {
@@ -14,4 +15,33 @@ void m_gloop_wait(uint msec) {
 
 	g_main_loop_run(loop);
 	g_main_loop_unref(loop);
+}
+
+bool m_gsub_call(std::string cmd, bool block, GCallback cb) {
+
+	GError * err = nullptr;
+
+	gchar ** argv = nullptr;
+	gint     argc = 0;
+
+	g_shell_parse_argv(cmd.c_str(), &argc, &argv, &err);
+	if (err) {
+		spdlog::error("failed to parse args: {}", err->message);
+		g_error_free(err);
+		return false;
+	}
+
+	// TODO: output directly
+	auto flags =
+		GSubprocessFlags(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE);
+
+	auto p = g_subprocess_newv(argv, flags, &err);
+
+	if (argv)
+		g_strfreev(argv);
+
+	if (block)
+		g_subprocess_wait(p, nullptr, nullptr);
+
+	return true;
 }
