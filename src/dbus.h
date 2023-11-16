@@ -3,6 +3,7 @@
 
 #include <string>
 #include <vector>
+#include <unordered_map>
 #include <gio/gio.h>
 
 #include "types.h"
@@ -44,7 +45,8 @@ class DbusUtils {
 	// desktop notifications
 	guint32 notify(SView body, SView summary, SView app_name = "", SView app_icon = "",
 	               guint32 replaces_id = 0, const std::vector<SView> actions = {},
-	               const std::map<SView, GVariant *> hints = {}, gint32 timeout = -1);
+	               const std::unordered_map<SView, GVariant *> hints   = {},
+	               gint32                                      timeout = -1);
 	bool    notify_close(guint32 id);
 
 	// misc

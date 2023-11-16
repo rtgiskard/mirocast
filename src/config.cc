@@ -1,7 +1,7 @@
 #include <fstream>
 #include <filesystem>
-#include <map>
 #include <regex>
+#include <unordered_map>
 #include <vector>
 
 #include <uuid.h>
@@ -254,7 +254,7 @@ Config get_config_with_args(argparse::ArgumentParser & parser) {
 	Config config;
 
 	// op is verified on arg parse
-	config.op = std::map<std::string, Operation>{
+	config.op = std::unordered_map<SView, Operation>{
 		{"dump", OP_DUMP_CONFIG},
 		{"run",  OP_RUN        },
 		{"test", OP_TEST       },

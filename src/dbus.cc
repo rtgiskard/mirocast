@@ -186,7 +186,7 @@ std::string DbusUtils::get_hostname() {
 
 guint32 DbusUtils::notify(SView body, SView summary, SView app_name, SView app_icon,
                           guint32 replaces_id, std::vector<SView> actions,
-                          std::map<SView, GVariant *> hints, gint32 timeout) {
+                          std::unordered_map<SView, GVariant *> hints, gint32 timeout) {
 
 	GVariantBuilder params;
 	g_variant_builder_init(&params, G_VARIANT_TYPE("(susssasa{sv}i)"));
