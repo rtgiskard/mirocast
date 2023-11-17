@@ -57,6 +57,9 @@ class WfdP2P {
 
 	void nm_setup_p2p();
 	void nm_scan_devices();
+	void nm_reset_wifi();
+
+	// TODO: not implement
 	bool nm_setup_go();
 	bool nm_enable_dhcp_on_device(NMDevice * device);
 
@@ -66,6 +69,7 @@ class WfdP2P {
 
 	// internal reference of libnm, no need to free
 	std::vector<const char *> get_device_addrs_ip4(NMDevice * dev);
+	std::vector<const char *> get_device_addrs_ip6(NMDevice * dev);
 };
 
 #endif

@@ -1,5 +1,6 @@
 #include <spdlog/fmt/bin_to_hex.h>
 
+#include "utils_gio.h"
 #include "wfd_p2p.h"
 
 WfdP2P::WfdP2P() {
@@ -76,8 +77,10 @@ bool WfdP2P::init(ServiceSettings * settings) {
 	wloop = nullptr;
 
 	// setup wpas after nm client
-	if (!wpas)
-		wpas = new WPASupplicant(conf, name);
+	if (!wpas) {
+		wpas          = new WPASupplicant(conf, name);
+		wpas->wfd_p2p = this;
+	}
 
 	return true;
 }
@@ -156,8 +159,8 @@ bool WfdP2P::start() {
 	}
 
 	// TODO: setup wifi p2p with NM or wpas
-	nm_setup_p2p();   // this only log info at the time
-	wpas_setup_p2p(); // do the real jobs
+	nm_setup_p2p();   // unable to setup p2p with nm only
+	wpas_setup_p2p(); // setup p2p with wpas dbus api
 
 	return true;
 }
@@ -268,6 +271,21 @@ std::vector<const char *> WfdP2P::get_device_addrs_ip4(NMDevice * dev) {
 	return addrs;
 }
 
+std::vector<const char *> WfdP2P::get_device_addrs_ip6(NMDevice * dev) {
+	std::vector<const char *> addrs;
+
+	auto ip6conf    = nm_device_get_ip6_config(dev);
+	auto gptr_addrs = nm_ip_config_get_addresses(ip6conf);
+
+	for (guint i = 0; i < gptr_addrs->len; i++) {
+		auto ipaddr = (NMIPAddress *)g_ptr_array_index(gptr_addrs, i);
+		auto addr   = nm_ip_address_get_address(ipaddr);
+		addrs.push_back(addr);
+	}
+
+	return addrs;
+}
+
 void WfdP2P::nm_setup_p2p() {
 	// TODO: setup p2p with networkmanager
 	// no full support for p2p with NM at the time
@@ -288,6 +306,25 @@ void WfdP2P::wpas_setup_p2p() {
 	wpas->setup_p2p();
 }
 
+void WfdP2P::nm_reset_wifi() {
+	if (!dev_wifi.size())
+		return;
+
+	auto dev  = (NMDevice *)dev_wifi.front();
+	auto name = nm_device_get_iface(dev);
+
+	logger->info("reset wifi: {} ..", name);
+
+	// deprecated since version 1.22
+	// nm_device_set_managed(dev, false);
+	// nm_device_set_managed(dev, true);
+
+	// set with nm_cli, delay 1s between the switch
+	m_gsub_call(fmt::format("nmcli device set {} managed false", name), true);
+	m_gloop_wait(1000);
+	m_gsub_call(fmt::format("nmcli device set {} managed true", name), true);
+}
+
 bool WfdP2P::conf_sync_from_scan() {
 	// fill conf from wifi device info
 	auto bssids   = get_active_wifi_bssids();
@@ -305,7 +342,7 @@ bool WfdP2P::conf_sync_from_scan() {
 
 	// TODO: always use ipv6 link address: fe80::
 	if (devices.size() > 0) {
-		auto addrs = get_device_addrs_ip4(devices.front());
+		auto addrs = get_device_addrs_ip6(devices.front());
 		if (addrs.size() > 0)
 			ip_addrs.push_back(addrs.front());
 	}

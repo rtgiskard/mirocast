@@ -5,6 +5,7 @@
 #include "const.h"
 #include "utils_gio.h"
 #include "wpas.h"
+#include "wfd_p2p.h"
 
 WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
 	: name(name), conf(conf), dbus(dbus) {
@@ -277,14 +278,14 @@ GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
 	GVariantBuilder builder;
 	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
 
-	// the cursor
-	const std::byte * ptr = ve.oui.begin();
-
 	// write oui bytes
-	g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, ve.oui.size()));
+	g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ve.oui.cbegin(), ve.oui.size()));
+
+	// the cursor
+	const std::byte * ptr = bytes;
 
 	// write sub bytes
-	for (ptr = bytes; auto v : ve.subs) {
+	for (auto v : ve.subs) {
 		g_variant_builder_add(&builder, "@ay", m_gv_new_ay(ptr, v->nbytes()));
 		ptr += v->nbytes();
 	}
@@ -318,7 +319,10 @@ bool WPASupplicant::p2p_stop_GO() {
 
 	// TODO: find a way to remove the unused GO interface
 	p2p_flush();
-	p2p_remove_all_GO_interfaces();
+	// p2p_remove_all_GO_interfaces();
+
+	// found no way to remove GO directly, do it by toggle managed flag
+	wfd_p2p->nm_reset_wifi();
 
 	GO_path = "";
 	return true;
@@ -475,10 +479,12 @@ bool WPASupplicant::p2p_find(SView mode) {
 
 bool WPASupplicant::p2p_listen() {
 
+	// TODO: always listen
+
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-	g_variant_builder_add(&options, "{sv}", "period", g_variant_new_int32(60000));
-	g_variant_builder_add(&options, "{sv}", "interval", g_variant_new_int32(60000));
+	g_variant_builder_add(&options, "{sv}", "period", g_variant_new_int32(20000));
+	g_variant_builder_add(&options, "{sv}", "interval", g_variant_new_int32(40000));
 
 	return wpas_dbus_call("ExtendedListen", g_variant_new("(a{sv})", &options),
 	                      WPAS_PROXY_P2P);
@@ -545,7 +551,7 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	return pass;
 }
 
-bool WPASupplicant::p2p_find_stop() {
+bool WPASupplicant::p2p_stop_find() {
 	return wpas_dbus_call("StopFind", nullptr, WPAS_PROXY_P2P);
 }
 

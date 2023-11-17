@@ -40,10 +40,14 @@ inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDev
 inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
 inline const char * WPAS_DBUS_IF_GROUP = "fi.w1.wpa_supplicant1.Group";
 
+class WfdP2P;
+
 class WPASupplicant {
   public:
 	std::string   name;
 	P2PSettings * conf = nullptr;
+
+	WfdP2P * wfd_p2p = nullptr; // reference to the parent
 
 	DbusUtils *    dbus        = nullptr;
 	GCancellable * cancellable = nullptr;
@@ -91,8 +95,8 @@ class WPASupplicant {
 
 	bool wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id);
 
-	bool p2p_find(SView mode = "progressive");
-	bool p2p_find_stop();
+	bool p2p_find(SView mode = "start_with_full");
+	bool p2p_stop_find();
 	bool p2p_listen();
 	bool p2p_invite(SView peer_path);
 	bool p2p_connect(SView peer_path);
