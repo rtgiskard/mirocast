@@ -94,7 +94,6 @@ bool WPASupplicant::wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id) {
 
 	logger->info("> {}: {} ..", msg, cmd);
 	auto proxy = get_proxy_by_id(id);
-	bool pass  = true;
 
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
@@ -104,12 +103,11 @@ bool WPASupplicant::wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id) {
 	if (err) {
 		logger->error("{}: {}: {}", msg, cmd, err->message);
 		g_error_free(err);
-		pass = false;
+		return false;
 	}
 
 	m_gv_free(vret);
-
-	return pass;
+	return true;
 }
 
 std::string WPASupplicant::get_obj_path(SView name_regex) {
@@ -187,6 +185,7 @@ guint32 WPASupplicant::get_frequency() {
 	if (err) {
 		logger->error("get frequency: {}", err->message);
 		g_error_free(err);
+		return 0;
 	}
 
 	GVariant * v = nullptr;
@@ -195,19 +194,13 @@ guint32 WPASupplicant::get_frequency() {
 	guint32 freq = 0;
 	g_variant_lookup(v, "frequency", "u", &freq);
 
-	g_variant_unref(v);
-	g_variant_unref(vret);
+	m_gv_free(v);
+	m_gv_free(vret);
 
 	return freq;
 }
 
 bool WPASupplicant::p2p_start_WPS(SView info, WPSMode mode) {
-	logger->info("p2p start WPS ..");
-	auto proxy = get_proxy_by_id(WPAS_PROXY_WPS);
-	bool pass  = true;
-
-	GError *   err  = nullptr;
-	GVariant * vret = nullptr;
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
@@ -219,17 +212,14 @@ bool WPASupplicant::p2p_start_WPS(SView info, WPSMode mode) {
 	if (mode == WPS_MODE_PIN)
 		g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(info.data()));
 
-	vret = g_dbus_proxy_call_sync(proxy, "Start", g_variant_new("(a{sv})", &options),
-	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
-	if (err) {
-		logger->error("p2p start WPS: {}", err->message);
-		g_error_free(err);
-		pass = false;
-	}
+	auto ret = wpas_dbus_call("Start", g_variant_new("(a{sv})", &options), WPAS_PROXY_WPS);
+	if (!ret)
+		return false;
 
-	// TODO: cancel WPS seems to reset the interface
+	// TODO: WPS operation logic
+	// . cancel WPS seems to reset the interface
+	// . verify start on started WPS
 	if (false) {
-		// TODO: verify start on started WPS
 		if (wps_provision_source)
 			g_source_remove(wps_provision_source);
 
@@ -245,8 +235,7 @@ bool WPASupplicant::p2p_start_WPS(SView info, WPSMode mode) {
 			this);
 	}
 
-	m_gv_free(vret);
-	return pass;
+	return true;
 }
 
 bool WPASupplicant::p2p_cancel_WPS() {
