@@ -306,12 +306,13 @@ bool WPASupplicant::p2p_stop_GO() {
 		return false;
 	}
 
-	// TODO: find a way to remove the unused GO interface
 	p2p_flush();
+	// TODO: found no way to remove GO directly, hack:
+	// . p2p_group_remove (may work)
+	// . do it by toggle managed flag (may work)
+	// . restart wpa_supplicant service (may work)
+	// wfd_p2p->nm_reset_wifi();
 	// p2p_remove_all_GO_interfaces();
-
-	// found no way to remove GO directly, do it by toggle managed flag
-	wfd_p2p->nm_reset_wifi();
 
 	GO_path = "";
 	return true;
