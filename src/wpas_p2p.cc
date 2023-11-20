@@ -371,9 +371,6 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 		{"ProvisionDiscoveryRequestDisplayPin", on_req_display_pin     },
 	};
 
-	// monitor only mode
-	return;
-
 	if (map.find(signal_name) != map.end())
 		map[signal_name](parameters, wpas);
 	else
@@ -407,7 +404,7 @@ void WPASupplicant::attach_signals() {
 
 void WPASupplicant::p2p_setup_routine() {
 	// scan
-	p2p_stop_find();
+	// p2p_stop_find();
 	p2p_find();
 
 	// config setup
