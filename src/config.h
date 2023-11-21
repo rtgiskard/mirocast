@@ -24,7 +24,7 @@ struct P2PSettings {
 	uint        go_intent  = 14; // [0,15], the sink is intent to be GO
 	std::string go_postfix = "";
 
-	std::string wps_method  = "pin"; // "pbc", "pin"/"display", "keypad"
+	std::string wps_method  = "pbc"; // "pbc", "pin"/"display", "keypad"
 	std::string wps_pin     = "";    // use a fixed pin code for connection
 	uint        wps_timeout = 15;    // s, WPS provisioning timeout, ref: wpas devel/p2p.html
 
