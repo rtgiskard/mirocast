@@ -110,7 +110,9 @@ GDBusProxy * DbusUtils::get_proxy(SView dest, SView path, SView interface) {
 		return nullptr;
 	}
 
-	g_dbus_proxy_set_default_timeout(proxy, TIMEOUT_DBUS_CALL_MS);
+	// NOTE: the proxy can be null with err not set
+	if (proxy)
+		g_dbus_proxy_set_default_timeout(proxy, TIMEOUT_DBUS_CALL_MS);
 
 	return proxy;
 }

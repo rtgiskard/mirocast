@@ -56,6 +56,7 @@ TEST_CASE("gio_dbus") {
 	GDBusProxy * proxy_session = g_dbus_proxy_new_sync(
 		bus_session, G_DBUS_PROXY_FLAGS_NONE, NULL, "org.gnome.Shell.Extensions",
 		"/org/gnome/Shell/Extensions", "org.gnome.Shell.Extensions", NULL, &err);
+	assert(!err);
 
 	vprop = g_dbus_proxy_get_cached_property(proxy_session, "UserExtensionsEnabled");
 	assert(vprop);
@@ -78,6 +79,7 @@ TEST_CASE("gio_dbus") {
 	GDBusProxy * proxy_system = g_dbus_proxy_new_sync(
 		bus_system, G_DBUS_PROXY_FLAGS_NONE, NULL, "fi.w1.wpa_supplicant1",
 		"/fi/w1/wpa_supplicant1", "fi.w1.wpa_supplicant1", NULL, &err);
+	assert(!err);
 
 	vprop = g_dbus_proxy_get_cached_property(proxy_system, "DebugLevel");
 	assert(vprop);
