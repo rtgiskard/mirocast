@@ -418,8 +418,11 @@ void WPASupplicant::p2p_setup_routine() {
 bool WPASupplicant::setup_p2p() {
 	logger->info("setup p2p ..");
 
-	attach_signals();
+	// detach wifi from NM, manage it via dbus
+	setup_managed();
+
 	p2p_setup_routine();
+	attach_signals();
 
 	return true;
 }

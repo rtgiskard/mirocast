@@ -79,6 +79,8 @@ class WPASupplicant {
 
 	bool test();
 
+	bool setup_managed();
+
 	bool setup_p2p();
 	void attach_signals();
 	void p2p_setup_routine();

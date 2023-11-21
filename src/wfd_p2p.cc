@@ -3,6 +3,8 @@
 #include "utils_gio.h"
 #include "wfd_p2p.h"
 
+const uint TIMEOUT_DBUS_NM_MS = 2000;
+
 WfdP2P::WfdP2P() {
 	logger = spdlog::default_logger()->clone("wfd_p2p");
 
@@ -306,23 +308,68 @@ void WfdP2P::wpas_setup_p2p() {
 	wpas->setup_p2p();
 }
 
-void WfdP2P::nm_reset_wifi() {
+std::string WfdP2P::nm_get_wifi_ifname() {
 	if (!dev_wifi.size())
+		return "";
+
+	auto dev = (NMDevice *)dev_wifi.front();
+	return nm_device_get_iface(dev);
+}
+
+bool WfdP2P::is_nm_wifi_managed(SView ifname) {
+	for (auto dev : dev_wifi) {
+		auto name = nm_device_get_iface((NMDevice *)dev);
+		if (name == ifname)
+			return nm_device_get_managed((NMDevice *)dev);
+	}
+	return false;
+}
+
+void WfdP2P::nm_set_wifi_managed(SView ifname, bool state) {
+	// with nmcli
+	// m_gsub_call(fmt::format("nmcli device set {} managed false", ifname), true);
+
+	// with dbus call
+	for (auto dev : dev_wifi) {
+		auto name = nm_device_get_iface((NMDevice *)dev);
+		if (name == ifname) {
+			nm_client_dbus_set_property(nm_cli, nm_object_get_path((NMObject *)dev),
+			                            NM_DBUS_INTERFACE_DEVICE, "Managed",
+			                            g_variant_new_boolean(state), TIMEOUT_DBUS_NM_MS,
+			                            nullptr, nullptr, nullptr);
+			break;
+		}
+	}
+
+	// TODO: wait 1s after set unmanaged
+	m_gloop_wait(1000);
+}
+
+void WfdP2P::nm_reset_wifi() {
+	logger->info("reset wifi ..");
+
+	// NOTE: this does not necessary reset the GO device
+
+	auto ifname = nm_get_wifi_ifname();
+	if (ifname.size() == 0)
 		return;
 
-	auto dev  = (NMDevice *)dev_wifi.front();
-	auto name = nm_device_get_iface(dev);
+	if (!is_nm_wifi_managed(ifname)) {
+		logger->debug("set managed: {} ..", ifname);
+		nm_set_wifi_managed(ifname, true);
 
-	logger->info("reset wifi: {} ..", name);
+		// deprecated since version 1.22
+		// nm_device_set_managed(dev, false);
+		// nm_device_set_managed(dev, true);
 
-	// deprecated since version 1.22
-	// nm_device_set_managed(dev, false);
-	// nm_device_set_managed(dev, true);
+		// set with nm_cli, delay 1s between the switch
+		// m_gsub_call(fmt::format("nmcli device set {} managed false", name), true);
+		// m_gloop_wait(1000);
+		// m_gsub_call(fmt::format("nmcli device set {} managed true", name), true);
 
-	// set with nm_cli, delay 1s between the switch
-	m_gsub_call(fmt::format("nmcli device set {} managed false", name), true);
-	m_gloop_wait(1000);
-	m_gsub_call(fmt::format("nmcli device set {} managed true", name), true);
+		// maybe just restart wpa_supplicant service, may require privilege
+		// m_gsub_call("systemctl restart wpa_supplicant.service", false);
+	}
 }
 
 bool WfdP2P::conf_sync_from_scan() {

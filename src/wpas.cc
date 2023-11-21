@@ -146,6 +146,31 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 	return path;
 }
 
+bool WPASupplicant::setup_managed() {
+	logger->info("setup managed ..");
+
+	auto ifname = wfd_p2p->nm_get_wifi_ifname();
+	if (ifname.size() == 0) {
+		logger->error("failed to get wifi ifname");
+		return false;
+	}
+
+	if (wfd_p2p->is_nm_wifi_managed(ifname)) {
+		wfd_p2p->nm_set_wifi_managed(ifname, false);
+
+		// create wifi interface
+		GVariantBuilder options;
+		g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+		g_variant_builder_add(&options, "{sv}", "Ifname",
+		                      g_variant_new_string(ifname.c_str()));
+
+		return wpas_dbus_call("CreateInterface", g_variant_new("(a{sv})", &options),
+		                      WPAS_PROXY_MAIN);
+	}
+
+	return true;
+}
+
 std::string WPASupplicant::get_ifname(SView path) {
 	auto proxy = get_proxy_by_id(WPAS_PROXY_WIFI, path);
 	auto vprop = dbus->proxy_get_property(proxy, "Ifname");
@@ -311,7 +336,7 @@ bool WPASupplicant::p2p_stop_GO() {
 	// . p2p_group_remove (may work)
 	// . do it by toggle managed flag (may work)
 	// . restart wpa_supplicant service (may work)
-	// wfd_p2p->nm_reset_wifi();
+	wfd_p2p->nm_reset_wifi();
 	// p2p_remove_all_GO_interfaces();
 
 	GO_path = "";
