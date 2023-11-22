@@ -1,3 +1,4 @@
+#include <cstring>
 #include <sstream>
 #include <iomanip>
 
@@ -43,9 +44,24 @@ size_t WfdPeerManager::key_from_mac(const MAC & addr) {
 	return v;
 }
 
-std::string WfdPeerManager::hex_of_mac(const MAC & addr) {
+void WfdPeerManager::clear_mac(MAC & addr) { memset(addr.begin(), 0, sizeof(MAC)); }
+
+std::string WfdPeerManager::hex_of_mac(const MAC & addr, bool colon) {
 	std::ostringstream oss;
-	oss << std::setfill('0') << std::setw(sizeof(MAC) * 2) << std::hex << key_from_mac(addr);
+
+	if (colon) {
+		for (uint i = 0; i < sizeof(MAC); i++) {
+			oss << std::setfill('0') << std::setw(sizeof(MAC) * 2) << std::hex
+				<< (size_t)addr[i];
+
+			if ((i + 1) < sizeof(MAC))
+				oss << ':';
+		}
+
+	} else {
+		oss << std::setfill('0') << std::setw(sizeof(MAC) * 2) << std::hex
+			<< key_from_mac(addr);
+	}
 	return oss.str();
 }
 
