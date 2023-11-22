@@ -331,6 +331,8 @@ bool WPASupplicant::p2p_stop_GO() {
 		return false;
 	}
 
+	stop_dhcp_server();
+
 	p2p_flush();
 	// TODO: found no way to remove GO directly, hack:
 	// . p2p_group_remove (may work)
@@ -454,8 +456,6 @@ bool WPASupplicant::p2p_set_config() {
 
 	g_autofree gchar * ve_str = g_variant_print(v_ve, true);
 	logger->trace("vendor extension:\n{}: ", ve_str);
-
-	// TODO: conf: + go_intent, ssid prefix
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
@@ -679,6 +679,9 @@ bool WPASupplicant::get_peer_rtsp_conn_info(SView peer, std::string & addr, int 
 	// maybe wait 2~4s for dhcp allocation
 	logger->info("trying to get peer info");
 	m_gloop_wait(2000);
+
+	addr = "10.201.10.10";
+	port = 7236;
 
 	// read and parse lease file
 

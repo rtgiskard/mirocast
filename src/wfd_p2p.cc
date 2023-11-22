@@ -130,7 +130,7 @@ bool WfdP2P::scan() {
 }
 
 bool WfdP2P::connect(SView name) {
-	if (state == WFD_P2P_READY && wpas->p2p_connect(name)) {
+	if (state == WFD_P2P_READY) {
 		std::string addr;
 		int         port = 0;
 
