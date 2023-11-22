@@ -20,6 +20,7 @@ renderer = ''		# gstreamer pipeline or external cmd with prefix 'EXT:', used to 
   go_intent = 14	# [0,15], the sink is intent to be GO
   go_postfix = ''
   wps_pin = ''
+  wps_method = 'pbc'
   wps_timeout = 15	# s, WPS provisioning timeout, ref: wpas devel/p2p.html
   throughput = 1000	# Mbps, Max average throughput of the WFD Device
 

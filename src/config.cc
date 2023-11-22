@@ -81,6 +81,8 @@ bool Config::load(SView path) {
 		tbl["service"]["p2p"]["go_intent"].value_or(service.p2p.go_intent);
 	service.p2p.go_postfix =
 		tbl["service"]["p2p"]["go_postfix"].value_or(service.p2p.go_postfix);
+	service.p2p.wps_method =
+		tbl["service"]["p2p"]["wps_method"].value_or(service.p2p.wps_method);
 	service.p2p.wps_timeout =
 		tbl["service"]["p2p"]["wps_timeout"].value_or(service.p2p.wps_timeout);
 	service.p2p.throughput =
@@ -117,8 +119,9 @@ void Config::dump(SView path) {
         {"go_intent",   service.p2p.go_intent  },
 		{"go_postfix",  service.p2p.go_postfix },
 
-		{"wps_pin",     service.p2p.wps_pin    },
-        {"wps_timeout", service.p2p.wps_timeout},
+		{"wps_method",  service.p2p.wps_method },
+        {"wps_pin",     service.p2p.wps_pin    },
+		{"wps_timeout", service.p2p.wps_timeout},
 
 		{"throughput",  service.p2p.throughput },
 	};
