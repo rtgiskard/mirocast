@@ -30,4 +30,6 @@ inline void buf_write_BE(std::byte *& ptr, const T & value) {
 		return;
 }
 
+std::string get_ip_with_mac_from_leasefile(const std::string & mac, const std::string & path);
+
 #endif

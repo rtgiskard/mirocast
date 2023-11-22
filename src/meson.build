@@ -3,6 +3,7 @@ src = [
   'config.cc',
   'log.cc',
   'utils_gio.cc',
+  'utils_misc.cc',
   'main.cc',
   'mdns.cc',
   'service.cc',
