@@ -96,7 +96,7 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 		[](void * data) {
 			auto wpas = (WPASupplicant *)data;
 			wpas->wfd_p2p->connect(wpas->peer_on_nego);
-			wpas->peer_on_nego = "";
+			wpas->peer_mgr.clear_mac(wpas->peer_on_nego);
 			return G_SOURCE_REMOVE;
 		},
 		wpas);
@@ -162,7 +162,7 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	}
 
 	wpas->GO_negotiate_lock = true;
-	wpas->peer_on_nego      = peer_mac;
+	wpas->peer_on_nego      = addr;
 
 	if (wpas->GO_path == "") {
 		wpas->p2p_connect(path); // complete the GO negotiation
@@ -248,7 +248,7 @@ static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
 
 	wpas->GO_negotiate_lock = false;
-	wpas->peer_on_nego      = "";
+	wpas->peer_mgr.clear_mac(wpas->peer_on_nego);
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
@@ -256,7 +256,7 @@ static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas)
 	logger->warn("Group formation failed");
 
 	wpas->GO_negotiate_lock = false;
-	wpas->peer_on_nego      = "";
+	wpas->peer_mgr.clear_mac(wpas->peer_on_nego);
 
 	g_idle_add(
 		[](void * data) {

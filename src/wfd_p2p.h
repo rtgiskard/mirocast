@@ -49,7 +49,7 @@ class WfdP2P {
 
 	bool scan();
 	bool start();
-	bool connect(SView name);
+	bool connect(MAC mac);
 	bool disconnect();
 	bool stop();
 

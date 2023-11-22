@@ -3,6 +3,7 @@
 #include <spdlog/fmt/bin_to_hex.h>
 
 #include "const.h"
+#include "utils.h"
 #include "utils_gio.h"
 #include "wpas.h"
 #include "wfd_p2p.h"
@@ -674,13 +675,15 @@ bool WPASupplicant::stop_dhcp_server() {
 	return true;
 }
 
-bool WPASupplicant::get_peer_rtsp_conn_info(SView peer, std::string & addr, int & port) {
+bool WPASupplicant::get_peer_rtsp_conn_info(MAC mac, std::string & addr, int & port) {
 	// TODO: get peer ip by mac addr
 	// maybe wait 2~4s for dhcp allocation
 	logger->info("trying to get peer info");
 	m_gloop_wait(2000);
 
-	addr = "10.201.10.10";
+	auto mac_str = peer_mgr.hex_of_mac(mac, true);
+
+	addr = get_ip_with_mac_from_leasefile(mac_str, "/run/mirocast/dhcpd_v4.lease");
 	port = 7236;
 
 	// read and parse lease file

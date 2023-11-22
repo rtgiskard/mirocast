@@ -129,12 +129,12 @@ bool WfdP2P::scan() {
 	return true;
 }
 
-bool WfdP2P::connect(SView name) {
+bool WfdP2P::connect(MAC mac) {
 	if (state == WFD_P2P_READY) {
 		std::string addr;
 		int         port = 0;
 
-		auto ret = wpas->get_peer_rtsp_conn_info(name, addr, port);
+		auto ret = wpas->get_peer_rtsp_conn_info(mac, addr, port);
 		if (ret) {
 			state = WFD_P2P_CONNECTED;
 			launch_rtsp_connection(addr, port);
