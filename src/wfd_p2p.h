@@ -9,6 +9,7 @@
 #include "config.h"
 #include "wpas.h"
 #include "wfd_ie.h"
+#include "wfd_rtsp.h"
 
 enum WfdP2PState {
 	WFD_P2P_NULL,
@@ -23,6 +24,9 @@ class WfdP2P {
 	WPASupplicant * wpas   = nullptr;
 	NMClient *      nm_cli = nullptr;
 
+	// TODO: what if there be two client for both p2p and mice
+	WfdRTSP * rtsp_client = nullptr; // rtsp client, which can be reused
+
 	WfdP2PState state;
 
   private:
@@ -34,8 +38,7 @@ class WfdP2P {
 	std::vector<NMDeviceWifiP2P *>  dev_p2p;
 	std::vector<NMDeviceEthernet *> dev_eth;
 
-	P2PSettings * conf = nullptr;
-	std::string   name;
+	ServiceSettings * settings = nullptr;
 
   public:
 	WfdP2P();
@@ -62,6 +65,8 @@ class WfdP2P {
 	std::string nm_get_wifi_ifname();
 	void        nm_set_wifi_managed(SView ifname, bool state = true);
 	bool        is_nm_wifi_managed(SView ifname);
+
+	bool launch_rtsp_connection(SView addr, int port);
 
 	// TODO: not implement
 	bool nm_setup_go();

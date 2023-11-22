@@ -23,6 +23,11 @@ WfdP2P::~WfdP2P() {
 	if (wloop)
 		g_object_unref(wloop);
 
+	if (rtsp_client) {
+		delete rtsp_client;
+		rtsp_client = nullptr;
+	}
+
 	if (wpas)
 		delete wpas;
 }
@@ -38,8 +43,7 @@ bool WfdP2P::init(ServiceSettings * settings) {
 	if (!cancellable)
 		cancellable = g_cancellable_new();
 
-	conf = &settings->p2p;
-	name = settings->name;
+	this->settings = settings;
 
 	// create a nested mainloop with same context to wait until finished
 	wloop = g_main_loop_new(nullptr, false);
@@ -80,7 +84,7 @@ bool WfdP2P::init(ServiceSettings * settings) {
 
 	// setup wpas after nm client
 	if (!wpas) {
-		wpas          = new WPASupplicant(conf, name);
+		wpas          = new WPASupplicant(&settings->p2p, settings->name);
 		wpas->wfd_p2p = this;
 	}
 
@@ -127,8 +131,16 @@ bool WfdP2P::scan() {
 
 bool WfdP2P::connect(SView name) {
 	if (state == WFD_P2P_READY && wpas->p2p_connect(name)) {
-		state = WFD_P2P_CONNECTED;
-		return true;
+		std::string addr;
+		int         port = 0;
+
+		auto ret = wpas->get_peer_rtsp_conn_info(name, addr, port);
+		if (ret) {
+			state = WFD_P2P_CONNECTED;
+			launch_rtsp_connection(addr, port);
+			return true;
+		} else
+			logger->warn("failed to get peer rtsp connection info");
 	}
 
 	return false;
@@ -136,7 +148,23 @@ bool WfdP2P::connect(SView name) {
 
 bool WfdP2P::disconnect() {
 	state = WFD_P2P_READY;
+
+	if (rtsp_client)
+		rtsp_client->disconnect();
+
 	return wpas->p2p_disconnect();
+}
+
+// TODO: dedup
+bool WfdP2P::launch_rtsp_connection(SView addr, int port) {
+	logger->info("launch rtsp connection");
+
+	if (!rtsp_client)
+		rtsp_client = new WfdRTSP(settings);
+
+	rtsp_client->connect(addr, port);
+
+	return true;
 }
 
 bool WfdP2P::start() {
@@ -373,6 +401,8 @@ void WfdP2P::nm_reset_wifi() {
 }
 
 bool WfdP2P::conf_sync_from_scan() {
+	auto conf = &settings->p2p;
+
 	// fill conf from wifi device info
 	auto bssids   = get_active_wifi_bssids();
 	auto macs     = get_active_wifi_macs();
@@ -409,11 +439,13 @@ bool WfdP2P::test() {
 	// run wpas test
 	wpas->test();
 
+	auto conf = &settings->p2p;
+
 	auto        ie     = WfdIE(conf);
 	std::byte * buf_ie = nullptr;
 	uint32_t    len_ie = ie.to_bytes(buf_ie, true);
 
-	auto        ve     = VendorExtention(conf, name);
+	auto        ve     = VendorExtention(conf, settings->name);
 	std::byte * buf_ve = nullptr;
 	uint32_t    len_ve = ve.to_bytes(buf_ve, true);
 
