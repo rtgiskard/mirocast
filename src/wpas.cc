@@ -234,8 +234,8 @@ bool WPASupplicant::p2p_start_WPS(WPSMode mode, SView info) {
 	auto type = (mode == WPS_MODE_PIN) ? "pin" : "pbc";
 	g_variant_builder_add(&options, "{sv}", "Type", g_variant_new_string(type));
 
-	if (mode == WPS_MODE_PIN)
-		g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(info.data()));
+	// so long as it's registrar, Pin is required
+	g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(info.data()));
 
 	auto ret = wpas_dbus_call("Start", g_variant_new("(a{sv})", &options), WPAS_PROXY_WPS);
 	if (!ret)
