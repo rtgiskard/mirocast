@@ -658,6 +658,29 @@ bool WPASupplicant::notify_closed(SView peer) { return true; }
 
 bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	logger->info("run dhcp server on: {}", ifname);
+
 	// TODO: run dhcp server
+	m_gsub_call(fmt::format("sudo ./tools/dhcp_utils.sh run {}", ifname));
+
+	return true;
+}
+
+bool WPASupplicant::stop_dhcp_server() {
+	logger->info("stop dhcp server ..");
+
+	// TODO: stop dhcp server
+	m_gsub_call(fmt::format("sudo ./tools/dhcp_utils.sh stop"));
+
+	return true;
+}
+
+bool WPASupplicant::get_peer_rtsp_conn_info(SView peer, std::string & addr, int & port) {
+	// TODO: get peer ip by mac addr
+	// maybe wait 2~4s for dhcp allocation
+	logger->info("trying to get peer info");
+	m_gloop_wait(2000);
+
+	// read and parse lease file
+
 	return true;
 }

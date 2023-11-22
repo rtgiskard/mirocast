@@ -2,6 +2,7 @@
 
 #include "utils_gio.h"
 #include "wpas.h"
+#include "wfd_p2p.h"
 
 // reference:
 //	[Wi-Fi Direct® Specification]::(Figure A1—P2P State Machine)
@@ -72,11 +73,13 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 		return;
 
 	// check group ifname from the map
-	if (wpas->GO_path_to_name_map.contains(base_opath)) {
-		auto ifname_group = wpas->GO_path_to_name_map[base_opath];
-		wpas->run_dhcp_on_interface(ifname_group);
-	} else
-		logger->warn("group ifname not found");
+	if (!wpas->GO_path_to_name_map.contains(base_opath)) {
+		logger->error("group ifname not found");
+		return;
+	}
+
+	auto ifname_group = wpas->GO_path_to_name_map[base_opath];
+	wpas->run_dhcp_on_interface(ifname_group);
 
 	g_idle_add(
 		[](void * data) {
@@ -87,12 +90,25 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 		},
 		wpas);
 
+	// TODO: delay 2s to wait for dhcp
+	g_timeout_add_seconds(
+		2,
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+			wpas->wfd_p2p->connect(wpas->peer_on_nego);
+			wpas->peer_on_nego = "";
+			return G_SOURCE_REMOVE;
+		},
+		wpas);
+
 	g_variant_unref(v);
 }
 
 static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
 	auto logger = wpas->logger;
 	logger->debug("GO finished");
+
+	wpas->stop_dhcp_server();
 }
 
 static void on_req_display_pin(GVariant * parameters, WPASupplicant * wpas) {
@@ -146,6 +162,7 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	}
 
 	wpas->GO_negotiate_lock = true;
+	wpas->peer_on_nego      = peer_mac;
 
 	if (wpas->GO_path == "") {
 		wpas->p2p_connect(path); // complete the GO negotiation
@@ -229,11 +246,17 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
+
+	wpas->GO_negotiate_lock = false;
+	wpas->peer_on_nego      = "";
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
 	auto logger = wpas->logger;
 	logger->warn("Group formation failed");
+
+	wpas->GO_negotiate_lock = false;
+	wpas->peer_on_nego      = "";
 
 	g_idle_add(
 		[](void * data) {

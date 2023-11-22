@@ -66,6 +66,7 @@ class WPASupplicant {
 	// PIN from ProvisionDiscoveryRequestDisplayPin, takes priority on p2p_connect
 	std::string wps_pin_request;
 
+	std::string peer_on_nego; // current pper on negotiation
 	std::unordered_map<std::string, std::string>
 				GO_path_to_name_map; // map group path to ifname
 	std::string GO_path;             // current group path
@@ -115,7 +116,9 @@ class WPASupplicant {
 
 	bool p2p_set_GO_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
+	bool stop_dhcp_server();
 	bool run_dhcp_on_interface(SView ifname);
+	bool get_peer_rtsp_conn_info(SView peer, std::string & addr, int & port);
 
 	bool notify_pin(SView pin, SView peer = "");
 	bool notify_closed(SView peer);
