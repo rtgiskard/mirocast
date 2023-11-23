@@ -196,7 +196,7 @@ uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& val
 			int BOM[] = {0xEF, 0xBB, 0xBE};
 
 			auto s = name;
-			if (std::strncmp(name, (char *)BOM, 3)) {
+			if (std::strncmp(name, (char *)BOM, 3) == 0) {
 				s    += 3;
 				w_ct -= 3;
 			}
