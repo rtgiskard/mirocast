@@ -91,6 +91,7 @@ class WPASupplicant {
 	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);
 	std::string  get_ifname(SView path);
 	std::string  get_peer_name(SView path);
+	guint32      get_peer_port(SView path);
 	guint32      get_frequency();
 	bool         remove_interface(SView path);
 	bool         is_p2p_capable();

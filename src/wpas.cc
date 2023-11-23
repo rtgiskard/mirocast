@@ -200,6 +200,56 @@ std::string WPASupplicant::get_peer_name(SView path) {
 	return name;
 }
 
+guint32 WPASupplicant::get_peer_port(SView path) {
+
+	auto proxy = get_proxy_by_id(WPAS_PROXY_PEER, path);
+	auto vprop = dbus->proxy_get_property(proxy, "IEs");
+	if (!vprop) {
+		logger->warn("failed to get peer IEs: {}", path);
+		return 0;
+	}
+
+	gsize len = 0;
+	auto  IEs = (guint8 *)g_variant_get_fixed_array(vprop, &len, 1);
+
+	if (len == 0) {
+		logger->warn("peer has empty IEs: {}", path);
+		return 0;
+	}
+
+	// in case error on read size
+	if (len < 3) {
+		logger->warn("get invalid IEs: {}", path);
+		return 0;
+	}
+
+	// TODO: assume little endian
+
+	// parse rtsp tcp port from IEs
+	for (gsize i = 0; i < len;) {
+		auto size = (IEs[i + 1] << 8) | IEs[i + 2];
+
+		if (i + 3 + size > len)
+			break;
+
+		// return on WFD Device Information Subelement
+		if (IEs[i] == 0x00) {
+			if (size != 6)
+				break;
+
+			// parse port
+			return (IEs[i + 5] << 8) | IEs[i + 6];
+		}
+
+		// skip other subelement if present
+		i += 3 + size;
+	}
+
+	logger->warn("get invalid IEs: {}", path);
+
+	return 0;
+}
+
 guint32 WPASupplicant::get_frequency() {
 	auto proxy = get_proxy_by_id(WPAS_PROXY_WIFI);
 
@@ -288,7 +338,7 @@ GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
 	uint32_t    size  = ve.to_bytes(bytes, true);
 	assert(bytes);
 
-	// TODO:At maximum, 10 separate vendor extension byte arrays can be configured
+	// TODO: At maximum, 10 separate vendor extension byte arrays can be configured
 
 	GVariantBuilder builder;
 	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
@@ -679,6 +729,8 @@ bool WPASupplicant::get_peer_rtsp_conn_info(MAC mac, std::string & addr, int & p
 	// TODO: get peer ip by mac addr
 	// maybe wait 2~4s for dhcp allocation
 	logger->info("trying to get peer info");
+
+	// get tcp port from WFD IE
 	m_gloop_wait(2000);
 
 	auto mac_str = peer_mgr.hex_of_mac(mac, true);
