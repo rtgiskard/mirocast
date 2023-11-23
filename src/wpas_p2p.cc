@@ -209,8 +209,9 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 
 	GVariant * v_ay = nullptr;
 	g_variant_lookup(v, "ssid", "@ay", &v_ay);
-	gsize len  = 0;
-	auto  ssid = (guint8 *)g_variant_get_fixed_array(v_ay, &len, 1);
+	gsize len        = 0;
+	auto  ssid_bytes = (char *)g_variant_get_fixed_array(v_ay, &len, 1);
+	auto  ssid       = std::string(ssid_bytes, len);
 
 	const char * wps_method = nullptr;
 	g_variant_lookup(v, "wps_method", "&s", &wps_method);
@@ -234,7 +235,7 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	logger->info("GO negotiation success with peer({}, {}):\n"
 	             "\trole: {}, freq: {} MHz, wps_method: {}\n"
 	             "\tssid: {}, passphrase: {}",
-	             peer.name, mgr->hex_of_mac(peer.addr), role, freq, wps_method, (char *)ssid,
+	             peer.name, mgr->hex_of_mac(peer.addr), role, freq, wps_method, ssid,
 	             passphrase ?: "-");
 
 	// wpas will setup the GO device automatically
@@ -314,6 +315,7 @@ static void on_invitation(GVariant * parameters, WPASupplicant * wpas) {
 
 	size_t n;
 	auto   p = (guint8 *)g_variant_get_fixed_array(v_ay, &n, 1);
+	assert(n = sizeof(MAC));
 
 	MAC mac;
 	memcpy(mac.begin(), p, sizeof(MAC));
