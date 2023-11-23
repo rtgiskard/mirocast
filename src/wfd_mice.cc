@@ -132,17 +132,19 @@ void WfdMICE::process_buffer(int length, GSocketConnection * conn) {
 	logger->trace("process buffer, data[{}]: {}", length,
 	              spdlog::to_hex(buffer, buffer + length));
 
-	// TODO: what if buffer has incomple message
+	// TODO: what if buffer has incomple or invalid message
 	std::byte * ptr = buffer;
 	while (length > 0) {
-		// endian conversion for r2 message size for direct map
-		std::swap(ptr[0], ptr[1]);
+		if (length < 4) {
+			logger->warn("get incomple buffer");
+			break;
+		}
 
-		// map the buffer directly to tlv to get the info
+		// TODO: assume little endian
 		R2_Message msg = R2_Message{
-			.size    = ((R2_Message *)ptr)->size,
-			.version = ((R2_Message *)ptr)->version,
-			.cmd     = ((R2_Message *)ptr)->cmd,
+			.size    = uint16_t(ptr[0] << 8 | ptr[1]),
+			.version = uint8_t(ptr[2]),
+			.cmd     = uint8_t(ptr[3]),
 			.msg     = ptr + 4,
 		};
 
@@ -176,13 +178,12 @@ bool WfdMICE::handle_r2_cmd(R2_Message * msg, GSocketConnection * conn) {
 }
 
 uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& value) {
-	// TODO: endian conversion, side effect: second read will get wrong data
+	// TODO: assume little endian
 
-	// get msg length
-	std::swap(ptr[1], ptr[2]);
-	uint16_t length = *(uint16_t *)(ptr + 1);
+	// get msg type and length
+	type        = (uint8_t)ptr[0];
+	auto length = (uint16_t)(ptr[1] << 8 | ptr[2]);
 
-	type = (uint8_t)ptr[0];
 	switch (type) {
 	case 0x00: // FRIENDLY_NAME
 		// it's UTF-16 with BOM mark 0xff 0xfe, convert to utf8
@@ -209,9 +210,7 @@ uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& val
 
 		break;
 	case 0x02: // RTSP_PORT
-		// assume little endian, convert from big endian
-		std::swap(ptr[3], ptr[4]);
-		value = new uint16_t{*(uint16_t *)(ptr + 3)};
+		value = new uint16_t{(uint16_t)(ptr[3] << 8 | ptr[4])};
 		break;
 	case 0x03: // SOURCE_ID
 	default:
