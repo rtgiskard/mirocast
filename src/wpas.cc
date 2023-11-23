@@ -7,6 +7,7 @@
 #include "utils_gio.h"
 #include "wpas.h"
 #include "wfd_p2p.h"
+#include "wfd_peer.h"
 
 WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
 	: name(name), conf(conf), dbus(dbus) {
@@ -392,7 +393,7 @@ bool WPASupplicant::p2p_stop_GO() {
 	wfd_p2p->nm_reset_wifi();
 	// p2p_remove_all_GO_interfaces();
 
-	GO_path = "";
+	GO_path.clear();
 	return true;
 }
 
@@ -617,7 +618,7 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 		p2p_start_WPS(wps_mode, wps_pin_request);
 
 		// wps_pin_request only comes from PD, reset to avoid interference
-		wps_pin_request = "";
+		wps_pin_request.clear();
 	}
 
 	m_gv_free(vret);
@@ -725,20 +726,22 @@ bool WPASupplicant::stop_dhcp_server() {
 	return true;
 }
 
-bool WPASupplicant::get_peer_rtsp_conn_info(MAC mac, std::string & addr, int & port) {
-	// TODO: get peer ip by mac addr
-	// maybe wait 2~4s for dhcp allocation
+bool WPASupplicant::get_peer_rtsp_conn_info(std::string peer_path, std::string & addr,
+                                            int & port) {
 	logger->info("trying to get peer info");
 
 	// get tcp port from WFD IE
+	port = get_peer_port(peer_path);
+
+	// TODO: get peer ip by mac addr, maybe wait 2~4s for dhcp operation
 	m_gloop_wait(2000);
 
-	auto mac_str = peer_mgr.hex_of_mac(mac, true);
+	MAC mac;
+	WfdPeerManager::parse_obj_path(peer_path, mac);
+	auto mac_str = WfdPeerManager::hex_of_mac(mac, true);
 
+	// TODO: hardcoded lease file path
 	addr = get_ip_with_mac_from_leasefile(mac_str, "/run/mirocast/dhcpd_v4.lease");
-	port = 7236;
-
-	// read and parse lease file
 
 	return true;
 }

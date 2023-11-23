@@ -32,7 +32,7 @@ WfdP2P::~WfdP2P() {
 		delete wpas;
 }
 
-bool WfdP2P::init(ServiceSettings * settings) {
+bool WfdP2P::init(ServiceSettings * s) {
 	logger->debug("init ..");
 
 	if (state != WFD_P2P_NULL) {
@@ -43,7 +43,12 @@ bool WfdP2P::init(ServiceSettings * settings) {
 	if (!cancellable)
 		cancellable = g_cancellable_new();
 
-	this->settings = settings;
+	if (!s) {
+		logger->warn("get null settings");
+		return false;
+	}
+
+	settings = s;
 
 	// create a nested mainloop with same context to wait until finished
 	wloop = g_main_loop_new(nullptr, false);
@@ -129,18 +134,11 @@ bool WfdP2P::scan() {
 	return true;
 }
 
-bool WfdP2P::connect(MAC mac) {
+bool WfdP2P::connect(std::string addr, int port) {
 	if (state == WFD_P2P_READY) {
-		std::string addr;
-		int         port = 0;
-
-		auto ret = wpas->get_peer_rtsp_conn_info(mac, addr, port);
-		if (ret) {
-			state = WFD_P2P_CONNECTED;
-			launch_rtsp_connection(addr, port);
-			return true;
-		} else
-			logger->warn("failed to get peer rtsp connection info");
+		state = WFD_P2P_CONNECTED;
+		launch_rtsp_connection(addr, port);
+		return true;
 	}
 
 	return false;

@@ -44,12 +44,12 @@ class WfdP2P {
 	WfdP2P();
 	~WfdP2P();
 
-	bool init(ServiceSettings * settings);
+	bool init(ServiceSettings * s);
 	bool test();
 
 	bool scan();
 	bool start();
-	bool connect(MAC mac);
+	bool connect(std::string addr, int port);
 	bool disconnect();
 	bool stop();
 

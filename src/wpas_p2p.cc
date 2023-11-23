@@ -95,8 +95,19 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 		2,
 		[](void * data) {
 			auto wpas = (WPASupplicant *)data;
-			wpas->wfd_p2p->connect(wpas->peer_on_nego);
-			wpas->peer_mgr.clear_mac(wpas->peer_on_nego);
+			if (wpas->peer_on_nego.size() > 0) {
+				std::string addr;
+				int         port = 0;
+				auto ret = wpas->get_peer_rtsp_conn_info(wpas->peer_on_nego, addr, port);
+				if (ret)
+					wpas->wfd_p2p->connect(addr, port);
+				else
+					wpas->logger->warn("failed to get peer rtsp connection info");
+
+				wpas->peer_on_nego.clear();
+
+			} else
+				wpas->logger->warn("find no peer on nego");
 			return G_SOURCE_REMOVE;
 		},
 		wpas);
@@ -162,10 +173,12 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	}
 
 	wpas->GO_negotiate_lock = true;
-	wpas->peer_on_nego      = addr;
+	wpas->peer_on_nego      = path;
 
-	if (wpas->GO_path == "") {
-		wpas->p2p_connect(path); // complete the GO negotiation
+	// skip if GO already there
+	if (wpas->GO_path.size() == 0) {
+		// TODO: without this, the Group will not be created
+		wpas->p2p_connect(path);
 	}
 }
 
@@ -249,7 +262,7 @@ static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
 
 	wpas->GO_negotiate_lock = false;
-	wpas->peer_mgr.clear_mac(wpas->peer_on_nego);
+	wpas->peer_on_nego.clear();
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
@@ -257,7 +270,7 @@ static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas)
 	logger->warn("Group formation failed");
 
 	wpas->GO_negotiate_lock = false;
-	wpas->peer_mgr.clear_mac(wpas->peer_on_nego);
+	wpas->peer_on_nego.clear();
 
 	g_idle_add(
 		[](void * data) {
@@ -315,7 +328,7 @@ static void on_invitation(GVariant * parameters, WPASupplicant * wpas) {
 
 	size_t n;
 	auto   p = (guint8 *)g_variant_get_fixed_array(v_ay, &n, 1);
-	assert(n = sizeof(MAC));
+	assert(n == sizeof(MAC));
 
 	MAC mac;
 	memcpy(mac.begin(), p, sizeof(MAC));
