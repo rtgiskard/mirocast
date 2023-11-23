@@ -47,9 +47,9 @@ P2PAttr * P2PAttr::new_capability() {
 
 	auto info = CapabilityInfo{
 		.mice = 0b1,   // mice support
-		.enc  = 0b1,   // must be 1 for pin = 1
+		.enc  = 0b0,   // must be 1 for pin = 1
 		.ver  = 0b001, // protocol version
-		.pin  = 0b1,   // pin support
+		.pin  = 0b0,   // pin support
 	};
 
 	auto ptr = el->body;
