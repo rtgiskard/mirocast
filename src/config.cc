@@ -241,7 +241,7 @@ bool Config::verify() {
 		auto pin_len = service.p2p.wps_pin.size();
 		if ((pin_len != 0) && !((pin_len == 8) && all_digit(service.p2p.wps_pin))) {
 			logger->warn("ignore invalid WPS PIN: {}", service.p2p.wps_pin);
-			service.p2p.wps_pin = "";
+			service.p2p.wps_pin.clear();
 		}
 	}
 

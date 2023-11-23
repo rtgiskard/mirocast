@@ -14,19 +14,19 @@ enum Operation {
 };
 
 struct RtspSettings {
-	std::string acodec    = "";
-	std::string vcodec    = "";
-	std::string uibc_caps = "";
+	std::string acodec;
+	std::string vcodec;
+	std::string uibc_caps;
 };
 
 struct P2PSettings {
-	uint        go_freq    = 0;  // valid wifi freq, 0 to auto select
-	uint        go_intent  = 14; // [0,15], the sink is intent to be GO
-	std::string go_postfix = "";
+	uint        go_freq   = 0;  // valid wifi freq, 0 to auto select
+	uint        go_intent = 14; // [0,15], the sink is intent to be GO
+	std::string go_postfix;
 
-	std::string wps_method  = "pbc"; // "pbc", "pin"/"display", "keypad"
-	std::string wps_pin     = "";    // use a fixed pin code for connection
-	uint        wps_timeout = 15;    // s, WPS provisioning timeout, ref: wpas devel/p2p.html
+	std::string wps_method = "pbc"; // "pbc", "pin"/"display", "keypad"
+	std::string wps_pin;            // use a fixed pin code for connection
+	uint        wps_timeout = 15;   // s, WPS provisioning timeout, ref: wpas devel/p2p.html
 
 	uint throughput = 1000; // Mbps, Max average throughput of the WFD Device
 
@@ -43,15 +43,15 @@ struct ServiceSettings {
 	uint mice_port = 7250; // mice tcp control port, should be 7250
 	bool no_p2p    = true; // disable wifi p2p
 
-	std::string renderer = ""; // cmd to render the media stream instead when set
+	std::string renderer; // cmd to render the media stream instead when set
 
 	RtspSettings rtsp;
 	P2PSettings  p2p;
 };
 
 struct LogSettings {
-	std::string name       = "main";
-	std::string dir        = "";
+	std::string name = "main";
+	std::string dir;
 	std::string level_term = "info";
 	std::string level_file = "trace";
 	std::string pattern    = "%Y%m%d_%H%M%S.%e %^%L%$ %n: %v";
