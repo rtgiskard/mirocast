@@ -716,6 +716,24 @@ bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	return true;
 }
 
+bool WPASupplicant::reset_on_go_failure() {
+	GO_negotiate_lock = false;
+	peer_on_nego.clear();
+
+	// there need some delay to restart Find
+	g_timeout_add_seconds(
+		FIND_DELAY_SECOND_ON_GO_FAILURE,
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+			wpas->logger->debug("p2p find ..");
+			wpas->p2p_find();
+			return G_SOURCE_REMOVE;
+		},
+		this);
+
+	return true;
+}
+
 bool WPASupplicant::stop_dhcp_server() {
 	logger->info("stop dhcp server ..");
 

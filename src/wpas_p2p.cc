@@ -260,26 +260,12 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
-
-	wpas->GO_negotiate_lock = false;
-	wpas->peer_on_nego.clear();
+	wpas->reset_on_go_failure();
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
-	auto logger = wpas->logger;
-	logger->warn("Group formation failed");
-
-	wpas->GO_negotiate_lock = false;
-	wpas->peer_on_nego.clear();
-
-	g_idle_add(
-		[](void * data) {
-			auto wpas = (WPASupplicant *)data;
-			wpas->logger->debug("p2p restart ..");
-			wpas->p2p_setup_routine();
-			return G_SOURCE_REMOVE;
-		},
-		wpas);
+	wpas->logger->warn("Group formation failed");
+	wpas->reset_on_go_failure();
 }
 
 static void on_find_stopped(GVariant * parameters, WPASupplicant * wpas) {
@@ -442,7 +428,6 @@ void WPASupplicant::attach_signals() {
 
 void WPASupplicant::p2p_setup_routine() {
 	// scan
-	// p2p_stop_find();
 	p2p_find();
 
 	// config setup

@@ -40,6 +40,8 @@ inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDev
 inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
 inline const char * WPAS_DBUS_IF_GROUP = "fi.w1.wpa_supplicant1.Group";
 
+const uint FIND_DELAY_SECOND_ON_GO_FAILURE = 5;
+
 class WfdP2P;
 
 class WPASupplicant {
@@ -117,6 +119,7 @@ class WPASupplicant {
 
 	bool p2p_set_GO_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
+	bool reset_on_go_failure();
 	bool stop_dhcp_server();
 	bool run_dhcp_on_interface(SView ifname);
 	bool get_peer_rtsp_conn_info(std::string peer_path, std::string & addr, int & port);
