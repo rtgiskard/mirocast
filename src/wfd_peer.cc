@@ -51,8 +51,7 @@ std::string WfdPeerManager::hex_of_mac(const MAC & addr, bool colon) {
 
 	if (colon) {
 		for (uint i = 0; i < sizeof(MAC); i++) {
-			oss << std::setfill('0') << std::setw(sizeof(MAC) * 2) << std::hex
-				<< (size_t)addr[i];
+			oss << std::setfill('0') << std::setw(2) << std::hex << (size_t)addr[i];
 
 			if ((i + 1) < sizeof(MAC))
 				oss << ':';
