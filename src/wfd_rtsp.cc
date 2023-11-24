@@ -16,6 +16,10 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 			rtsp->handle_message(&message);
 			break;
 		}
+
+		// TODO: debug message
+		// logger->debug("recv ..");
+		// gst_rtsp_message_dump(&message);
 	};
 
 	auto elog_result = [&logger](GstRTSPResult result) {
@@ -82,6 +86,9 @@ bool WfdRTSP::connect(SView addr, int port) {
 		// delay 20ms after disconnect
 		g_usleep(2e4);
 	}
+
+	// init the cseq on connect
+	cseq = 0;
 
 	// create rtsp connection for negotiation
 	GstRTSPUrl * rtsp_url = nullptr;
@@ -152,10 +159,15 @@ GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 		return GST_RTSP_ERROR;
 	}
 
+	// TODO: debug message
+	// logger->debug("send ..");
+	// gst_rtsp_message_dump(message);
+
 	return gst_rtsp_connection_send_usec(conn, message, timeout);
 }
 
 bool WfdRTSP::handle_message(GstRTSPMessage * message) {
+
 	// TODO: what if the status code is not OK
 	switch (stage) {
 	case RS_NULL:

@@ -42,6 +42,8 @@ class WfdRTSP {
 	RtspStage   stage    = RS_NULL; // initial stage
 	RtspMsgInfo msg_info = {};      // info from response during negotiate
 
+	size_t cseq = 0;
+
   public:
 	WfdRTSP(ServiceSettings * s);
 	~WfdRTSP();

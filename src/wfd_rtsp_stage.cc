@@ -22,6 +22,7 @@ bool WfdRTSP::msg_request_M2_query_support(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_request(&msg, GST_RTSP_OPTIONS, "*");
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_REQUIRE, "org.wfa.wfd1.0");
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
 
 	return send_message_then_unset(&msg, this);
 }
@@ -51,6 +52,7 @@ bool WfdRTSP::msg_response_ok(GstRTSPMessage * message) {
 bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_request(&msg, GST_RTSP_SETUP, msg_info.presentation_url.data());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
 
 	auto transport = fmt::format("RTP/AVP/UDP;unicast;client_port={}", settings->rtp_port);
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_TRANSPORT, transport.data());
@@ -61,6 +63,7 @@ bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 bool WfdRTSP::msg_request_M7_play(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_request(&msg, GST_RTSP_PLAY, msg_info.presentation_url.data());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.data());
 
 	return send_message_then_unset(&msg, this);
@@ -69,6 +72,7 @@ bool WfdRTSP::msg_request_M7_play(GstRTSPMessage * message) {
 bool WfdRTSP::msg_request_M8_teardown(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_request(&msg, GST_RTSP_TEARDOWN, msg_info.presentation_url.data());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.data());
 
 	return send_message_then_unset(&msg, this);
