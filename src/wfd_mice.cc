@@ -25,14 +25,13 @@ static bool connection_read_info(GSocketConnection * conn, std::string & addr, i
 
 static gboolean on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
                                   gpointer user_data) {
-	auto data   = (MiceWatchData *)user_data;
-	auto mice   = data->mice;
-	auto logger = data->mice->logger;
+	auto mice   = (WfdMICE *)user_data;
+	auto logger = mice->logger;
 
 	// get connection addr and port
 	std::string addr;
 	int         port;
-	connection_read_info(data->conn, addr, port);
+	connection_read_info(mice->watch_data->conn, addr, port);
 
 	// TODO: what if read size larger than buffer
 	gsize     length = 0;
@@ -44,28 +43,20 @@ static gboolean on_read_r2_cmd_cb(GIOChannel * channel, GIOCondition condition,
 		g_error_free(error);
 	}
 
-	auto release = [](MiceWatchData * data) {
-		g_object_unref(data->conn);
-		g_io_channel_unref(data->channel);
-		delete data;
-	};
-
 	switch (status) {
 	case G_IO_STATUS_EOF:
 		logger->info("closed connection from: {}:{}", addr, port);
-		mice->terminate_connection(data->conn);
-		release(data);
+		mice->release_watch();
 		return G_SOURCE_REMOVE;
 	case G_IO_STATUS_ERROR:
 		logger->warn("channel read: error");
-		mice->terminate_connection(data->conn);
-		release(data);
+		mice->release_watch();
 		return G_SOURCE_REMOVE;
 	case G_IO_STATUS_AGAIN:
 		logger->warn("channel read: again");
 		return G_SOURCE_CONTINUE;
 	case G_IO_STATUS_NORMAL:
-		mice->process_buffer(length, data->conn);
+		mice->process_buffer(length, mice->watch_data->conn);
 		return G_SOURCE_CONTINUE;
 	default:
 		return G_SOURCE_CONTINUE;
@@ -83,13 +74,11 @@ static bool on_incoming_cb(GSocketService * service, GSocketConnection * connect
 
 	mice->logger->info("incoming: {}:{}", addr, port);
 
-	// TODO: terminate new connection if already connected
-	if (mice->connected) {
+	// TODO: reject new connection if already connected
+	if (mice->watch_data) {
 		mice->logger->warn("already connected, ignore new connection");
-		mice->terminate_connection(connection);
-		return false;
-	} else
-		mice->connected = true;
+		return false; // after return the cb, conn will be auto released
+	}
 
 	// monitor socket with gio channel
 	GSocket *    socket  = g_socket_connection_get_socket(connection);
@@ -100,14 +89,14 @@ static bool on_incoming_cb(GSocketService * service, GSocketConnection * connect
 
 	// add to watch, ref connection to avoid auto unref after cb
 	g_object_ref(connection);
-	auto data = new MiceWatchData{
-		.mice    = mice,
+	mice->watch_data = new MiceWatchData{
 		.conn    = connection,
 		.channel = channel,
 	};
 
 	auto condition = G_IO_IN | G_IO_HUP;
-	g_io_add_watch(channel, GIOCondition(condition), on_read_r2_cmd_cb, data);
+	mice->watch_data->id =
+		g_io_add_watch(channel, GIOCondition(condition), on_read_r2_cmd_cb, mice);
 
 	return true;
 }
@@ -118,6 +107,18 @@ WfdMICE::WfdMICE(ServiceSettings * settings) : settings(settings) {
 
 WfdMICE::~WfdMICE() { detach(); }
 
+void WfdMICE::release_watch() {
+	if (!watch_data)
+		return;
+
+	g_source_remove(watch_data->id);
+	g_object_unref(watch_data->conn);
+	g_io_channel_unref(watch_data->channel);
+
+	delete watch_data;
+	watch_data = nullptr;
+}
+
 void WfdMICE::terminate_connection(GSocketConnection * conn) {
 	if (!conn)
 		return;
@@ -125,8 +126,6 @@ void WfdMICE::terminate_connection(GSocketConnection * conn) {
 	auto socket = g_socket_connection_get_socket(conn);
 	if (g_socket_is_connected(socket))
 		g_socket_close(socket, nullptr);
-
-	connected = false;
 }
 
 void WfdMICE::process_buffer(int length, GSocketConnection * conn) {
@@ -213,7 +212,7 @@ uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& val
 		break;
 	case 0x02: // RTSP_PORT
 		value = new uint16_t;
-		buf_read_num_from_BE(ptr+3, (uint16_t *)value);
+		buf_read_num_from_BE(ptr + 3, (uint16_t *)value);
 		break;
 	case 0x03: // SOURCE_ID
 	default:
@@ -313,6 +312,8 @@ bool WfdMICE::attach(SView addr, int port) {
 }
 
 void WfdMICE::detach() {
+
+	release_watch();
 
 	if (server) {
 		g_socket_service_stop(server);

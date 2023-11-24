@@ -25,6 +25,12 @@ enum R2_CMD_Type {
 	PIN_RESPONSE,
 };
 
+struct MiceWatchData {
+	guint               id = 0;
+	GSocketConnection * conn;
+	GIOChannel *        channel;
+};
+
 class WfdMICE {
   public:
 	std::shared_ptr<spdlog::logger> logger;
@@ -33,8 +39,8 @@ class WfdMICE {
 	GSocketService *  server   = nullptr;
 	std::byte         buffer[512];
 
-	WfdRTSP * rtsp_client = nullptr; // rtsp client, which can be reused
-	bool      connected   = false;   // ignore any new connection if connected
+	WfdRTSP *       rtsp_client = nullptr; // rtsp client, which can be reused
+	MiceWatchData * watch_data  = nullptr; // track connected connection
 
 	WfdMICE(ServiceSettings * settings);
 	~WfdMICE();
@@ -42,6 +48,7 @@ class WfdMICE {
 	bool attach(SView addr = "0.0.0.0", int port = 7250);
 	void detach();
 
+	void release_watch();
 	void terminate_connection(GSocketConnection * conn);
 
 	void process_buffer(int length, GSocketConnection * conn);
@@ -50,12 +57,6 @@ class WfdMICE {
 	void process_cmd_source_ready(R2_Message * msg, GSocketConnection * conn);
 	void process_cmd_stop_projection(R2_Message * msg, GSocketConnection * conn);
 	bool launch_rtsp_connection(SView addr, int port);
-};
-
-struct MiceWatchData {
-	WfdMICE *           mice;
-	GSocketConnection * conn;
-	GIOChannel *        channel;
 };
 
 #endif
