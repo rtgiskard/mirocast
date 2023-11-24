@@ -150,7 +150,8 @@ bool WfdP2P::disconnect() {
 	if (rtsp_client)
 		rtsp_client->disconnect();
 
-	return wpas->p2p_disconnect();
+	// TODO: how to disconnect gracefully
+	return true;
 }
 
 // TODO: dedup

@@ -122,7 +122,23 @@ static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->stop_dhcp_server();
 }
 
-static void on_req_display_pin(GVariant * parameters, WPASupplicant * wpas) {
+static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
+	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/21/Peers/7ab462cbc250',)
+	auto logger = wpas->logger;
+	auto mgr    = &wpas->peer_mgr;
+
+	gchar * path = nullptr;
+	g_variant_get_child(parameters, 0, "&o", &path);
+
+	MAC addr;
+	mgr->parse_obj_path(path, addr);
+	auto peer_mac = mgr->hex_of_mac(addr);
+
+	logger->debug("req pbc from peer: {}", peer_mac);
+	wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
+}
+
+static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 	// case: ProvisionDiscoveryRequestDisplayPin
 	// data: (
 	//	objectpath '/fi/w1/wpa_supplicant1/Interfaces/0/Peers/7ab462cbc250',
@@ -141,6 +157,7 @@ static void on_req_display_pin(GVariant * parameters, WPASupplicant * wpas) {
 	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
+	wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
 	wpas->notify_pin(pin, peer_mac);
 }
 
@@ -178,7 +195,7 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	// skip if GO already there
 	if (wpas->GO_path.size() == 0) {
 		// TODO: without this, the Group will not be created
-		wpas->p2p_connect(path);
+		//wpas->p2p_connect(path);
 	}
 }
 
@@ -370,13 +387,17 @@ static void on_interface_removed(GVariant * parameters, WPASupplicant * wpas) {
 		wpas->GO_path_to_name_map.erase(path);
 }
 
+static void on_wps_event(GVariant * parameters, WPASupplicant * wpas) {}
+
+static void on_wps_credentials(GVariant * parameters, WPASupplicant * wpas) {}
+
 static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
                                GVariant * parameters, gpointer user_data) {
 	auto wpas   = (WPASupplicant *)user_data;
 	auto logger = wpas->logger;
 
 	g_autofree gchar * parameters_str = g_variant_print(parameters, true);
-	logger->trace("** get signal: {}: {}", signal_name, parameters_str);
+	logger->trace("** [p2p] get signal: {}: {}", signal_name, parameters_str);
 
 	// the handler map
 	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
@@ -392,7 +413,8 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 		{"WpsFailed",						   on_wps_failed          },
 		{"FindStopped",						 on_find_stopped        },
 
-		{"ProvisionDiscoveryRequestDisplayPin", on_req_display_pin     },
+		{"ProvisionDiscoveryPBCRequest",        on_provision_req_pbc   },
+		{"ProvisionDiscoveryRequestDisplayPin", on_provision_req_pin   },
 	};
 
 	if (map.find(signal_name) != map.end())
@@ -407,11 +429,28 @@ static void on_wpas_main_signal(GDBusProxy * proxy, gchar * sender_name, gchar *
 	auto logger = wpas->logger;
 
 	// g_autofree gchar * parameters_str = g_variant_print(parameters, true);
-	// logger->trace("** get signal: {}: {}", signal_name, parameters_str);
+	// logger->trace("** [main] get signal: {}: {}", signal_name, parameters_str);
 
 	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
 		{"InterfaceAdded",   on_interface_added  },
 		{"InterfaceRemoved", on_interface_removed},
+	};
+
+	if (map.find(signal_name) != map.end())
+		map[signal_name](parameters, wpas);
+}
+
+static void on_wpas_wps_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
+                               GVariant * parameters, gpointer user_data) {
+	auto wpas   = (WPASupplicant *)user_data;
+	auto logger = wpas->logger;
+
+	g_autofree gchar * parameters_str = g_variant_print(parameters, true);
+	logger->trace("** [wps] get signal: {}: {}", signal_name, parameters_str);
+
+	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
+		{"Event",       on_wps_event      },
+		{"Credentials", on_wps_credentials},
 	};
 
 	if (map.find(signal_name) != map.end())
@@ -424,6 +463,9 @@ void WPASupplicant::attach_signals() {
 
 	auto proxy_p2p = get_proxy_by_id(WPAS_PROXY_P2P);
 	g_signal_connect(proxy_p2p, "g-signal", G_CALLBACK(on_wpas_p2p_signal), this);
+
+	auto proxy_wps = get_proxy_by_id(WPAS_PROXY_WPS);
+	g_signal_connect(proxy_wps, "g-signal", G_CALLBACK(on_wpas_wps_signal), this);
 }
 
 void WPASupplicant::p2p_setup_routine() {
