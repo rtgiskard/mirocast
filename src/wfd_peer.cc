@@ -65,22 +65,30 @@ std::string WfdPeerManager::hex_of_mac(const MAC & addr, bool colon) {
 	return oss.str();
 }
 
+bool WfdPeerManager::mac_from_hex(SView hex, MAC & addr) {
+	if (hex.size() != sizeof(MAC) * 2)
+		return false;
+
+	// TODO: handle hex with colons
+	size_t             v = 0;
+	std::istringstream iss(hex.data());
+	iss >> std::hex >> v;
+
+	// string is wrote from left to right
+	for (uint i = sizeof(MAC); i > 0;) {
+		addr[--i] = std::byte(v & 0xff);
+
+		v >>= 8;
+	}
+
+	return true;
+}
+
 bool WfdPeerManager::parse_obj_path(SView path, MAC & addr) {
-	auto size     = path.size();
-	auto mac_size = sizeof(MAC) * 2;
+	constexpr auto mac_size = sizeof(MAC) * 2;
+	const auto     size     = path.size();
 	if (size > mac_size && path[size - mac_size - 1] == '/') {
-		size_t             v = 0;
-		std::istringstream iss(path.substr(size - mac_size).data());
-		iss >> std::hex >> v;
-
-		// string is wrote from left to right
-		for (uint i = sizeof(MAC); i > 0;) {
-			addr[--i] = std::byte(v & 0xff);
-
-			v >>= 8;
-		}
-
-		return true;
+		return mac_from_hex(path.substr(size - mac_size), addr);
 	} else // invalid path
 		return false;
 }
