@@ -44,6 +44,16 @@ const uint FIND_DELAY_SECOND_ON_GO_FAILURE = 5;
 
 class WfdP2P;
 
+struct GroupInfo {
+	bool ready     = false;
+	bool nego_lock = false;
+
+	std::string path;      // current group path
+	std::string path_peer; // current peer path
+
+	std::unordered_map<std::string, std::string> path_to_ifname;
+};
+
 class WPASupplicant {
   public:
 	std::string   name;
@@ -62,17 +72,10 @@ class WPASupplicant {
 	// TODO: auto cancel wps on timeout, [no auto cancel]
 	guint32 wps_provision_source = 0;
 
-	// on go_nego_success, find will stop, restart if not complete in time
-	guint32 find_restart_source = 0;
-
 	// PIN from ProvisionDiscoveryRequestDisplayPin, takes priority on p2p_connect
 	std::string wps_pin_request;
 
-	std::unordered_map<std::string, std::string>
-				GO_path_to_name_map; // map group path to ifname
-	bool        GO_negotiate_lock = false;
-	std::string GO_path;      // current group path
-	std::string peer_on_nego; // current peer path which is on negotiation
+	GroupInfo go_info;
 
 	std::shared_ptr<spdlog::logger> logger;
 

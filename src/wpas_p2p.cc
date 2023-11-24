@@ -66,45 +66,42 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_lookup(v, "role", "&s", &role);
 
 	logger->debug("group started (role: {}): {}", role, group_opath);
-	wpas->GO_path           = group_opath;
-	wpas->GO_negotiate_lock = false;
+	wpas->go_info.path      = group_opath;
+	wpas->go_info.nego_lock = false;
 
+	// TODO: handle Group Role as client
 	if (strcmp(role, "GO") != 0)
 		return;
 
+	wpas->go_info.ready = true;
+
 	// check group ifname from the map
-	if (!wpas->GO_path_to_name_map.contains(base_opath)) {
+	if (!wpas->go_info.path_to_ifname.contains(base_opath)) {
 		logger->error("group ifname not found");
 		return;
 	}
 
-	auto ifname_group = wpas->GO_path_to_name_map[base_opath];
+	auto ifname_group = wpas->go_info.path_to_ifname[base_opath];
 	wpas->run_dhcp_on_interface(ifname_group);
 
 	g_idle_add(
 		[](void * data) {
 			auto wpas = (WPASupplicant *)data;
+
+			// maybe for MICE
 			wpas->p2p_set_GO_VendorExtension();
 
-			return G_SOURCE_REMOVE;
-		},
-		wpas);
-
-	// TODO: delay 2s to wait for dhcp
-	g_timeout_add_seconds(
-		2,
-		[](void * data) {
-			auto wpas = (WPASupplicant *)data;
-			if (wpas->peer_on_nego.size() > 0) {
+			// connect rtsp
+			if (wpas->go_info.path_peer.size() > 0) {
 				std::string addr;
 				int         port = 0;
-				auto ret = wpas->get_peer_rtsp_conn_info(wpas->peer_on_nego, addr, port);
+				auto ret = wpas->get_peer_rtsp_conn_info(wpas->go_info.path_peer, addr, port);
 				if (ret)
 					wpas->wfd_p2p->connect(addr, port);
 				else
 					wpas->logger->warn("failed to get peer rtsp connection info");
 
-				wpas->peer_on_nego.clear();
+				wpas->go_info.path_peer.clear();
 
 			} else
 				wpas->logger->warn("find no peer on nego");
@@ -118,6 +115,10 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
 	auto logger = wpas->logger;
 	logger->debug("GO finished");
+
+	wpas->go_info.ready = false;
+	wpas->go_info.path.clear();
+	wpas->go_info.path_peer.clear();
 
 	wpas->stop_dhcp_server();
 }
@@ -135,7 +136,10 @@ static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("req pbc from peer: {}", peer_mac);
-	//wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
+	wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
+
+	if (wpas->go_info.ready)
+		wpas->p2p_invite(path);
 }
 
 static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
@@ -157,8 +161,11 @@ static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
-	//wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
 	wpas->notify_pin(pin, peer_mac);
+	wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
+
+	if (wpas->go_info.ready)
+		wpas->p2p_invite(path);
 }
 
 static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
@@ -184,16 +191,15 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, go_intent, byte);
 	wpas->notify_connected(peer_mac);
 
-	if (wpas->GO_negotiate_lock) {
+	if (wpas->go_info.nego_lock) {
 		logger->warn("GO neg already in process ..");
 		return;
 	}
 
-	wpas->GO_negotiate_lock = true;
-	wpas->peer_on_nego      = path;
+	wpas->go_info.nego_lock = true;
 
 	// skip if GO already there
-	if (wpas->GO_path.size() == 0) {
+	if (wpas->go_info.path.size() == 0) {
 		// TODO: without this, the Group will not be created
 		wpas->p2p_connect(path);
 	}
@@ -267,6 +273,9 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	             "\tssid: {}, passphrase: {}",
 	             peer.name, mgr->hex_of_mac(peer.addr), role, freq, wps_method, ssid,
 	             passphrase ?: "-");
+
+	// save peer for later conenct on group started
+	wpas->go_info.path_peer = peer_path;
 
 	// wpas will setup the GO device automatically
 	// wpas->p2p_setup_GO();
@@ -366,13 +375,13 @@ static void on_interface_added(GVariant * parameters, WPASupplicant * wpas) {
 	// map for later refernce in wpas_get_obj_path()
 
 	// if get any new device alreay in the map, remove it
-	if (wpas->GO_path_to_name_map.contains(path))
-		wpas->GO_path_to_name_map.erase(path);
+	if (wpas->go_info.path_to_ifname.contains(path))
+		wpas->go_info.path_to_ifname.erase(path);
 
 	// check to add only p2p device to the map
 	std::regex re(IFNAME_REGEX_P2P.data());
 	if (std::regex_match(ifname, re))
-		wpas->GO_path_to_name_map[path] = ifname;
+		wpas->go_info.path_to_ifname[path] = ifname;
 }
 
 static void on_interface_removed(GVariant * parameters, WPASupplicant * wpas) {
@@ -383,8 +392,8 @@ static void on_interface_removed(GVariant * parameters, WPASupplicant * wpas) {
 	auto logger = wpas->logger;
 	logger->trace("interface removed: {}", path);
 
-	if (wpas->GO_path_to_name_map.contains(path))
-		wpas->GO_path_to_name_map.erase(path);
+	if (wpas->go_info.path_to_ifname.contains(path))
+		wpas->go_info.path_to_ifname.erase(path);
 }
 
 static void on_wps_event(GVariant * parameters, WPASupplicant * wpas) {}
