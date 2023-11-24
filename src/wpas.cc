@@ -131,8 +131,8 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 
 	for (auto ptr = interfaces; *ptr; ptr++) {
 		// check in p2p map first
-		if (GO_path_to_name_map.contains(*ptr))
-			ifname = GO_path_to_name_map[*ptr];
+		if (go_info.path_to_ifname.contains(*ptr))
+			ifname = go_info.path_to_ifname[*ptr];
 		else
 			ifname = get_ifname(*ptr);
 
@@ -148,7 +148,7 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 	return path;
 }
 
-bool WPASupplicant::setup_managed() {
+bool WPASupplicant::set_managed_from_NM() {
 	logger->info("setup managed ..");
 
 	auto ifname = wfd_p2p->nm_get_wifi_ifname();
@@ -159,6 +159,9 @@ bool WPASupplicant::setup_managed() {
 
 	if (wfd_p2p->is_nm_wifi_managed(ifname)) {
 		wfd_p2p->nm_set_wifi_managed(ifname, false);
+
+		// TODO: delay 1s after set unmanaged
+		m_gloop_wait(1000);
 
 		// create wifi interface
 		GVariantBuilder options;
@@ -282,11 +285,27 @@ bool WPASupplicant::p2p_start_WPS(WPSMode mode, SView info) {
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "Role", g_variant_new_string("registrar"));
 
-	auto type = (mode == WPS_MODE_PIN) ? "pin" : "pbc";
-	g_variant_builder_add(&options, "{sv}", "Type", g_variant_new_string(type));
+	if (mode == WPS_MODE_PIN) {
+		g_variant_builder_add(&options, "{sv}", "Type", g_variant_new_string("pin"));
+		g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(info.data()));
+	} else if (mode == WPS_MODE_PBC) {
+		g_variant_builder_add(&options, "{sv}", "Type", g_variant_new_string("pbc"));
 
-	// so long as it's registrar, Pin is required
-	g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(info.data()));
+		// convert info back to mac
+		if (info.size() > 0) {
+			MAC mac;
+			WfdPeerManager::mac_from_hex(info, mac);
+			g_variant_builder_add(&options, "{sv}", "P2PDeviceAddress",
+			                      m_gv_new_ay(mac.cbegin(), mac.size()));
+		}
+
+		// so long as it's registrar, Pin is required
+		g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(""));
+
+	} else {
+		logger->error("unsupport WPS type: {}", (int)mode);
+		return false;
+	}
 
 	auto ret = wpas_dbus_call("Start", g_variant_new("(a{sv})", &options), WPAS_PROXY_WPS);
 	if (!ret)
@@ -369,7 +388,7 @@ bool WPASupplicant::p2p_set_GO_VendorExtension() {
 	auto v_ve = gvariant_from_VE(ve);
 
 	// set via dbus
-	auto proxy = get_proxy_by_id(WPAS_PROXY_GROUP, GO_path);
+	auto proxy = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path);
 	dbus->proxy_set_property(proxy, "WPSVendorExtensions", v_ve);
 
 	return true;
@@ -392,7 +411,7 @@ bool WPASupplicant::p2p_stop_GO() {
 	wfd_p2p->nm_reset_wifi();
 	// p2p_remove_all_GO_interfaces();
 
-	GO_path.clear();
+	go_info.path.clear();
 	return true;
 }
 
@@ -530,6 +549,10 @@ bool WPASupplicant::p2p_set_config() {
 	dbus->proxy_set_property(proxy_base, "P2pGoVht", g_variant_new_string("1"));
 	dbus->proxy_set_property(proxy_base, "P2pDisabled", g_variant_new_string("0"));
 
+	auto proxy_wps = get_proxy_by_id(WPAS_PROXY_WPS);
+	dbus->proxy_set_property(proxy_wps, "ConfigMethods", g_variant_new_string("push_button"));
+	dbus->proxy_set_property(proxy_wps, "ProcessCredentials", g_variant_new_boolean(true));
+
 	return true;
 }
 
@@ -560,7 +583,13 @@ bool WPASupplicant::p2p_invite(SView peer_path) {
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-	g_variant_builder_add(&options, "{sv}", "peer", g_variant_new_string(peer_path.data()));
+	g_variant_builder_add(&options, "{sv}", "peer",
+	                      g_variant_new_object_path(peer_path.data()));
+
+	// if (go_info.ready) {
+	//	g_variant_builder_add(&options, "{sv}", "persistent_group_object",
+	//	                      g_variant_new_object_path(go_info.path.data()));
+	// }
 
 	return wpas_dbus_call("Invite", g_variant_new("(a{sv})", &options), WPAS_PROXY_P2P);
 }
@@ -581,6 +610,13 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	                      g_variant_new_int32(conf->go_intent));
 	g_variant_builder_add(&options, "{sv}", "wps_method",
 	                      g_variant_new_string(conf->wps_method.c_str()));
+
+	// join existing Group if possible
+	if (go_info.ready)
+		g_variant_builder_add(&options, "{sv}", "join", g_variant_new_boolean(true));
+	else if (conf->go_freq) // provide freq if present
+		g_variant_builder_add(&options, "{sv}", "frequency",
+		                      g_variant_new_int32(conf->go_freq));
 
 	// default to PBC
 	auto wps_mode = WPS_MODE_PBC;
@@ -612,9 +648,13 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 				logger->info("connect: generated pin: {}", pin);
 				wps_pin_request = pin;
 			}
-		}
 
-		p2p_start_WPS(wps_mode, wps_pin_request);
+			p2p_start_WPS(wps_mode, wps_pin_request);
+		} else if (wps_mode == WPS_MODE_PBC) {
+			MAC mac;
+			WfdPeerManager::parse_obj_path(peer_path, mac);
+			p2p_start_WPS(wps_mode, WfdPeerManager::hex_of_mac(mac));
+		}
 
 		// wps_pin_request only comes from PD, reset to avoid interference
 		wps_pin_request.clear();
@@ -717,10 +757,13 @@ bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 }
 
 bool WPASupplicant::reset_on_go_failure() {
-	GO_negotiate_lock = false;
-	peer_on_nego.clear();
+	go_info.ready     = false;
+	go_info.nego_lock = false;
+	go_info.path_peer.clear();
 
-	// there need some delay to restart Find
+	// TODO: after get FindStop, another Find is required to make it discoverable again,
+	// this does not necessary make it work, there need to be some delay to restart Find.
+	// a known more reliable method: toggle wifi via NM applet
 	g_timeout_add_seconds(
 		FIND_DELAY_SECOND_ON_GO_FAILURE,
 		[](void * data) {
@@ -737,7 +780,7 @@ bool WPASupplicant::reset_on_go_failure() {
 bool WPASupplicant::stop_dhcp_server() {
 	logger->info("stop dhcp server ..");
 
-	// TODO: stop dhcp server
+	// TODO: stop dhcp server, hardcoded path
 	m_gsub_call(fmt::format("sudo ./tools/dhcp_utils.sh stop"));
 
 	return true;
@@ -750,15 +793,23 @@ bool WPASupplicant::get_peer_rtsp_conn_info(std::string peer_path, std::string &
 	// get tcp port from WFD IE
 	port = get_peer_port(peer_path);
 
-	// TODO: get peer ip by mac addr, maybe wait 2~4s for dhcp operation
-	m_gloop_wait(2000);
+	// TODO: get peer ip by mac addr
+	// maybe wait up to 10s for dhcp operation
+	for (int i = 0; i < 10; i++) {
+		m_gloop_wait(1000);
 
-	MAC mac;
-	WfdPeerManager::parse_obj_path(peer_path, mac);
-	auto mac_str = WfdPeerManager::hex_of_mac(mac, true);
+		MAC mac;
+		WfdPeerManager::parse_obj_path(peer_path, mac);
+		auto mac_str = WfdPeerManager::hex_of_mac(mac, true);
 
-	// TODO: hardcoded lease file path
-	addr = get_ip_with_mac_from_leasefile(mac_str, "/run/mirocast/dhcpd_v4.lease");
+		logger->debug("check ip for mac: {}, ({})", mac_str, i);
 
-	return true;
+		// TODO: hardcoded lease file path
+		addr = get_ip_with_mac_from_leasefile(mac_str, "/run/mirocast/dhcpd_v4.lease");
+
+		if (addr.size() > 0)
+			return true;
+	}
+
+	return false;
 }
