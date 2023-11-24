@@ -2,6 +2,7 @@
 
 #include "spdlog/fmt/bin_to_hex.h"
 
+#include "utils.h"
 #include "wfd_mice.h"
 
 static bool connection_read_info(GSocketConnection * conn, std::string & addr, int & port) {
@@ -140,13 +141,13 @@ void WfdMICE::process_buffer(int length, GSocketConnection * conn) {
 			break;
 		}
 
-		// TODO: assume little endian
 		R2_Message msg = R2_Message{
-			.size    = uint16_t(ptr[0] << 8 | ptr[1]),
 			.version = uint8_t(ptr[2]),
 			.cmd     = uint8_t(ptr[3]),
 			.msg     = ptr + 4,
 		};
+
+		buf_read_num_from_BE(ptr, &msg.size);
 
 		// handle the msg message
 		handle_r2_cmd(&msg, conn);
@@ -178,11 +179,12 @@ bool WfdMICE::handle_r2_cmd(R2_Message * msg, GSocketConnection * conn) {
 }
 
 uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& value) {
-	// TODO: assume little endian
 
 	// get msg type and length
-	type        = (uint8_t)ptr[0];
-	auto length = (uint16_t)(ptr[1] << 8 | ptr[2]);
+	type = (uint8_t)ptr[0];
+
+	uint16_t length = 0;
+	buf_read_num_from_BE(ptr + 1, &length);
 
 	switch (type) {
 	case 0x00: // FRIENDLY_NAME
@@ -210,7 +212,8 @@ uint WfdMICE::read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& val
 
 		break;
 	case 0x02: // RTSP_PORT
-		value = new uint16_t{(uint16_t)(ptr[3] << 8 | ptr[4])};
+		value = new uint16_t;
+		buf_read_num_from_BE(ptr+3, (uint16_t *)value);
 		break;
 	case 0x03: // SOURCE_ID
 	default:

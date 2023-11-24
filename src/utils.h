@@ -30,6 +30,25 @@ inline void buf_write_BE(std::byte *& ptr, const T & value) {
 		return;
 }
 
+template <typename T>
+inline void buf_read_num_from_BE(const std::byte * ptr, T * value) {
+	// bytes order use big-endian
+	assert(ptr);
+
+	if constexpr (std::endian::native == std::endian::big) {
+		// native big endian, just copy
+		*value = *(T *)ptr;
+
+	} else if constexpr (std::endian::native == std::endian::little) {
+		*value = 0;
+		for (uint i = 0; i < sizeof(T); i++)
+			*value = (*value) << 8 | (T)ptr[i];
+
+	} else
+		// TODO: mixed endian, unhandled
+		return;
+}
+
 std::string get_ip_with_mac_from_leasefile(const std::string & mac_str,
                                            const std::string & path);
 

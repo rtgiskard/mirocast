@@ -224,11 +224,10 @@ guint32 WPASupplicant::get_peer_port(SView path) {
 		return 0;
 	}
 
-	// TODO: assume little endian
-
 	// parse rtsp tcp port from IEs
 	for (gsize i = 0; i < len;) {
-		auto size = (IEs[i + 1] << 8) | IEs[i + 2];
+		uint16_t size = 0;
+		buf_read_num_from_BE((std::byte *)IEs + 1, &size);
 
 		if (i + 3 + size > len)
 			break;
