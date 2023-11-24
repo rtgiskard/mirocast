@@ -56,6 +56,7 @@ dhcp_handle() {
 		;;
 	stop)
 		[ -f "$fpid_v4" ] && pkill -F "$fpid_v4" && rm "$fpid_v4"
+		rm "$lease_v4" "$conf_v4"
 		;;
 	*)
 		echo "args: run|stop ifname [dhcp_args]"
