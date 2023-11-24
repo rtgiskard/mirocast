@@ -135,7 +135,7 @@ static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("req pbc from peer: {}", peer_mac);
-	wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
+	//wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
 }
 
 static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
@@ -157,7 +157,7 @@ static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
-	wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
+	//wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
 	wpas->notify_pin(pin, peer_mac);
 }
 
@@ -195,7 +195,7 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	// skip if GO already there
 	if (wpas->GO_path.size() == 0) {
 		// TODO: without this, the Group will not be created
-		//wpas->p2p_connect(path);
+		wpas->p2p_connect(path);
 	}
 }
 
@@ -484,7 +484,7 @@ bool WPASupplicant::setup_p2p() {
 	logger->info("setup p2p ..");
 
 	// detach wifi from NM, manage it via dbus
-	setup_managed();
+	set_managed_from_NM();
 
 	p2p_setup_routine();
 	attach_signals();
