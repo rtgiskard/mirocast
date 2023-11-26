@@ -549,8 +549,9 @@ bool WPASupplicant::p2p_set_config() {
 	dbus->proxy_set_property(proxy_base, "P2pGoVht", g_variant_new_string("1"));
 	dbus->proxy_set_property(proxy_base, "P2pDisabled", g_variant_new_string("0"));
 
-	auto proxy_wps = get_proxy_by_id(WPAS_PROXY_WPS);
-	dbus->proxy_set_property(proxy_wps, "ConfigMethods", g_variant_new_string("push_button"));
+	auto proxy_wps     = get_proxy_by_id(WPAS_PROXY_WPS);
+	auto config_method = conf->wps_method == "pin" ? "display" : "push_button";
+	dbus->proxy_set_property(proxy_wps, "ConfigMethods", g_variant_new_string(config_method));
 	dbus->proxy_set_property(proxy_wps, "ProcessCredentials", g_variant_new_boolean(true));
 
 	return true;
@@ -761,6 +762,8 @@ bool WPASupplicant::reset_on_go_failure() {
 	go_info.nego_lock = false;
 	go_info.path_peer.clear();
 
+	stop_dhcp_server();
+
 	// TODO: after get FindStop, another Find is required to make it discoverable again,
 	// this does not necessary make it work, there need to be some delay to restart Find.
 	// a known more reliable method: toggle wifi via NM applet
@@ -788,7 +791,7 @@ bool WPASupplicant::stop_dhcp_server() {
 
 bool WPASupplicant::get_peer_rtsp_conn_info(std::string peer_path, std::string & addr,
                                             int & port) {
-	logger->info("trying to get peer info");
+	logger->info("get peer rtsp conn info");
 
 	// get tcp port from WFD IE
 	port = get_peer_port(peer_path);

@@ -250,6 +250,11 @@ bool Config::verify() {
 		service.p2p.go_intent = 14;
 	}
 
+	if (service.p2p.go_postfix.size() == 0) {
+		service.p2p.go_postfix = "-" + service.uuid.substr(0, 4);
+		logger->info("using random go postfix: {} ..", service.p2p.go_postfix);
+	}
+
 	return true;
 }
 

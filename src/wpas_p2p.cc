@@ -113,6 +113,10 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 }
 
 static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
+	// data: ({
+	//	'interface_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2'>,
+	//	'role': <'GO'>,
+	//	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Groups/Ec'>},)
 	auto logger = wpas->logger;
 	logger->debug("GO finished");
 
