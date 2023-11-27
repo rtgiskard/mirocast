@@ -162,16 +162,15 @@ bool WPASupplicant::set_managed_from_NM() {
 
 		// TODO: delay 1s after set unmanaged
 		m_gloop_wait(1000);
-
-		// create wifi interface
-		GVariantBuilder options;
-		g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-		g_variant_builder_add(&options, "{sv}", "Ifname",
-		                      g_variant_new_string(ifname.c_str()));
-
-		return wpas_dbus_call("CreateInterface", g_variant_new("(a{sv})", &options),
-		                      WPAS_PROXY_MAIN);
 	}
+
+	// create wifi interface
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "Ifname", g_variant_new_string(ifname.c_str()));
+
+	return wpas_dbus_call("CreateInterface", g_variant_new("(a{sv})", &options),
+	                      WPAS_PROXY_MAIN);
 
 	return true;
 }
