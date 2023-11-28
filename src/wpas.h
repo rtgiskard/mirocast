@@ -96,6 +96,7 @@ class WPASupplicant {
 
 	bool setup_p2p();
 	void attach_signals();
+	void attach_GO_signals();
 	void p2p_setup_routine();
 
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");

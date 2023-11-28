@@ -58,10 +58,11 @@ static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 
 	logger->debug("req pbc from peer: {}", peer_mac);
 
-	return;
-
-	// TODO: wpas->p2p_invite(path) always fail, use connect
-	wpas->p2p_connect(path);
+	// TODO: not sure, if GO already setup, start WPS and invite peer to join
+	if (wpas->go_info.role) {
+		wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
+		wpas->p2p_invite(path);
+	}
 }
 
 static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
@@ -85,9 +86,10 @@ static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
 	wpas->notify_pin(pin, peer_mac);
 
-	return;
-
-	wpas->p2p_connect(path);
+	if (wpas->go_info.role) {
+		wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
+		wpas->p2p_invite(path);
+	}
 }
 
 static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
@@ -196,7 +198,7 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	             peer.name, mgr->hex_of_mac(peer.addr), role, freq, wps_method, ssid,
 	             passphrase ?: "-");
 
-	// save peer for later conenct on group started
+	// save peer for later connect on group started
 	wpas->go_info.path_peer = peer_path;
 
 	// wpas will setup the GO device automatically
@@ -232,49 +234,25 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->go_info.path_group = group_opath;
 	wpas->go_info.nego_lock  = false;
 
+	std::string g_role = role;
+	g_variant_unref(v);
+
 	// TODO: handle Group Role as client
-	if (strcmp(role, "GO") != 0) {
+	if (g_role == "client") {
 		wpas->go_info.role = GroupRole_CLIENT;
 		return;
 	}
 
 	wpas->go_info.role = GroupRole_GO;
 
-	// check group ifname from the map
+	// check group ifname from the map, logged in on_device_found()
 	if (!wpas->go_info.path_to_ifname.contains(base_opath)) {
 		logger->error("group ifname not found");
 		return;
 	}
 
-	auto ifname_group = wpas->go_info.path_to_ifname[base_opath];
-	wpas->run_dhcp_on_interface(ifname_group);
-
-	g_idle_add(
-		[](void * data) {
-			auto wpas = (WPASupplicant *)data;
-
-			// maybe for MICE
-			wpas->p2p_set_GO_VendorExtension();
-
-			// connect rtsp
-			if (wpas->go_info.path_peer.size() > 0) {
-				std::string addr;
-				int         port = 0;
-				auto ret = wpas->get_peer_rtsp_conn_info(wpas->go_info.path_peer, addr, port);
-				if (ret)
-					wpas->wfd_p2p->connect(addr, port);
-				else
-					wpas->logger->warn("failed to get peer rtsp connection info");
-
-				wpas->go_info.path_peer.clear();
-
-			} else
-				wpas->logger->warn("find no peer on nego");
-			return G_SOURCE_REMOVE;
-		},
-		wpas);
-
-	g_variant_unref(v);
+	// TODO: is it possible that peer joined group before attach the signals
+	wpas->attach_GO_signals();
 }
 
 static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
@@ -403,6 +381,45 @@ static void on_wps_event(GVariant * parameters, WPASupplicant * wpas) {}
 
 static void on_wps_credentials(GVariant * parameters, WPASupplicant * wpas) {}
 
+static void on_peer_joined(GVariant * parameters, WPASupplicant * wpas) {
+	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/186/Peers/7ab462cbc250',)
+
+	// run dhcp on GO right after peer join it
+	auto ifname_group = wpas->go_info.path_to_ifname[wpas->go_info.path_if];
+	wpas->run_dhcp_on_interface(ifname_group);
+
+	// queue the rtsp connect operation
+	g_idle_add(
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+
+			// maybe for MICE
+			wpas->p2p_set_GO_VendorExtension();
+
+			// connect rtsp
+			if (wpas->go_info.path_peer.size() > 0) {
+				std::string addr;
+				int         port = 0;
+				auto ret = wpas->get_peer_rtsp_conn_info(wpas->go_info.path_peer, addr, port);
+				if (ret)
+					wpas->wfd_p2p->connect(addr, port);
+				else
+					wpas->logger->warn("failed to get peer rtsp connection info");
+
+				wpas->go_info.path_peer.clear();
+
+			} else
+				wpas->logger->warn("find no peer on nego");
+			return G_SOURCE_REMOVE;
+		},
+		wpas);
+}
+
+static void on_peer_disconnected(GVariant * parameters, WPASupplicant * wpas) {
+	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/186/Peers/7ab462cbc250',)
+	// TODO: consider destroy GO on the target peer disconnect
+}
+
 static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
                                GVariant * parameters, gpointer user_data) {
 	auto wpas   = (WPASupplicant *)user_data;
@@ -469,6 +486,23 @@ static void on_wpas_wps_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 		map[signal_name](parameters, wpas);
 }
 
+static void on_wpas_group_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
+                                 GVariant * parameters, gpointer user_data) {
+	auto wpas   = (WPASupplicant *)user_data;
+	auto logger = wpas->logger;
+
+	g_autofree gchar * parameters_str = g_variant_print(parameters, true);
+	logger->trace("** [group] {}: {}", signal_name, parameters_str);
+
+	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
+		{"PeerJoined",       on_peer_joined      },
+		{"PeerDisconnected", on_peer_disconnected},
+	};
+
+	if (map.find(signal_name) != map.end())
+		map[signal_name](parameters, wpas);
+}
+
 void WPASupplicant::attach_signals() {
 	auto proxy_main = get_proxy_by_id(WPAS_PROXY_MAIN);
 	g_signal_connect(proxy_main, "g-signal", G_CALLBACK(on_wpas_main_signal), this);
@@ -478,6 +512,19 @@ void WPASupplicant::attach_signals() {
 
 	auto proxy_wps = get_proxy_by_id(WPAS_PROXY_WPS);
 	g_signal_connect(proxy_wps, "g-signal", G_CALLBACK(on_wpas_wps_signal), this);
+}
+
+void WPASupplicant::attach_GO_signals() {
+	if (go_info.path_group.size() == 0) {
+		logger->warn("empty group path");
+		return;
+	}
+
+	// TODO: last proxy_group auto destroyed and released the handler?
+	//		disconenct in reset_GO_related()
+
+	auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
+	g_signal_connect(proxy_group, "g-signal", G_CALLBACK(on_wpas_group_signal), this);
 }
 
 void WPASupplicant::p2p_setup_routine() {

@@ -775,6 +775,10 @@ bool WPASupplicant::reset_GO_related(bool find) {
 			// TODO: this may fail
 			m_gsub_call(fmt::format("sudo wpa_cli p2p_group_remove {}", ifname));
 		}
+
+		// TODO: is this enough?
+		auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
+		g_signal_handlers_disconnect_by_data(proxy_group, this);
 	}
 
 	go_info.nego_lock = false;
