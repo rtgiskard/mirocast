@@ -51,13 +51,12 @@ const uint FIND_DELAY_SECOND_ON_GO_FAILURE = 5;
 class WfdP2P;
 
 struct GroupInfo {
-	bool ready     = false;
-	bool nego_lock = false;
+	bool      nego_lock = false;
+	GroupRole role      = GroupRole_NULL;
 
-	GroupRole role = GroupRole_NULL;
-
-	std::string path;      // current group path
-	std::string path_peer; // current peer path
+	std::string path_if;    // current group interface path
+	std::string path_group; // current group path
+	std::string path_peer;  // current peer path
 
 	std::unordered_map<std::string, std::string> path_to_ifname;
 };
@@ -130,7 +129,7 @@ class WPASupplicant {
 
 	bool p2p_set_GO_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
-	bool reset_GO_related();
+	bool reset_GO_related(bool find = true);
 	bool stop_dhcp_server();
 	bool run_dhcp_on_interface(SView ifname);
 	bool get_peer_rtsp_conn_info(std::string peer_path, std::string & addr, int & port);

@@ -61,9 +61,7 @@ static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 	return;
 
 	// TODO: wpas->p2p_invite(path) always fail, use connect
-
-	if (wpas->go_info.ready)
-		wpas->p2p_connect(path);
+	wpas->p2p_connect(path);
 }
 
 static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
@@ -89,8 +87,7 @@ static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 
 	return;
 
-	if (wpas->go_info.ready)
-		wpas->p2p_connect(path);
+	wpas->p2p_connect(path);
 }
 
 static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
@@ -124,7 +121,7 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->go_info.nego_lock = true;
 
 	// skip if GO already there
-	if (wpas->go_info.path.size() == 0) {
+	if (wpas->go_info.path_group.size() == 0) {
 		// TODO: without this, the Group will not be created
 		wpas->p2p_connect(path);
 	}
@@ -231,8 +228,9 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	g_variant_lookup(v, "role", "&s", &role);
 
 	logger->debug("group started (role: {}): {}", role, group_opath);
-	wpas->go_info.path      = group_opath;
-	wpas->go_info.nego_lock = false;
+	wpas->go_info.path_if    = base_opath;
+	wpas->go_info.path_group = group_opath;
+	wpas->go_info.nego_lock  = false;
 
 	// TODO: handle Group Role as client
 	if (strcmp(role, "GO") != 0) {
@@ -240,8 +238,7 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 		return;
 	}
 
-	wpas->go_info.role  = GroupRole_GO;
-	wpas->go_info.ready = true;
+	wpas->go_info.role = GroupRole_GO;
 
 	// check group ifname from the map
 	if (!wpas->go_info.path_to_ifname.contains(base_opath)) {
@@ -281,11 +278,12 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 }
 
 static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
+	// case: group removed
 	// data: ({
 	//	'interface_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2'>,
 	//	'role': <'GO'>,
 	//	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Groups/Ec'>},)
-	wpas->logger->warn("GO finished");
+	wpas->logger->info("GO finished");
 	wpas->reset_GO_related();
 }
 
@@ -397,11 +395,8 @@ static void on_interface_removed(GVariant * parameters, WPASupplicant * wpas) {
 	auto logger = wpas->logger;
 	logger->trace("interface removed: {}", path);
 
-	if (wpas->go_info.path_to_ifname.contains(path)) {
+	if (wpas->go_info.path_to_ifname.contains(path))
 		wpas->go_info.path_to_ifname.erase(path);
-		if (wpas->go_info.path == path)
-			wpas->go_info.path.clear();
-	}
 }
 
 static void on_wps_event(GVariant * parameters, WPASupplicant * wpas) {}

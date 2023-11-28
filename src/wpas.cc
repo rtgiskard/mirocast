@@ -24,6 +24,7 @@ WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
 
 WPASupplicant::~WPASupplicant() {
 	peer_mgr.reset();
+
 	p2p_stop_GO();
 
 	if (cancellable) {
@@ -389,7 +390,7 @@ bool WPASupplicant::p2p_set_GO_VendorExtension() {
 	auto v_ve = gvariant_from_VE(ve);
 
 	// set via dbus
-	auto proxy = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path);
+	auto proxy = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
 	dbus->proxy_set_property(proxy, "WPSVendorExtensions", v_ve);
 
 	return true;
@@ -402,17 +403,16 @@ bool WPASupplicant::p2p_stop_GO() {
 		return false;
 	}
 
-	stop_dhcp_server();
-
 	p2p_flush();
+
+	reset_GO_related(false);
+
 	// TODO: found no way to remove GO directly, hack:
 	// . p2p_group_remove (may work)
 	// . do it by toggle managed flag (may work)
 	// . restart wpa_supplicant service (may work)
 	wfd_p2p->nm_reset_wifi();
-	// p2p_remove_all_GO_interfaces();
 
-	go_info.path.clear();
 	return true;
 }
 
@@ -617,7 +617,7 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	                      g_variant_new_string(conf->wps_method.c_str()));
 
 	// join existing Group if possible
-	if (go_info.ready)
+	if (go_info.role)
 		g_variant_builder_add(&options, "{sv}", "join", g_variant_new_boolean(true));
 	else if (conf->go_freq) // provide freq if present
 		g_variant_builder_add(&options, "{sv}", "frequency",
@@ -763,37 +763,40 @@ bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	return true;
 }
 
-bool WPASupplicant::reset_GO_related() {
-	go_info.ready     = false;
-	go_info.nego_lock = false;
+bool WPASupplicant::reset_GO_related(bool find) {
 
 	if (go_info.role == GroupRole_GO) {
 		stop_dhcp_server();
 
-		if (go_info.path_to_ifname.contains(go_info.path)) {
-			auto ifname = go_info.path_to_ifname[go_info.path];
-			logger->trace(fmt::format("sudo wpa_cli p2p_group_remove {}", ifname));
+		if (go_info.path_to_ifname.contains(go_info.path_if)) {
+			auto ifname = go_info.path_to_ifname[go_info.path_if];
+			logger->info("remove group: {}", ifname);
 
-			// TODO: this may fail, reset related info on_interface_removed()
+			// TODO: this may fail
 			m_gsub_call(fmt::format("sudo wpa_cli p2p_group_remove {}", ifname));
 		}
 	}
 
-	go_info.role = GroupRole_NULL;
+	go_info.nego_lock = false;
+	go_info.role      = GroupRole_NULL;
+	go_info.path_if.clear();
+	go_info.path_group.clear();
 	go_info.path_peer.clear();
 
-	// TODO: after get FindStop, another Find is required to make it discoverable again,
-	// this does not necessary make it work, there need to be some delay to restart Find.
-	// a known more reliable method: toggle wifi via NM applet
-	g_timeout_add_seconds(
-		FIND_DELAY_SECOND_ON_GO_FAILURE,
-		[](void * data) {
-			auto wpas = (WPASupplicant *)data;
-			wpas->logger->debug("p2p find ..");
-			wpas->p2p_find();
-			return G_SOURCE_REMOVE;
-		},
-		this);
+	if (find) {
+		// TODO: after get FindStop, another Find is required to make it discoverable again,
+		// this does not necessary make it work, there need to be some delay to restart Find.
+		// a known more reliable method: toggle wifi via NM applet
+		g_timeout_add_seconds(
+			FIND_DELAY_SECOND_ON_GO_FAILURE,
+			[](void * data) {
+				auto wpas = (WPASupplicant *)data;
+				wpas->logger->debug("p2p find ..");
+				wpas->p2p_find();
+				return G_SOURCE_REMOVE;
+			},
+			this);
+	}
 
 	return true;
 }
