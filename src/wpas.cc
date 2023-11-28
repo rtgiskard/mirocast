@@ -280,6 +280,8 @@ guint32 WPASupplicant::get_frequency() {
 
 bool WPASupplicant::p2p_start_WPS(WPSMode mode, SView info) {
 
+	// NOTE: does not seems to be necessary, handled by the state machine?
+
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "Role", g_variant_new_string("registrar"));
@@ -643,6 +645,8 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 		return false;
 	}
 
+	// TODO: does not seems to require WPS, why
+
 	if (vret) {
 		if (wps_mode == WPS_MODE_PIN) {
 			char * pin = nullptr;
@@ -652,11 +656,11 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 				wps_pin_request = pin;
 			}
 
-			p2p_start_WPS(wps_mode, wps_pin_request);
+			// p2p_start_WPS(wps_mode, wps_pin_request);
 		} else if (wps_mode == WPS_MODE_PBC) {
 			MAC mac;
 			WfdPeerManager::parse_obj_path(peer_path, mac);
-			p2p_start_WPS(wps_mode, WfdPeerManager::hex_of_mac(mac));
+			// p2p_start_WPS(wps_mode, WfdPeerManager::hex_of_mac(mac));
 		}
 
 		// wps_pin_request only comes from PD, reset to avoid interference
@@ -768,6 +772,7 @@ bool WPASupplicant::reset_GO_related() {
 
 		if (go_info.path_to_ifname.contains(go_info.path)) {
 			auto ifname = go_info.path_to_ifname[go_info.path];
+			logger->trace(fmt::format("sudo wpa_cli p2p_group_remove {}", ifname));
 
 			// TODO: this may fail, reset related info on_interface_removed()
 			m_gsub_call(fmt::format("sudo wpa_cli p2p_group_remove {}", ifname));
