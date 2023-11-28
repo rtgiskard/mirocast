@@ -44,94 +44,6 @@ static void on_device_lost(GVariant * parameters, WPASupplicant * wpas) {
 	}
 }
 
-static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
-	// data: ({
-	// 	'interface_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/4'>,
-	// 	'role': <'GO'>,
-	// 	'persistent': <false>,
-	// 	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/4/Groups/wi'>
-	// },)
-	auto logger = wpas->logger;
-
-	GVariant * v = nullptr;
-	g_variant_get(parameters, "(@a{sv})", &v);
-
-	const char * base_opath = nullptr;
-	g_variant_lookup(v, "interface_object", "&o", &base_opath);
-
-	const char * group_opath = nullptr;
-	g_variant_lookup(v, "group_object", "&o", &group_opath);
-
-	const char * role = nullptr;
-	g_variant_lookup(v, "role", "&s", &role);
-
-	logger->debug("group started (role: {}): {}", role, group_opath);
-	wpas->go_info.path      = group_opath;
-	wpas->go_info.nego_lock = false;
-
-	// TODO: handle Group Role as client
-	if (strcmp(role, "GO") != 0) {
-		wpas->go_info.role = GroupRole_CLIENT;
-		return;
-	}
-
-	wpas->go_info.role  = GroupRole_GO;
-	wpas->go_info.ready = true;
-
-	// ifname get from on_interface_added()
-
-	// check group ifname from the map
-	if (!wpas->go_info.path_to_ifname.contains(base_opath)) {
-		logger->error("group ifname not found");
-		return;
-	}
-
-	auto ifname_group = wpas->go_info.path_to_ifname[base_opath];
-	wpas->run_dhcp_on_interface(ifname_group);
-
-	g_idle_add(
-		[](void * data) {
-			auto wpas = (WPASupplicant *)data;
-
-			// maybe for MICE
-			wpas->p2p_set_GO_VendorExtension();
-
-			// connect rtsp
-			if (wpas->go_info.path_peer.size() > 0) {
-				std::string addr;
-				int         port = 0;
-				auto ret = wpas->get_peer_rtsp_conn_info(wpas->go_info.path_peer, addr, port);
-				if (ret)
-					wpas->wfd_p2p->connect(addr, port);
-				else
-					wpas->logger->warn("failed to get peer rtsp connection info");
-
-				wpas->go_info.path_peer.clear();
-
-			} else
-				wpas->logger->warn("find no peer on nego");
-			return G_SOURCE_REMOVE;
-		},
-		wpas);
-
-	g_variant_unref(v);
-}
-
-static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
-	// data: ({
-	//	'interface_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2'>,
-	//	'role': <'GO'>,
-	//	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Groups/Ec'>},)
-	auto logger = wpas->logger;
-	logger->debug("GO finished");
-
-	wpas->go_info.ready = false;
-	wpas->go_info.path.clear();
-	wpas->go_info.path_peer.clear();
-
-	wpas->stop_dhcp_server();
-}
-
 static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/21/Peers/7ab462cbc250',)
 	auto logger = wpas->logger;
@@ -145,10 +57,13 @@ static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 	auto peer_mac = mgr->hex_of_mac(addr);
 
 	logger->debug("req pbc from peer: {}", peer_mac);
-	wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
+
+	return;
+
+	// TODO: wpas->p2p_invite(path) always fail, use connect
 
 	if (wpas->go_info.ready)
-		wpas->p2p_invite(path);
+		wpas->p2p_connect(path);
 }
 
 static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
@@ -171,10 +86,11 @@ static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
 	wpas->notify_pin(pin, peer_mac);
-	wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
+
+	return;
 
 	if (wpas->go_info.ready)
-		wpas->p2p_invite(path);
+		wpas->p2p_connect(path);
 }
 
 static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
@@ -291,6 +207,86 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 
 	g_variant_unref(v);
 	g_variant_unref(v_ay);
+}
+
+static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
+	// data: ({
+	// 	'interface_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/4'>,
+	// 	'role': <'GO'>,
+	// 	'persistent': <false>,
+	// 	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/4/Groups/wi'>
+	// },)
+	auto logger = wpas->logger;
+
+	GVariant * v = nullptr;
+	g_variant_get(parameters, "(@a{sv})", &v);
+
+	const char * base_opath = nullptr;
+	g_variant_lookup(v, "interface_object", "&o", &base_opath);
+
+	const char * group_opath = nullptr;
+	g_variant_lookup(v, "group_object", "&o", &group_opath);
+
+	const char * role = nullptr;
+	g_variant_lookup(v, "role", "&s", &role);
+
+	logger->debug("group started (role: {}): {}", role, group_opath);
+	wpas->go_info.path      = group_opath;
+	wpas->go_info.nego_lock = false;
+
+	// TODO: handle Group Role as client
+	if (strcmp(role, "GO") != 0) {
+		wpas->go_info.role = GroupRole_CLIENT;
+		return;
+	}
+
+	wpas->go_info.role  = GroupRole_GO;
+	wpas->go_info.ready = true;
+
+	// check group ifname from the map
+	if (!wpas->go_info.path_to_ifname.contains(base_opath)) {
+		logger->error("group ifname not found");
+		return;
+	}
+
+	auto ifname_group = wpas->go_info.path_to_ifname[base_opath];
+	wpas->run_dhcp_on_interface(ifname_group);
+
+	g_idle_add(
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+
+			// maybe for MICE
+			wpas->p2p_set_GO_VendorExtension();
+
+			// connect rtsp
+			if (wpas->go_info.path_peer.size() > 0) {
+				std::string addr;
+				int         port = 0;
+				auto ret = wpas->get_peer_rtsp_conn_info(wpas->go_info.path_peer, addr, port);
+				if (ret)
+					wpas->wfd_p2p->connect(addr, port);
+				else
+					wpas->logger->warn("failed to get peer rtsp connection info");
+
+				wpas->go_info.path_peer.clear();
+
+			} else
+				wpas->logger->warn("find no peer on nego");
+			return G_SOURCE_REMOVE;
+		},
+		wpas);
+
+	g_variant_unref(v);
+}
+
+static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
+	// data: ({
+	//	'interface_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2'>,
+	//	'role': <'GO'>,
+	//	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Groups/Ec'>},)
+	wpas->logger->warn("GO finished");
+	wpas->reset_GO_related();
 }
 
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
