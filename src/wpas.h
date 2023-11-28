@@ -28,6 +28,12 @@ enum WPSMode {
 	WPS_MODE_PBC,
 };
 
+enum GroupRole {
+	GroupRole_NULL,
+	GroupRole_GO,
+	GroupRole_CLIENT,
+};
+
 inline constexpr SView IFNAME_REGEX_WIFI = "(^wlp.*)|(^wlan.*)";
 inline constexpr SView IFNAME_REGEX_P2P  = "^p2p-((wlp.*)|(wlan.*))-\\d+";
 
@@ -47,6 +53,8 @@ class WfdP2P;
 struct GroupInfo {
 	bool ready     = false;
 	bool nego_lock = false;
+
+	GroupRole role = GroupRole_NULL;
 
 	std::string path;      // current group path
 	std::string path_peer; // current peer path
@@ -122,7 +130,7 @@ class WPASupplicant {
 
 	bool p2p_set_GO_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
-	bool reset_on_go_failure();
+	bool reset_GO_related();
 	bool stop_dhcp_server();
 	bool run_dhcp_on_interface(SView ifname);
 	bool get_peer_rtsp_conn_info(std::string peer_path, std::string & addr, int & port);

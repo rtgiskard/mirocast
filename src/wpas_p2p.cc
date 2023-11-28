@@ -70,10 +70,15 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->go_info.nego_lock = false;
 
 	// TODO: handle Group Role as client
-	if (strcmp(role, "GO") != 0)
+	if (strcmp(role, "GO") != 0) {
+		wpas->go_info.role = GroupRole_CLIENT;
 		return;
+	}
 
+	wpas->go_info.role  = GroupRole_GO;
 	wpas->go_info.ready = true;
+
+	// ifname get from on_interface_added()
 
 	// check group ifname from the map
 	if (!wpas->go_info.path_to_ifname.contains(base_opath)) {
@@ -290,12 +295,12 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
-	wpas->reset_on_go_failure();
+	wpas->reset_GO_related();
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("Group formation failed");
-	wpas->reset_on_go_failure();
+	wpas->reset_GO_related();
 }
 
 static void on_find_stopped(GVariant * parameters, WPASupplicant * wpas) {
@@ -389,15 +394,18 @@ static void on_interface_added(GVariant * parameters, WPASupplicant * wpas) {
 }
 
 static void on_interface_removed(GVariant * parameters, WPASupplicant * wpas) {
-	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/0/Peers/7ab462cbc250',)
+	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/16',)
 	char * path = nullptr;
 	g_variant_get(parameters, "(&o)", &path);
 
 	auto logger = wpas->logger;
 	logger->trace("interface removed: {}", path);
 
-	if (wpas->go_info.path_to_ifname.contains(path))
+	if (wpas->go_info.path_to_ifname.contains(path)) {
 		wpas->go_info.path_to_ifname.erase(path);
+		if (wpas->go_info.path == path)
+			wpas->go_info.path.clear();
+	}
 }
 
 static void on_wps_event(GVariant * parameters, WPASupplicant * wpas) {}
@@ -410,7 +418,7 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 	auto logger = wpas->logger;
 
 	g_autofree gchar * parameters_str = g_variant_print(parameters, true);
-	logger->trace("** [p2p] get signal: {}: {}", signal_name, parameters_str);
+	logger->trace("** [p2p] {}: {}", signal_name, parameters_str);
 
 	// the handler map
 	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
@@ -442,7 +450,7 @@ static void on_wpas_main_signal(GDBusProxy * proxy, gchar * sender_name, gchar *
 	auto logger = wpas->logger;
 
 	// g_autofree gchar * parameters_str = g_variant_print(parameters, true);
-	// logger->trace("** [main] get signal: {}: {}", signal_name, parameters_str);
+	// logger->trace("** [main] {}: {}", signal_name, parameters_str);
 
 	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
 		{"InterfaceAdded",   on_interface_added  },
@@ -459,7 +467,7 @@ static void on_wpas_wps_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 	auto logger = wpas->logger;
 
 	g_autofree gchar * parameters_str = g_variant_print(parameters, true);
-	logger->trace("** [wps] get signal: {}: {}", signal_name, parameters_str);
+	logger->trace("** [wps] {}: {}", signal_name, parameters_str);
 
 	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
 		{"Event",       on_wps_event      },

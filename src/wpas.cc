@@ -591,6 +591,9 @@ bool WPASupplicant::p2p_invite(SView peer_path) {
 	//	                      g_variant_new_object_path(go_info.path.data()));
 	// }
 
+	// TODO: Invite: GDBus.Error:fi.w1.wpa_supplicant1.UnknownError: Failed to join to an
+	// active group
+
 	return wpas_dbus_call("Invite", g_variant_new("(a{sv})", &options), WPAS_PROXY_P2P);
 }
 
@@ -756,12 +759,23 @@ bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	return true;
 }
 
-bool WPASupplicant::reset_on_go_failure() {
+bool WPASupplicant::reset_GO_related() {
 	go_info.ready     = false;
 	go_info.nego_lock = false;
-	go_info.path_peer.clear();
 
-	stop_dhcp_server();
+	if (go_info.role == GroupRole_GO) {
+		stop_dhcp_server();
+
+		if (go_info.path_to_ifname.contains(go_info.path)) {
+			auto ifname = go_info.path_to_ifname[go_info.path];
+
+			// TODO: this may fail, reset related info on_interface_removed()
+			m_gsub_call(fmt::format("sudo wpa_cli p2p_group_remove {}", ifname));
+		}
+	}
+
+	go_info.role = GroupRole_NULL;
+	go_info.path_peer.clear();
 
 	// TODO: after get FindStop, another Find is required to make it discoverable again,
 	// this does not necessary make it work, there need to be some delay to restart Find.
