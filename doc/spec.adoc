@@ -114,3 +114,4 @@ WSC IE，用于配置 MICE 相关参数，通过 p2p 频段广播发送
 . https://www.wi-fi.org/file/miracast-specification[Miracast Spec]
 . https://www.wi-fi.org/file/wi-fi-direct-specification[Wi-Fi Direct Specification]
 . https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-mice/9598ca72-d937-466c-95f6-70401bb10bdb[Miracast MICE]
+. https://www.digital-cp.com/hdcp-specifications[HDCP Spec]
