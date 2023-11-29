@@ -59,9 +59,11 @@ static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 	logger->debug("req pbc from peer: {}", peer_mac);
 
 	// TODO: not sure, if GO already setup, start WPS and invite peer to join
-	if (wpas->go_info.role) {
+	if (wpas->go_info.role != GroupRole_NULL) {
 		wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
-		wpas->p2p_invite(path);
+		wpas->p2p_invite(path); // invite always fail, how to use it?
+
+		// wpas->p2p_connect(path);
 	}
 }
 
@@ -86,9 +88,11 @@ static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 	logger->debug("req display pin: {}, from peer: {}", pin, peer_mac);
 	wpas->notify_pin(pin, peer_mac);
 
-	if (wpas->go_info.role) {
+	if (wpas->go_info.role != GroupRole_NULL) {
 		wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
-		wpas->p2p_invite(path);
+		wpas->p2p_invite(path); // invite always fail, how to use it?
+
+		// wpas->p2p_connect(path);
 	}
 }
 
