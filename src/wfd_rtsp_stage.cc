@@ -21,8 +21,8 @@ bool WfdRTSP::msg_response_M1_options(GstRTSPMessage * message) {
 bool WfdRTSP::msg_request_M2_query_support(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_request(&msg, GST_RTSP_OPTIONS, "*");
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_REQUIRE, "org.wfa.wfd1.0");
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_REQUIRE, "org.wfa.wfd1.0");
 
 	return send_message_then_unset(&msg, this);
 }
