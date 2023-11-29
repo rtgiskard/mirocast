@@ -255,6 +255,13 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 		return;
 	}
 
+	// run dhcp on GO interface
+	auto ifname_group = wpas->go_info.path_to_ifname[wpas->go_info.path_if];
+	wpas->run_dhcp_on_interface(ifname_group);
+
+	// maybe for MICE
+	wpas->p2p_set_GO_VendorExtension();
+
 	// TODO: is it possible that peer joined group before attach the signals
 	wpas->attach_GO_signals();
 }
@@ -394,17 +401,10 @@ static void on_wps_credentials(GVariant * parameters, WPASupplicant * wpas) {}
 static void on_peer_joined(GVariant * parameters, WPASupplicant * wpas) {
 	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/186/Peers/7ab462cbc250',)
 
-	// run dhcp on GO right after peer join it
-	auto ifname_group = wpas->go_info.path_to_ifname[wpas->go_info.path_if];
-	wpas->run_dhcp_on_interface(ifname_group);
-
 	// queue the rtsp connect operation
 	g_idle_add(
 		[](void * data) {
 			auto wpas = (WPASupplicant *)data;
-
-			// maybe for MICE
-			wpas->p2p_set_GO_VendorExtension();
 
 			// connect rtsp
 			if (wpas->go_info.path_peer.size() > 0) {
