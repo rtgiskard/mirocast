@@ -1,25 +1,28 @@
 #include "wfd_rtsp.h"
 
+// TODO: debug RTSP message
+const bool DBG_RTSP_MSG = false;
+
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
                                 gpointer user_data) {
 	auto rtsp   = (WfdRTSP *)user_data;
 	auto logger = rtsp->logger;
 
-	auto on_message_ok = [&](GstRTSPMessage & message) {
-		auto msg_type = gst_rtsp_message_get_type(&message);
+	auto on_message_ok = [&](GstRTSPMessage * message) {
+		auto msg_type = gst_rtsp_message_get_type(message);
 
 		switch (msg_type) {
 		case GST_RTSP_MESSAGE_INVALID:
 			logger->warn("get invalid message");
 		default:
 			logger->trace("recv msg with type: {}", (int)msg_type);
-			rtsp->handle_message(&message);
+
+			if (DBG_RTSP_MSG)
+				gst_rtsp_message_dump(message);
+
+			rtsp->handle_message(message);
 			break;
 		}
-
-		// TODO: debug message
-		// logger->debug("recv ..");
-		// gst_rtsp_message_dump(&message);
 	};
 
 	auto elog_result = [&logger](GstRTSPResult result) {
@@ -33,7 +36,7 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 
 	switch (result) {
 	case GST_RTSP_OK:
-		on_message_ok(message);
+		on_message_ok(&message);
 
 		// release the message
 		gst_rtsp_message_unset(&message);
@@ -159,9 +162,8 @@ GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 		return GST_RTSP_ERROR;
 	}
 
-	// TODO: debug message
-	// logger->debug("send ..");
-	// gst_rtsp_message_dump(message);
+	if (DBG_RTSP_MSG)
+		gst_rtsp_message_dump(message);
 
 	return gst_rtsp_connection_send_usec(conn, message, timeout);
 }
