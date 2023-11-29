@@ -37,7 +37,7 @@ class WfdRTSP {
 	ServiceSettings * settings = nullptr;
 	Renderer *        render   = nullptr;
 
-	const gint64 timeout = 1e6; // us, timeout for rtsp connection
+	const gint64 timeout = 5e6; // us, timeout for rtsp connection
 
 	RtspStage   stage    = RS_NULL; // initial stage
 	RtspMsgInfo msg_info = {};      // info from response during negotiate

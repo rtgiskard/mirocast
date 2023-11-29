@@ -104,6 +104,10 @@ bool WfdRTSP::connect(SView addr, int port) {
 	if (result != GST_RTSP_OK) {
 		g_autofree char * msg = gst_rtsp_strresult(result);
 		logger->error("connect failed({}): {}", (int)result, msg);
+
+		gst_rtsp_connection_free(conn);
+		conn = nullptr;
+
 		return false;
 	}
 
