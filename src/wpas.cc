@@ -113,6 +113,12 @@ bool WPASupplicant::wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id) {
 	return true;
 }
 
+bool WPASupplicant::wpas_cli_run(SView cmd) {
+	// TODO: try to avoid this, use dbus api if possible
+	logger->debug("> cli: {}", cmd);
+	return m_gsub_call(fmt::format("sudo wpa_cli {}", cmd));
+}
+
 std::string WPASupplicant::get_obj_path(SView name_regex) {
 	auto proxy = get_proxy_by_id(WPAS_PROXY_MAIN);
 	auto vprop = dbus->proxy_get_property(proxy, "Interfaces");
@@ -621,9 +627,11 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	                      g_variant_new_string(conf->wps_method.c_str()));
 
 	// join existing Group if possible
-	if (go_info.role)
+	if (go_info.role != GroupRole_NULL) {
 		g_variant_builder_add(&options, "{sv}", "join", g_variant_new_boolean(true));
-	else if (conf->go_freq) // provide freq if present
+		g_variant_builder_add(&options, "{sv}", "authorize_only",
+		                      g_variant_new_boolean(true));
+	} else if (conf->go_freq) // provide freq if present
 		g_variant_builder_add(&options, "{sv}", "frequency",
 		                      g_variant_new_int32(conf->go_freq));
 
@@ -649,7 +657,7 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 		return false;
 	}
 
-	// TODO: does not seems to require WPS, why
+	// TODO: does not seems to require WPS, maybe handled by the State Machine
 
 	if (vret) {
 		if (wps_mode == WPS_MODE_PIN) {
@@ -777,7 +785,7 @@ bool WPASupplicant::reset_GO_related() {
 			logger->info("remove group: {}", ifname);
 
 			// TODO: this may fail
-			m_gsub_call(fmt::format("sudo wpa_cli p2p_group_remove {}", ifname));
+			wpas_cli_run(fmt::format("p2p_group_remove {}", ifname));
 		}
 
 		// TODO: is this enough?

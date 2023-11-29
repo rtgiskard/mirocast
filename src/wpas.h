@@ -111,6 +111,7 @@ class WPASupplicant {
 	GVariant *   gvariant_from_VE(VendorExtention & ve);
 
 	bool wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id);
+	bool wpas_cli_run(SView cmd);
 
 	bool p2p_find(SView mode = "start_with_full");
 	bool p2p_stop_find();
