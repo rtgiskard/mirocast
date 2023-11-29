@@ -129,11 +129,6 @@ void WfdP2P::nm_scan_devices() {
 	              dev_wifi.size(), dev_p2p.size(), ct_misc);
 }
 
-bool WfdP2P::scan() {
-	wpas->p2p_find();
-	return true;
-}
-
 bool WfdP2P::connect(std::string addr, int port) {
 	if (state == WFD_P2P_READY) {
 		state = WFD_P2P_CONNECTED;

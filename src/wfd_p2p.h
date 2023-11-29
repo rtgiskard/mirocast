@@ -47,7 +47,6 @@ class WfdP2P {
 	bool init(ServiceSettings * s);
 	bool test();
 
-	bool scan();
 	bool start();
 	bool connect(std::string addr, int port);
 	bool disconnect();
