@@ -404,12 +404,11 @@ bool WPASupplicant::p2p_stop_GO() {
 	}
 
 	p2p_flush();
-
-	reset_GO_related(false);
+	reset_GO_related();
 
 	// TODO: found no way to remove GO directly, hack:
 	// . p2p_group_remove (may work)
-	// . do it by toggle managed flag (may work)
+	// . do it by toggle NM managed flag (may work)
 	// . restart wpa_supplicant service (may work)
 	wfd_p2p->nm_reset_wifi();
 
@@ -570,15 +569,20 @@ bool WPASupplicant::p2p_find(SView mode) {
 
 bool WPASupplicant::p2p_listen() {
 
-	// TODO: always listen
+	// listen without timeout
+	return wpas_dbus_call("Listen", g_variant_new("(i)", 0), WPAS_PROXY_P2P);
 
+	// NOTE: extended listen seems to rely on p2p_find for it to be discoverable
+	// once FindStopped, it might not be available
+	/*
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-	g_variant_builder_add(&options, "{sv}", "period", g_variant_new_int32(20000));
+	g_variant_builder_add(&options, "{sv}", "period", g_variant_new_int32(30000));
 	g_variant_builder_add(&options, "{sv}", "interval", g_variant_new_int32(40000));
 
 	return wpas_dbus_call("ExtendedListen", g_variant_new("(a{sv})", &options),
 	                      WPAS_PROXY_P2P);
+	*/
 }
 
 bool WPASupplicant::p2p_invite(SView peer_path) {
@@ -763,7 +767,7 @@ bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	return true;
 }
 
-bool WPASupplicant::reset_GO_related(bool find) {
+bool WPASupplicant::reset_GO_related() {
 
 	if (go_info.role == GroupRole_GO) {
 		stop_dhcp_server();
@@ -786,21 +790,6 @@ bool WPASupplicant::reset_GO_related(bool find) {
 	go_info.path_if.clear();
 	go_info.path_group.clear();
 	go_info.path_peer.clear();
-
-	if (find) {
-		// TODO: after get FindStop, another Find is required to make it discoverable again,
-		// this does not necessary make it work, there need to be some delay to restart Find.
-		// a known more reliable method: toggle wifi via NM applet
-		g_timeout_add_seconds(
-			FIND_DELAY_SECOND_ON_GO_FAILURE,
-			[](void * data) {
-				auto wpas = (WPASupplicant *)data;
-				wpas->logger->debug("p2p find ..");
-				wpas->p2p_find();
-				return G_SOURCE_REMOVE;
-			},
-			this);
-	}
 
 	return true;
 }

@@ -130,7 +130,7 @@ class WPASupplicant {
 
 	bool p2p_set_GO_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
-	bool reset_GO_related(bool find = true);
+	bool reset_GO_related();
 	bool stop_dhcp_server();
 	bool run_dhcp_on_interface(SView ifname);
 	bool get_peer_rtsp_conn_info(std::string peer_path, std::string & addr, int & port);

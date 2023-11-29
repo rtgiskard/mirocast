@@ -268,11 +268,17 @@ static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
 	wpas->reset_GO_related();
+
+	// TODO: not sure, but return to the listen stage
+	wpas->p2p_listen();
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("Group formation failed");
 	wpas->reset_GO_related();
+
+	// TODO: not sure, but return to the listen stage
+	wpas->p2p_listen();
 }
 
 static void on_find_stopped(GVariant * parameters, WPASupplicant * wpas) {
@@ -528,14 +534,13 @@ void WPASupplicant::attach_GO_signals() {
 }
 
 void WPASupplicant::p2p_setup_routine() {
-	// scan
-	p2p_find();
 
-	// config setup
+	// setup config
 	p2p_set_IE();
 	p2p_set_config();
 
-	// extended listen
+	// p2p_find(); // find required by extended listen to make it discoverable
+
 	p2p_listen();
 }
 
