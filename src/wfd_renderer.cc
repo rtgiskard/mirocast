@@ -10,7 +10,22 @@ Renderer::Renderer(WfdRTSP * rtsp) : rtsp(rtsp) {
 
 Renderer::~Renderer() { stop(); }
 
+static void on_state_changed(GstBus * bus, GstMessage * msg, gpointer data) {
+	auto rndr = (Renderer *)data;
+
+	GstState old_state, new_state, pending_state;
+	gst_message_parse_state_changed(msg, &old_state, &new_state, &pending_state);
+
+	if (new_state == GST_STATE_NULL)
+		rndr->stop();
+}
+
 bool Renderer::run_pipeline(SView pipeline) {
+	if (gst_elem) {
+		logger->warn("pipeline already present");
+		return false;
+	}
+
 	logger->debug("run pipeline: {}", pipeline);
 
 	// TODO: log stream info
@@ -19,7 +34,6 @@ bool Renderer::run_pipeline(SView pipeline) {
 	GError * err = NULL;
 	gst_elem     = gst_parse_launch(pipeline.data(), &err);
 	if (err != NULL) {
-
 		logger->error("parse gstreamer pipeline: [{}] {}", g_quark_to_string(err->domain),
 		              err->message);
 		return false;
@@ -27,6 +41,10 @@ bool Renderer::run_pipeline(SView pipeline) {
 
 	if (!gst_elem)
 		return false;
+
+	gst_bus = gst_element_get_bus(gst_elem);
+	gst_bus_add_signal_watch(gst_bus);
+	g_signal_connect(gst_bus, "message::state-changed", G_CALLBACK(on_state_changed), this);
 
 	gst_element_set_state(gst_elem, GST_STATE_PLAYING);
 
@@ -78,6 +96,12 @@ bool Renderer::stop() {
 		gst_element_set_state(gst_elem, GST_STATE_NULL);
 		gst_object_unref(gst_elem);
 		gst_elem = nullptr;
+	}
+
+	if (gst_bus) {
+		gst_bus_remove_signal_watch(gst_bus);
+		gst_object_unref(gst_bus);
+		gst_bus = nullptr;
 	}
 
 	// delay the disconnect after current call finished

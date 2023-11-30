@@ -14,6 +14,7 @@ class Renderer {
   private:
 	WfdRTSP *    rtsp     = nullptr;
 	GstElement * gst_elem = nullptr;
+	GstBus *     gst_bus  = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
 
