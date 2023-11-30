@@ -5,6 +5,8 @@
 
 #include <gio/gio.h>
 
+#include "types.h"
+
 static inline void m_gv_free(GVariant * v) {
 	if (v)
 		g_variant_unref(v);
@@ -30,6 +32,7 @@ static inline std::string m_gv_get_string(GVariant * v) {
 }
 
 void m_gloop_wait(uint msec);
-bool m_gsub_call(std::string cmd, bool block = false, GCallback cb = nullptr);
+bool m_gsub_call(SView cmd, bool wait = false, GAsyncReadyCallback cb = nullptr,
+                 gpointer data = nullptr);
 
 #endif

@@ -17,14 +17,14 @@ void m_gloop_wait(uint msec) {
 	g_main_loop_unref(loop);
 }
 
-bool m_gsub_call(std::string cmd, bool block, GCallback cb) {
+bool m_gsub_call(SView cmd, bool wait, GAsyncReadyCallback cb, gpointer data) {
 
 	GError * err = nullptr;
 
 	gchar ** argv = nullptr;
 	gint     argc = 0;
 
-	g_shell_parse_argv(cmd.c_str(), &argc, &argv, &err);
+	g_shell_parse_argv(cmd.data(), &argc, &argv, &err);
 	if (err) {
 		spdlog::error("failed to parse args: {}", err->message);
 		g_error_free(err);
@@ -33,15 +33,19 @@ bool m_gsub_call(std::string cmd, bool block, GCallback cb) {
 
 	// TODO: output directly
 	auto flags =
-		GSubprocessFlags(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE);
+		GSubprocessFlags(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE |
+	                     G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP);
 
 	auto p = g_subprocess_newv(argv, flags, &err);
 
 	if (argv)
 		g_strfreev(argv);
 
-	if (block)
+	if (wait)
 		g_subprocess_wait(p, nullptr, nullptr);
+
+	if (cb)
+		g_subprocess_wait_async(p, nullptr, cb, data);
 
 	return true;
 }
