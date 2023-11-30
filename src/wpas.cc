@@ -555,8 +555,9 @@ bool WPASupplicant::p2p_set_config() {
 	dbus->proxy_set_property(proxy_base, "P2pGoVht", g_variant_new_string("1"));
 	dbus->proxy_set_property(proxy_base, "P2pDisabled", g_variant_new_string("0"));
 
-	auto proxy_wps     = get_proxy_by_id(WPAS_PROXY_WPS);
-	auto config_method = conf->wps_method == "pin" ? "display" : "push_button";
+	auto proxy_wps = get_proxy_by_id(WPAS_PROXY_WPS);
+	auto config_method =
+		conf->wps_method == "pin" ? "virtual_display" : "virtual_push_button";
 	dbus->proxy_set_property(proxy_wps, "ConfigMethods", g_variant_new_string(config_method));
 	dbus->proxy_set_property(proxy_wps, "ProcessCredentials", g_variant_new_boolean(true));
 
@@ -630,11 +631,9 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	                      g_variant_new_string(conf->wps_method.c_str()));
 
 	// join existing Group if possible
-	if (go_info.role != GroupRole_NULL) {
+	if (go_info.role != GroupRole_NULL)
 		g_variant_builder_add(&options, "{sv}", "join", g_variant_new_boolean(true));
-		g_variant_builder_add(&options, "{sv}", "authorize_only",
-		                      g_variant_new_boolean(true));
-	} else if (conf->go_freq) // provide freq if present
+	else if (conf->go_freq) // provide freq if present
 		g_variant_builder_add(&options, "{sv}", "frequency",
 		                      g_variant_new_int32(conf->go_freq));
 
@@ -756,7 +755,7 @@ bool WPASupplicant::notify_connected(SView peer) {
 		{"transient", g_variant_new_boolean(true)   },
 	};
 
-	logger->debug("{} {}", summary, body);
+	logger->debug("notify: {} {}", summary, body);
 	dbus->notify(body, summary, PRJ_NAME, PRJ_NOTIFY_ICON, notification_id, actions, hints,
 	             TIMEOUT_NOTIFY_MSG_MS);
 
