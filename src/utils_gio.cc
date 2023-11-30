@@ -32,9 +32,9 @@ bool m_gsub_call(SView cmd, bool wait, GAsyncReadyCallback cb, gpointer data) {
 	}
 
 	// TODO: output directly
-	auto flags =
-		GSubprocessFlags(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE |
-	                     G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP);
+	auto flags = GSubprocessFlags(
+		G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE |
+		G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP | G_SUBPROCESS_FLAGS_INHERIT_FDS);
 
 	auto p = g_subprocess_newv(argv, flags, &err);
 
