@@ -1,43 +1,70 @@
 #include <regex>
 
+#include "utils_gio.h"
 #include "wfd_renderer.h"
 
 Renderer::Renderer(ServiceSettings * s) : settings(s) {
 	logger = spdlog::default_logger()->clone("renderer");
 }
 
-bool Renderer::launch() {
-	std::string pipeline;
-
-	if (settings->renderer.length() > 0)
-		pipeline = settings->renderer;
-	else
-		pipeline = "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
-				   "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! "
-				   "queue max-size-buffers=0 max-size-time=0 ! h264parse ! "
-				   "avdec_h264 ! videoconvert ! autovideosink";
-
-	// replace {PORT} && {ADDR}
-	// TODO: auto detect addr
-	pipeline = std::regex_replace(pipeline, std::regex("\\{PORT\\}"),
-	                              std::to_string(settings->rtp_port));
-	pipeline = std::regex_replace(pipeline, std::regex("\\{ADDR\\}"), "0.0.0.0");
-
-	logger->info("launch: {}", pipeline);
+bool Renderer::run_pipeline(SView pipeline) {
 
 	// TODO: log stream info
 	// TODO: stop rtsp on player stopped
 
 	GError * err = NULL;
 	gst_elem     = gst_parse_launch(pipeline.data(), &err);
-	if (err != NULL)
+	if (err != NULL) {
+
 		logger->error("parse gstreamer pipeline: [{}] {}", g_quark_to_string(err->domain),
 		              err->message);
+		return false;
+	}
 
-	if (gst_elem)
-		gst_element_set_state(gst_elem, GST_STATE_PLAYING);
+	if (!gst_elem)
+		return false;
+
+	gst_element_set_state(gst_elem, GST_STATE_PLAYING);
 
 	return true;
+}
+
+bool Renderer::run_cmd(SView cmd) {
+	return m_gsub_call(
+		cmd, false,
+		[](GObject * s, GAsyncResult * r, gpointer d) {
+			auto rndr = (Renderer *)d;
+			rndr->stop();
+		},
+		this);
+}
+
+bool Renderer::launch() {
+	bool        is_cmd  = false;
+	std::string run_str = "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
+						  "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! "
+						  "queue max-size-buffers=0 max-size-time=0 ! h264parse ! "
+						  "avdec_h264 ! videoconvert ! autovideosink";
+
+	SView rndr = settings->renderer;
+
+	if (rndr.length() > 0) {
+		SView cmd_prefix = "ext:";
+		if (rndr.starts_with(cmd_prefix)) {
+			is_cmd  = true;
+			run_str = rndr.substr(cmd_prefix.size());
+		} else
+			run_str = rndr;
+	}
+
+	// replace {PORT} && {ADDR}
+	run_str = std::regex_replace(run_str, std::regex("\\{PORT\\}"),
+	                             std::to_string(settings->rtp_port));
+	// TODO: auto detect addr
+	run_str = std::regex_replace(run_str, std::regex("\\{ADDR\\}"), "0.0.0.0");
+
+	logger->info("launch: {}", run_str);
+	return is_cmd ? run_cmd(run_str) : run_pipeline(run_str);
 }
 
 bool Renderer::stop() {
@@ -48,10 +75,12 @@ bool Renderer::stop() {
 
 	logger->info("stop");
 
-	gst_element_set_state(gst_elem, GST_STATE_NULL);
-	gst_object_unref(gst_elem);
+	if (gst_elem) {
+		gst_element_set_state(gst_elem, GST_STATE_NULL);
+		gst_object_unref(gst_elem);
 
-	gst_elem = nullptr;
+		gst_elem = nullptr;
+	}
 
 	return true;
 }

@@ -20,6 +20,9 @@ class Renderer {
 
 	bool launch();
 	bool stop();
+
+	bool run_pipeline(SView pipeline);
+	bool run_cmd(SView cmd);
 };
 
 #endif
