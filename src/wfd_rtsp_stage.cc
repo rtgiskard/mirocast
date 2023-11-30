@@ -11,9 +11,8 @@ bool WfdRTSP::msg_response_M1_options(GstRTSPMessage * message) {
 	gst_rtsp_message_init_response(&msg, GST_RTSP_STS_OK,
 	                               gst_rtsp_status_as_text(GST_RTSP_STS_OK), message);
 
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, "org.wfa.wfd1.0");
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, "GET_PARAMETER");
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, "SET_PARAMETER");
+	auto hdr_public = "org.wfa.wfd1.0, GET_PARAMETER, SET_PARAMETER";
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, hdr_public);
 
 	return send_message_then_unset(&msg, this);
 }
