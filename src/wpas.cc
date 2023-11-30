@@ -561,8 +561,8 @@ bool WPASupplicant::p2p_set_config() {
 	dbus->proxy_set_property(proxy_wps, "ConfigMethods", g_variant_new_string(config_method));
 	dbus->proxy_set_property(proxy_wps, "ProcessCredentials", g_variant_new_boolean(true));
 
-	// TODO: is this necessary
-	wpas_cli_run("set wifi_display 1");
+	// TODO: is this necessary?
+	// wpas_cli_run("set wifi_display 1");
 
 	return true;
 }
