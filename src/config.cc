@@ -88,6 +88,7 @@ bool Config::load(SView path) {
 	service.p2p.throughput =
 		tbl["service"]["p2p"]["throughput"].value_or(service.p2p.throughput);
 
+	service.rtsp.debug  = tbl["service"]["rtsp"]["debug"].value_or(service.rtsp.debug);
 	service.rtsp.vcodec = tbl["service"]["rtsp"]["vcodec"].value_or(service.rtsp.vcodec);
 	service.rtsp.acodec = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
 	service.rtsp.uibc_caps =
@@ -109,6 +110,7 @@ void Config::dump(SView path) {
 	};
 
 	auto tbl_rtsp = toml::table{
+		{"debug",     service.rtsp.debug    },
 		{"acodec",    service.rtsp.acodec   },
 		{"vcodec",    service.rtsp.vcodec   },
 		{"uibc_caps", service.rtsp.uibc_caps},

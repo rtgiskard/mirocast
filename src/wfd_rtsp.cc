@@ -1,8 +1,5 @@
 #include "wfd_rtsp.h"
 
-// TODO: debug RTSP message
-const bool DBG_RTSP_MSG = false;
-
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
                                 gpointer user_data) {
 	auto rtsp   = (WfdRTSP *)user_data;
@@ -17,7 +14,7 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 		default:
 			logger->trace("recv msg with type: {}", (int)msg_type);
 
-			if (DBG_RTSP_MSG)
+			if (rtsp->settings->rtsp.debug)
 				gst_rtsp_message_dump(message);
 
 			rtsp->handle_message(message);
@@ -166,7 +163,7 @@ GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 		return GST_RTSP_ERROR;
 	}
 
-	if (DBG_RTSP_MSG)
+	if (settings->rtsp.debug)
 		gst_rtsp_message_dump(message);
 
 	return gst_rtsp_connection_send_usec(conn, message, timeout);

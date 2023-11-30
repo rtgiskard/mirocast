@@ -34,8 +34,7 @@ struct RtspMsgInfo {
 
 class WfdRTSP {
   private:
-	ServiceSettings * settings = nullptr;
-	Renderer *        render   = nullptr;
+	Renderer * render = nullptr;
 
 	const gint64 timeout = 5e6; // us, timeout for rtsp connection
 
@@ -49,6 +48,8 @@ class WfdRTSP {
 	~WfdRTSP();
 
 	std::shared_ptr<spdlog::logger> logger;
+
+	ServiceSettings * settings = nullptr;
 
 	GstRTSPConnection * conn     = nullptr; // rtsp connection to the source control port
 	GIOChannel *        channel  = nullptr; // connection socket channel

@@ -14,6 +14,8 @@ enum Operation {
 };
 
 struct RtspSettings {
+	bool debug = false;
+
 	std::string acodec;
 	std::string vcodec;
 	std::string uibc_caps;
