@@ -2,12 +2,16 @@
 
 #include "utils_gio.h"
 #include "wfd_renderer.h"
+#include "wfd_rtsp.h"
 
-Renderer::Renderer(ServiceSettings * s) : settings(s) {
+Renderer::Renderer(WfdRTSP * rtsp) : rtsp(rtsp) {
 	logger = spdlog::default_logger()->clone("renderer");
 }
 
+Renderer::~Renderer() { stop(); }
+
 bool Renderer::run_pipeline(SView pipeline) {
+	logger->debug("run pipeline: {}", pipeline);
 
 	// TODO: log stream info
 	// TODO: stop rtsp on player stopped
@@ -30,6 +34,7 @@ bool Renderer::run_pipeline(SView pipeline) {
 }
 
 bool Renderer::run_cmd(SView cmd) {
+	logger->debug("run cmd: {}", cmd);
 	return m_gsub_call(
 		cmd, false,
 		[](GObject * s, GAsyncResult * r, gpointer d) {
@@ -46,7 +51,7 @@ bool Renderer::launch() {
 						  "queue max-size-buffers=0 max-size-time=0 ! h264parse ! "
 						  "avdec_h264 ! videoconvert ! autovideosink";
 
-	SView rndr = settings->renderer;
+	SView rndr = rtsp->settings->renderer;
 
 	if (rndr.length() > 0) {
 		SView cmd_prefix = "ext:";
@@ -59,27 +64,31 @@ bool Renderer::launch() {
 
 	// replace {PORT} && {ADDR}
 	run_str = std::regex_replace(run_str, std::regex("\\{PORT\\}"),
-	                             std::to_string(settings->rtp_port));
+	                             std::to_string(rtsp->settings->rtp_port));
 	// TODO: auto detect addr
 	run_str = std::regex_replace(run_str, std::regex("\\{ADDR\\}"), "0.0.0.0");
 
-	logger->info("launch: {}", run_str);
 	return is_cmd ? run_cmd(run_str) : run_pipeline(run_str);
 }
 
 bool Renderer::stop() {
-	if (!gst_elem) {
-		logger->warn("not playing");
-		return false;
-	}
-
 	logger->info("stop");
 
 	if (gst_elem) {
 		gst_element_set_state(gst_elem, GST_STATE_NULL);
 		gst_object_unref(gst_elem);
-
 		gst_elem = nullptr;
+	}
+
+	// delay the disconnect after current call finished
+	if (rtsp) {
+		g_idle_add(
+			[](void * data) {
+				auto rtsp = (WfdRTSP *)data;
+				rtsp->disconnect();
+				return G_SOURCE_REMOVE;
+			},
+			rtsp);
 	}
 
 	return true;

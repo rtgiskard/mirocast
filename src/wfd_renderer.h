@@ -8,15 +8,18 @@
 #include "config.h"
 #include "log.h"
 
+class WfdRTSP;
+
 class Renderer {
   private:
-	ServiceSettings * settings = nullptr;
-	GstElement *      gst_elem = nullptr;
-
-  public:
-	Renderer(ServiceSettings * s);
+	WfdRTSP *    rtsp     = nullptr;
+	GstElement * gst_elem = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
+
+  public:
+	Renderer(WfdRTSP * rtsp);
+	~Renderer();
 
 	bool launch();
 	bool stop();

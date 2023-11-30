@@ -122,6 +122,8 @@ bool WfdRTSP::connect(SView addr, int port) {
 }
 
 bool WfdRTSP::disconnect() {
+	if (stage == RS_NULL)
+		return false;
 
 	if (channel) {
 		g_source_remove(watch_id);
@@ -131,15 +133,14 @@ bool WfdRTSP::disconnect() {
 		channel = nullptr;
 	}
 
-	if (render) {
-		render->stop();
-		delete render;
-		render = nullptr;
-	}
-
 	if (conn) {
 		gst_rtsp_connection_free(conn);
 		conn = nullptr;
+	}
+
+	if (render) {
+		delete render;
+		render = nullptr;
 	}
 
 	stage    = RS_NULL;
@@ -214,7 +215,7 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 
 		// launch the renderer to wait for rtp stream
 		if (!render) {
-			render = new Renderer(settings);
+			render = new Renderer(this);
 			render->launch();
 		} else
 			logger->warn("renderer already present");
