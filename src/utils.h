@@ -6,6 +6,8 @@
 #include <array>
 #include <cassert>
 
+#include "types.h"
+
 template <typename... Ts>
 std::array<std::byte, sizeof...(Ts)> make_bytes(Ts &&... args) noexcept {
 	return {std::byte(std::forward<Ts>(args))...};
@@ -50,7 +52,8 @@ inline void buf_read_num_from_BE(const std::byte * ptr, T * value) {
 		return;
 }
 
-std::string get_ip_with_mac_from_leasefile(const std::string & mac_str,
-                                           const std::string & path);
+std::string get_util_path(SView util);
+
+std::string get_ip_with_mac_from_leasefile(SView mac, SView path);
 
 #endif

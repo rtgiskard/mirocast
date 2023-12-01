@@ -1,12 +1,33 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <filesystem>
 #include <string>
 #include <regex>
 
-std::string get_ip_with_mac_from_leasefile(const std::string & mac,
-                                           const std::string & path) {
-	std::ifstream file(path);
+#include <fmt/core.h>
+
+#include "const.h.in"
+#include "utils.h"
+
+std::string get_util_path(SView util) {
+
+	const std::vector<SView> search_paths = {
+		"./tools/",  // prefer utils in the source dir
+		LIBEXEC_DIR, // fallback to the libexec dir
+	};
+
+	for (auto path : search_paths) {
+		std::filesystem::path upath(fmt::format("{}/{}", path, util));
+		if (std::filesystem::exists(upath))
+			return upath.string();
+	}
+
+	return "";
+}
+
+std::string get_ip_with_mac_from_leasefile(SView mac, SView path) {
+	std::ifstream file(path.data());
 	if (!file.is_open()) {
 		std::cerr << "Error opening file: " << path << std::endl;
 		return "";

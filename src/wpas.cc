@@ -771,8 +771,9 @@ bool WPASupplicant::notify_closed(SView peer) { return true; }
 bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	logger->info("run dhcp server on: {}", ifname);
 
-	// TODO: run dhcp server
-	m_gsub_call(fmt::format("sudo ./tools/dhcp_utils.sh run {}", ifname));
+	// TODO: run dhcp server with random subnet
+	auto script = get_util_path("dhcp_utils.sh");
+	m_gsub_call(fmt::format("sudo {} run {}", script, ifname));
 
 	return true;
 }
@@ -807,8 +808,8 @@ bool WPASupplicant::reset_GO_related() {
 bool WPASupplicant::stop_dhcp_server() {
 	logger->info("stop dhcp server ..");
 
-	// TODO: stop dhcp server, hardcoded path
-	m_gsub_call(fmt::format("sudo ./tools/dhcp_utils.sh stop"));
+	auto script = get_util_path("dhcp_utils.sh");
+	m_gsub_call(fmt::format("sudo {} stop", script));
 
 	return true;
 }
@@ -831,8 +832,7 @@ bool WPASupplicant::get_peer_rtsp_conn_info(std::string peer_path, std::string &
 
 		logger->debug("check ip for mac: {}, ({})", mac_str, i);
 
-		// TODO: hardcoded lease file path
-		addr = get_ip_with_mac_from_leasefile(mac_str, "/run/mirocast/dhcpd_v4.lease");
+		addr = get_ip_with_mac_from_leasefile(mac_str, DHCP_LEASE);
 
 		if (addr.size() > 0)
 			return true;

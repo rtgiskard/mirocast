@@ -4,6 +4,7 @@ project('mirocast', 'cpp', 'c',
 
 subdir('data/')
 subdir('src/')
+subdir('tools/')
 
 if get_option('test')
   subdir('test/')

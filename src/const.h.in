@@ -12,4 +12,8 @@ inline constexpr std::string_view PRJ_NOTIFY_ICON = "application-rss+xml-symboli
 // maximum supported config version
 inline constexpr std::string_view CONF_VERSION = "0.1";
 
+// TODO: keep consistent with scripts
+inline constexpr std::string_view LIBEXEC_DIR = "@LIBEXEC_DIR@/@NAME@";
+inline constexpr std::string_view DHCP_LEASE  = "/run/@NAME@/dhcpd_v4.lease";
+
 #endif

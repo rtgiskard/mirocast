@@ -24,7 +24,10 @@ src = [
 const_vars = configure_file(
   input: 'const.h.in',
   output: 'const.h.vcs.in',
-  configuration: {'NAME': meson.project_name()})
+  configuration: {
+    'NAME': meson.project_name(),
+    'LIBEXEC_DIR': join_paths(get_option('prefix'), get_option('libexecdir')),
+    })
 
 # make sure it's up to date on every build
 const_vcs = vcs_tag(
