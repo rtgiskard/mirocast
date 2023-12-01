@@ -7,13 +7,13 @@
 
 #include <fmt/core.h>
 
-#include "const.h.in"
+#include "const.h"
 #include "utils.h"
 
 std::string get_util_path(SView util) {
 
 	const std::vector<SView> search_paths = {
-		"./tools/",  // prefer utils in the source dir
+		"./tools",   // prefer utils in the source dir
 		LIBEXEC_DIR, // fallback to the libexec dir
 	};
 

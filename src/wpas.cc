@@ -49,6 +49,7 @@ bool WPASupplicant::test() {
 	logger->info("wifi interface name: {}", ifname);
 	logger->info("wifi freq: {} MHz", get_frequency());
 	logger->info("hostname: {}", dbus->get_hostname());
+	logger->info("dhcp utils: {}", get_util_path("dhcp_utils.sh"));
 	logger->info("--------");
 
 	return true;
@@ -787,7 +788,8 @@ bool WPASupplicant::reset_GO_related() {
 			auto ifname = go_info.path_to_ifname[go_info.path_if];
 			logger->info("remove group: {}", ifname);
 
-			// TODO: this may fail
+			// TODO: this may fail for manually created Group,
+			// but seems to be ok for the auto created Group by p2p_connect
 			wpas_cli_run(fmt::format("p2p_group_remove {}", ifname));
 		}
 
