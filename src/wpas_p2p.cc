@@ -274,21 +274,19 @@ static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
 	//	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Groups/Ec'>},)
 	wpas->logger->info("GO finished");
 	wpas->reset_GO_related();
+	wpas->p2p_listen();
 }
 
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
 	wpas->reset_GO_related();
-
-	// TODO: not sure, but return to the listen stage
-	wpas->p2p_listen();
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("Group formation failed");
 	wpas->reset_GO_related();
 
-	// TODO: not sure, but return to the listen stage
+	// on GO formation failure, manually return to the listen stage
 	wpas->p2p_listen();
 }
 
@@ -400,6 +398,12 @@ static void on_wps_credentials(GVariant * parameters, WPASupplicant * wpas) {}
 
 static void on_peer_joined(GVariant * parameters, WPASupplicant * wpas) {
 	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/186/Peers/7ab462cbc250',)
+	char * path = nullptr;
+	g_variant_get(parameters, "(&o)", &path);
+
+	// TODO: support for multiple peer at the same time?
+	if (wpas->go_info.path_peer != path)
+		wpas->logger->warn("another peer joined the Group");
 
 	// queue the rtsp connect operation
 	g_idle_add(
@@ -416,8 +420,6 @@ static void on_peer_joined(GVariant * parameters, WPASupplicant * wpas) {
 				else
 					wpas->logger->warn("failed to get peer rtsp connection info");
 
-				wpas->go_info.path_peer.clear();
-
 			} else
 				wpas->logger->warn("find no peer on nego");
 			return G_SOURCE_REMOVE;
@@ -427,7 +429,10 @@ static void on_peer_joined(GVariant * parameters, WPASupplicant * wpas) {
 
 static void on_peer_disconnected(GVariant * parameters, WPASupplicant * wpas) {
 	// data: (objectpath '/fi/w1/wpa_supplicant1/Interfaces/186/Peers/7ab462cbc250',)
-	// TODO: consider destroy GO on the target peer disconnect
+	// TODO: assume only 1 peer is allowed to join the Group, once peer leave, destroy GO
+	// 	It would be better to just keep the GO, and invite/connect peer with the GO if peer
+	// 	connect latter. However both invite/connect does not work
+	wpas->reset_GO_related();
 }
 
 static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
