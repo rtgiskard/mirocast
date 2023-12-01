@@ -51,9 +51,11 @@ bool Renderer::run_cmd(SView cmd) {
 bool Renderer::launch() {
 	bool        is_cmd  = false;
 	std::string run_str = "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
-						  "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! "
-						  "queue max-size-buffers=0 max-size-time=0 ! h264parse ! "
-						  "avdec_h264 ! videoconvert ! autovideosink";
+						  "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
+						  "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+						  "h264parse ! avdec_h264 ! videoconvert ! autovideosink "
+						  "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+						  "aacparse ! avdec_aac ! audioconvert ! autoaudiosink";
 
 	SView rndr = rtsp->settings->renderer;
 
