@@ -193,7 +193,7 @@ bool WfdP2P::stop() {
 	if (state == WFD_P2P_CONNECTED)
 		disconnect();
 
-	wpas->p2p_reset_IE();
+	wpas->reset_p2p();
 
 	return true;
 }

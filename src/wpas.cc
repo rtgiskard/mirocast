@@ -23,9 +23,7 @@ WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
 }
 
 WPASupplicant::~WPASupplicant() {
-	peer_mgr.reset();
-
-	p2p_stop_GO();
+	reset_p2p();
 
 	if (cancellable) {
 		if (!g_cancellable_is_cancelled(cancellable))
@@ -154,6 +152,30 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 	g_free(interfaces);
 
 	return path;
+}
+
+bool WPASupplicant::hack_on_setup() {
+	// detach wifi from NM, manage it via dbus
+	set_managed_from_NM();
+
+	// TODO: is this necessary?
+	wpas_cli_run("set wifi_display 1");
+	wpas_cli_run("set p2p_cli_probe 1");
+
+	return true;
+}
+
+bool WPASupplicant::hack_on_reset() {
+	wpas_cli_run("set wifi_display 0");
+	wpas_cli_run("set p2p_cli_probe 0");
+
+	// TODO: found no way to remove GO directly, hack:
+	// . p2p_group_remove (may work)
+	// . do it by toggle NM managed flag (may work)
+	// . restart wpa_supplicant service (may work)
+	wfd_p2p->nm_reset_wifi();
+
+	return true;
 }
 
 bool WPASupplicant::set_managed_from_NM() {
@@ -349,6 +371,9 @@ bool WPASupplicant::p2p_cancel_WPS() {
 bool WPASupplicant::p2p_setup_GO() {
 	logger->info("p2p setup GO ..");
 
+	// NOTE: create GO device manually. not found any stable way to remove the GO
+	// created by this. `p2p_group_remove` is not likely to work for this.
+
 	// use current wifi channel
 	auto freq = get_frequency();
 
@@ -403,7 +428,10 @@ bool WPASupplicant::p2p_set_GO_VendorExtension() {
 	return true;
 }
 
-bool WPASupplicant::p2p_stop_GO() {
+bool WPASupplicant::reset_p2p() {
+	// clear peers info
+	peer_mgr.reset();
+
 	// in case wifi is closed at the time
 	if (!is_wifi_present()) {
 		logger->warn("wifi not present");
@@ -411,13 +439,9 @@ bool WPASupplicant::p2p_stop_GO() {
 	}
 
 	p2p_flush();
-	reset_GO_related();
+	p2p_remove_GO();
 
-	// TODO: found no way to remove GO directly, hack:
-	// . p2p_group_remove (may work)
-	// . do it by toggle NM managed flag (may work)
-	// . restart wpa_supplicant service (may work)
-	wfd_p2p->nm_reset_wifi();
+	hack_on_reset();
 
 	return true;
 }
@@ -561,9 +585,6 @@ bool WPASupplicant::p2p_set_config() {
 		conf->wps_method == "pin" ? "virtual_display" : "virtual_push_button";
 	dbus->proxy_set_property(proxy_wps, "ConfigMethods", g_variant_new_string(config_method));
 	dbus->proxy_set_property(proxy_wps, "ProcessCredentials", g_variant_new_boolean(true));
-
-	// TODO: is this necessary?
-	// wpas_cli_run("set wifi_display 1");
 
 	return true;
 }
@@ -779,9 +800,10 @@ bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	return true;
 }
 
-bool WPASupplicant::reset_GO_related() {
+bool WPASupplicant::p2p_remove_GO() {
 
 	if (go_info.role == GroupRole_GO) {
+		// stop dhcp first
 		stop_dhcp_server();
 
 		if (go_info.path_to_ifname.contains(go_info.path_if)) {
@@ -824,8 +846,7 @@ bool WPASupplicant::get_peer_rtsp_conn_info(std::string peer_path, std::string &
 	port = get_peer_port(peer_path);
 
 	// TODO: get peer ip by mac addr
-	// maybe wait up to 10s for dhcp operation
-	for (int i = 0; i < 10; i++) {
+	for (uint i = 0; i < IP_CHECK_DHCP_TIMEOUT_SECOND; i++) {
 		m_gloop_wait(1000);
 
 		MAC mac;

@@ -46,7 +46,7 @@ inline const char * WPAS_DBUS_IF_P2P   = "fi.w1.wpa_supplicant1.Interface.P2PDev
 inline const char * WPAS_DBUS_IF_PEER  = "fi.w1.wpa_supplicant1.Peer";
 inline const char * WPAS_DBUS_IF_GROUP = "fi.w1.wpa_supplicant1.Group";
 
-const uint FIND_DELAY_SECOND_ON_GO_FAILURE = 5;
+const uint IP_CHECK_DHCP_TIMEOUT_SECOND = 20;
 
 class WfdP2P;
 
@@ -92,12 +92,16 @@ class WPASupplicant {
 
 	bool test();
 
-	bool set_managed_from_NM();
-
 	bool setup_p2p();
 	void attach_signals();
 	void attach_GO_signals();
 	void p2p_setup_routine();
+	bool reset_p2p();
+
+	bool hack_on_setup();
+	bool hack_on_reset();
+
+	bool set_managed_from_NM();
 
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
 	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);
@@ -121,19 +125,20 @@ class WPASupplicant {
 	bool p2p_disconnect();
 	bool p2p_flush();
 
-	void p2p_reset_IE();
 	bool p2p_set_IE();
+	void p2p_reset_IE();
 	bool p2p_set_config();
 	bool p2p_start_WPS(WPSMode mode, SView info);
 	bool p2p_cancel_WPS();
-	bool p2p_setup_GO();
-	bool p2p_stop_GO();
 
+	bool p2p_setup_GO();
+	bool p2p_remove_GO();
 	bool p2p_set_GO_VendorExtension();
 	bool p2p_remove_all_GO_interfaces();
-	bool reset_GO_related();
+
 	bool stop_dhcp_server();
 	bool run_dhcp_on_interface(SView ifname);
+
 	bool get_peer_rtsp_conn_info(std::string peer_path, std::string & addr, int & port);
 
 	bool notify_pin(SView pin, SView peer = "");

@@ -273,20 +273,19 @@ static void on_group_finished(GVariant * parameters, WPASupplicant * wpas) {
 	//	'role': <'GO'>,
 	//	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/2/Groups/Ec'>},)
 	wpas->logger->info("GO finished");
-	wpas->reset_GO_related();
+	wpas->p2p_remove_GO();
 	wpas->p2p_listen();
 }
 
 static void on_go_neg_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("GO negotiation failed");
-	wpas->reset_GO_related();
+	wpas->p2p_remove_GO();
+	wpas->p2p_listen();
 }
 
 static void on_go_formation_failure(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->logger->warn("Group formation failed");
-	wpas->reset_GO_related();
-
-	// on GO formation failure, manually return to the listen stage
+	wpas->p2p_remove_GO();
 	wpas->p2p_listen();
 }
 
@@ -432,7 +431,7 @@ static void on_peer_disconnected(GVariant * parameters, WPASupplicant * wpas) {
 	// TODO: assume only 1 peer is allowed to join the Group, once peer leave, destroy GO
 	// 	It would be better to just keep the GO, and invite/connect peer with the GO if peer
 	// 	connect latter. However both invite/connect does not work
-	wpas->reset_GO_related();
+	wpas->p2p_remove_GO();
 }
 
 static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * signal_name,
@@ -536,7 +535,7 @@ void WPASupplicant::attach_GO_signals() {
 	}
 
 	// TODO: last proxy_group auto destroyed and released the handler?
-	//		disconenct in reset_GO_related()
+	//		disconenct in p2p_remove_GO()
 
 	auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
 	g_signal_connect(proxy_group, "g-signal", G_CALLBACK(on_wpas_group_signal), this);
@@ -556,8 +555,7 @@ void WPASupplicant::p2p_setup_routine() {
 bool WPASupplicant::setup_p2p() {
 	logger->info("setup p2p ..");
 
-	// detach wifi from NM, manage it via dbus
-	set_managed_from_NM();
+	hack_on_setup();
 
 	p2p_setup_routine();
 	attach_signals();
