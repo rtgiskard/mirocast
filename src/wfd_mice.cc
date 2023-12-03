@@ -268,9 +268,7 @@ bool WfdMICE::launch_rtsp_connection(SView addr, int port) {
 	if (!rtsp_client)
 		rtsp_client = new WfdRTSP(settings);
 
-	rtsp_client->connect(addr, port);
-
-	return true;
+	return rtsp_client->connect(addr, port);
 }
 
 bool WfdMICE::attach(SView addr, int port) {

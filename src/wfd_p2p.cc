@@ -130,13 +130,12 @@ void WfdP2P::nm_scan_devices() {
 }
 
 bool WfdP2P::connect(std::string addr, int port) {
-	if (state == WFD_P2P_READY) {
-		state = WFD_P2P_CONNECTED;
-		launch_rtsp_connection(addr, port);
-		return true;
-	}
+	if (state == WFD_P2P_NULL)
+		return false;
 
-	return false;
+	// TODO: sync state, currently not seems to be using the state
+
+	return launch_rtsp_connection(addr, port);
 }
 
 bool WfdP2P::disconnect() {
@@ -156,9 +155,7 @@ bool WfdP2P::launch_rtsp_connection(SView addr, int port) {
 	if (!rtsp_client)
 		rtsp_client = new WfdRTSP(settings);
 
-	rtsp_client->connect(addr, port);
-
-	return true;
+	return rtsp_client->connect(addr, port);
 }
 
 bool WfdP2P::start() {
@@ -190,8 +187,7 @@ bool WfdP2P::start() {
 }
 
 bool WfdP2P::stop() {
-	if (state == WFD_P2P_CONNECTED)
-		disconnect();
+	disconnect();
 
 	wpas->reset_p2p();
 
