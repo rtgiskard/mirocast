@@ -1,6 +1,7 @@
 #include <regex>
 #include <fmt/core.h>
 #include <spdlog/fmt/bin_to_hex.h>
+#include <string>
 
 #include "const.h"
 #include "utils.h"
@@ -581,6 +582,10 @@ bool WPASupplicant::p2p_set_config() {
 	dbus->proxy_set_property(proxy_base, "P2pGoHt40", g_variant_new_string("1"));
 	dbus->proxy_set_property(proxy_base, "P2pGoVht", g_variant_new_string("1"));
 	dbus->proxy_set_property(proxy_base, "P2pDisabled", g_variant_new_string("0"));
+
+	// TODO: independent of P2PDeviceConfig?
+	dbus->proxy_set_property(proxy_base, "P2pGoIntent",
+	                         g_variant_new_string(std::to_string(conf->go_intent).c_str()));
 
 	auto proxy_wps = get_proxy_by_id(WPAS_PROXY_WPS);
 	auto config_method =
