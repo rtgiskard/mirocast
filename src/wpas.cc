@@ -158,16 +158,18 @@ bool WPASupplicant::hack_on_setup() {
 	// detach wifi from NM, manage it via dbus
 	set_managed_from_NM();
 
-	// TODO: is this necessary?
-	wpas_cli_run("set wifi_display 1");
-	wpas_cli_run("set p2p_cli_probe 1");
+	// TODO: is this necessary? may be auto set by the driver: ax200
+	// wpas_cli_run("set wifi_display 1");
+	// wpas_cli_run("set p2p_cli_probe 1");
+	// wpas_cli_run("set update_config 1");
 
 	return true;
 }
 
 bool WPASupplicant::hack_on_reset() {
-	wpas_cli_run("set wifi_display 0");
-	wpas_cli_run("set p2p_cli_probe 0");
+	// wpas_cli_run("set wifi_display 0");
+	// wpas_cli_run("set p2p_cli_probe 0");
+	// wpas_cli_run("set update_config 0");
 
 	// TODO: found no way to remove GO directly, hack:
 	// . p2p_group_remove (may work)
