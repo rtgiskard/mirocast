@@ -43,7 +43,6 @@ dhcp_handle() {
 
 		# setup dirs
 		mkdir -p "$rundir" && touch "$lease_v4"
-		chown -R root:wheel "$rundir"
 
 		# assign ip addr
 		ip addr add dev "$1" ${ip4_addr}/24
@@ -52,7 +51,7 @@ dhcp_handle() {
 		gen_dhcpd_conf >"${conf_v4}"
 
 		# run dhcp server
-		dhcpd -4 -group wheel -cf "$conf_v4" -lf "$lease_v4" -pf "$fpid_v4" "$@"
+		dhcpd -4 -cf "$conf_v4" -lf "$lease_v4" -pf "$fpid_v4" "$@"
 		;;
 	stop)
 		[ -f "$fpid_v4" ] && pkill -F "$fpid_v4" && rm "$fpid_v4"
