@@ -73,6 +73,7 @@ bool Config::load(SView path) {
 	service.rtp_port  = tbl["service"]["rtp_port"].value_or(service.rtp_port);
 	service.mice_port = tbl["service"]["mice_port"].value_or(service.mice_port);
 	service.no_p2p    = tbl["service"]["no_p2p"].value_or(service.no_p2p);
+	service.no_mice   = tbl["service"]["no_mice"].value_or(service.no_mice);
 	service.renderer  = tbl["service"]["renderer"].value_or(service.renderer);
 
 	service.p2p.wps_pin = tbl["service"]["p2p"]["wps_pin"].value_or(service.p2p.wps_pin);
@@ -134,6 +135,7 @@ void Config::dump(SView path) {
 		{"renderer",  service.renderer },
 		{"rtp_port",  service.rtp_port },
 		{"mice_port", service.mice_port},
+		{"no_mice",   service.no_mice  },
 		{"no_p2p",    service.no_p2p   },
 		{"rtsp",      tbl_rtsp         },
 		{"p2p",       tbl_p2p          },
@@ -291,6 +293,11 @@ Config get_config_with_args(argparse::ArgumentParser & parser) {
 		config.service.no_p2p = !parser.get<bool>("--p2p-on");
 	if (parser.is_used("--p2p-off"))
 		config.service.no_p2p = parser.get<bool>("--p2p-off");
+
+	if (parser.is_used("--mice-on"))
+		config.service.no_mice = !parser.get<bool>("--mice-on");
+	if (parser.is_used("--mice-off"))
+		config.service.no_mice = parser.get<bool>("--mice-off");
 
 	if (parser.is_used("--rtp-port"))
 		config.service.rtp_port = parser.get<int>("--rtp-port");

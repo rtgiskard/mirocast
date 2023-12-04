@@ -35,11 +35,13 @@ bool MrService::init() {
 
 	attach_signal_handler(SIGNALS);
 
-	// create and init sub module
-	mdns = new MDnsUtils();
-	mdns->init(settings);
+	if (!settings->no_mice) {
+		// create and init sub module
+		mdns = new MDnsUtils();
+		mdns->init(settings);
 
-	mice = new WfdMICE(settings);
+		mice = new WfdMICE(settings);
+	}
 
 	if (!settings->no_p2p) {
 		wfd_p2p = new WfdP2P();
@@ -61,8 +63,9 @@ int MrService::run() {
 	if (!settings->no_p2p)
 		wfd_p2p->start();
 
-	// TODO: mice listen bind, attach to given addr
-	mice->attach("0.0.0.0", settings->mice_port);
+	if (!settings->no_mice)
+		// TODO: mice listen bind, attach to given addr
+		mice->attach("0.0.0.0", settings->mice_port);
 
 	// run the event loop
 	g_main_loop_run(loop);

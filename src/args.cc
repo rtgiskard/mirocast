@@ -56,6 +56,16 @@ argparse::ArgumentParser parse_args(int argc, char ** argv) {
 		.default_value(false)
 		.help("disable wireless p2p completely");
 
+	parser.add_argument("--mice-on")
+		.implicit_value(true)
+		.default_value(false)
+		.help("enable MICE support");
+
+	parser.add_argument("--mice-off")
+		.implicit_value(true)
+		.default_value(false)
+		.help("disable MICE support");
+
 	parser.add_argument("--rtp-port")
 		.default_value(7236)
 		.scan<'d', int>()

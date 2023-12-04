@@ -41,9 +41,10 @@ struct ServiceSettings {
 	std::string name; // wfd name, leave empty to use hostname
 	std::string uuid; // fixed uuid, leave empty to use random uuid
 
-	uint rtp_port  = 7236; // udp port for renderer to attach to play rtp stream
-	uint mice_port = 7250; // mice tcp control port, should be 7250
-	bool no_p2p    = true; // disable wifi p2p
+	uint rtp_port  = 7236;  // udp port for renderer to attach to play rtp stream
+	uint mice_port = 7250;  // mice tcp control port, should be 7250
+	bool no_p2p    = true;  // disable wifi p2p
+	bool no_mice   = false; // enable mice by default
 
 	std::string renderer; // cmd to render the media stream instead when set
 
