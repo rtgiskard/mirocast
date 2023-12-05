@@ -16,13 +16,3 @@ install_data(
   sources: ['mirocast.service'],
   install_dir: userunit_dir
 )
-
-install_data(
-  sources: ['mirocast-p2p.service'],
-  install_dir: userunit_dir
-)
-
-install_data(
-  sources: ['mirocast-mice.service'],
-  install_dir: userunit_dir
-)
