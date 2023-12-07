@@ -6,6 +6,8 @@ static bool send_message_then_unset(GstRTSPMessage * message, WfdRTSP * rtsp) {
 	return (res == GST_RTSP_OK);
 }
 
+// TODO: verify message during negotiation
+
 bool WfdRTSP::msg_response_M1_options(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {}; // required to initialize to 0
 	gst_rtsp_message_init_response(&msg, GST_RTSP_STS_OK,

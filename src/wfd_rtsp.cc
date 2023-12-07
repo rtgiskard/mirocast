@@ -170,6 +170,28 @@ GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 	return gst_rtsp_connection_send_usec(conn, message, timeout);
 }
 
+bool WfdRTSP::handle_message_on_streaming(GstRTSPMessage * message) {
+
+	auto msg_type = gst_rtsp_message_get_type(message);
+
+	// TODO: debug message on exchange
+	gst_rtsp_message_dump(message);
+
+	switch (msg_type) {
+	case GST_RTSP_MESSAGE_REQUEST:
+		if (message->type_data.request.method == GST_RTSP_TEARDOWN)
+			disconnect();
+		break;
+	default:
+		break;
+	}
+
+	// TODO: default with ok response
+	msg_response_ok(message);
+
+	return true;
+}
+
 bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 
 	// TODO: what if the status code is not OK
@@ -234,8 +256,8 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		break;
 
 	case RS_STREAMING:
-		logger->debug("stage: {}, other exchange", (int)stage);
-		msg_response_ok(message);
+		logger->debug("stage: {}, get message on streaming", (int)stage);
+		handle_message_on_streaming(message);
 		break;
 
 	default:

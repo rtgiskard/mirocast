@@ -61,6 +61,7 @@ class WfdRTSP {
 	GstRTSPResult recv_message(GstRTSPMessage * message);
 	GstRTSPResult send_message(GstRTSPMessage * message);
 	bool          handle_message(GstRTSPMessage * message);
+	bool          handle_message_on_streaming(GstRTSPMessage * message);
 
 	// msg processor
 	bool msg_response_M1_options(GstRTSPMessage * message);
