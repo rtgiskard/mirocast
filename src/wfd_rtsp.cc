@@ -61,6 +61,29 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 	}
 }
 
+static std::string get_line_suffix_in_body_from_message(GstRTSPMessage * message,
+                                                        SView            prefix) {
+	guint    len;
+	guint8 * ptr = nullptr;
+	gst_rtsp_message_get_body(message, &ptr, &len);
+	if (!ptr)
+		return "";
+
+	std::istringstream stream((const char *)ptr);
+	std::string        line;
+
+	while (std::getline(stream, line)) {
+		if (line.starts_with(prefix)) {
+			// line end with '\r\n', getline remove the '\n' only
+			auto len = line.size() - prefix.size() - 1;
+			if (len > 0)
+				return line.substr(prefix.size(), len);
+		}
+	}
+
+	return "";
+}
+
 WfdRTSP::WfdRTSP(ServiceSettings * s) : settings(s) {
 	logger = spdlog::default_logger()->clone("rtsp");
 }
@@ -174,21 +197,26 @@ GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 bool WfdRTSP::handle_message_on_streaming(GstRTSPMessage * message) {
 
 	auto msg_type = gst_rtsp_message_get_type(message);
-
-	// TODO: debug message on exchange
-	gst_rtsp_message_dump(message);
+	// gst_rtsp_message_dump(message);
 
 	switch (msg_type) {
 	case GST_RTSP_MESSAGE_REQUEST:
+		// TODO: default with ok response
+		msg_response_ok(message);
+
 		if (message->type_data.request.method == GST_RTSP_TEARDOWN)
 			disconnect();
+
+		if (message->type_data.request.method == GST_RTSP_SET_PARAMETER) {
+			auto v = get_line_suffix_in_body_from_message(message, "wfd_trigger_method: ");
+			if (v == "TEARDOWN")
+				disconnect();
+		}
+
 		break;
 	default:
 		break;
 	}
-
-	// TODO: default with ok response
-	msg_response_ok(message);
 
 	return true;
 }
