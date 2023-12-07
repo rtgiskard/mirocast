@@ -809,10 +809,7 @@ bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 
 bool WPASupplicant::p2p_remove_GO() {
 
-	if (go_info.role == GroupRole_GO) {
-		// stop dhcp first
-		stop_dhcp_server();
-
+	if (go_info.role != GroupRole_NULL) {
 		if (go_info.path_to_ifname.contains(go_info.path_if)) {
 			auto ifname = go_info.path_to_ifname[go_info.path_if];
 			logger->info("remove group: {}", ifname);
@@ -822,9 +819,13 @@ bool WPASupplicant::p2p_remove_GO() {
 			wpas_cli_run(fmt::format("p2p_group_remove {}", ifname));
 		}
 
-		// TODO: is this enough?
-		auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
-		g_signal_handlers_disconnect_by_data(proxy_group, this);
+		if (go_info.role == GroupRole_GO) {
+			stop_dhcp_server();
+
+			// TODO: is this enough?
+			auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
+			g_signal_handlers_disconnect_by_data(proxy_group, this);
+		}
 	}
 
 	go_info.nego_lock = false;
