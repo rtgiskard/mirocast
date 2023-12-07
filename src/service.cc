@@ -107,22 +107,16 @@ bool MrService::exit() {
 		return true;
 
 	if (mice) {
-		// detach mice service
-		mice->detach();
 		delete mice;
 		mice = nullptr;
 	}
 
 	if (mdns) {
-		// free client before evpoll/loop
-		mdns->reset();
 		delete mdns;
 		mdns = nullptr;
 	}
 
 	if (wfd_p2p) {
-		// reset wfd p2p related
-		wfd_p2p->stop();
 		delete wfd_p2p;
 		wfd_p2p = nullptr;
 	}
