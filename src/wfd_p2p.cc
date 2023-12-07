@@ -340,7 +340,7 @@ void WfdP2P::wpas_setup_p2p() {
 }
 
 std::string WfdP2P::nm_get_wifi_ifname() {
-	if (!dev_wifi.size())
+	if (dev_wifi.size() == 0)
 		return "";
 
 	auto dev = (NMDevice *)dev_wifi.front();
@@ -381,26 +381,28 @@ void WfdP2P::nm_reset_wifi() {
 
 	// NOTE: this does not necessary reset the GO device
 
+	// in case wifi not present
 	auto ifname = nm_get_wifi_ifname();
 	if (ifname.size() == 0)
 		return;
 
+	// set wifi managed on reset
 	if (!is_nm_wifi_managed(ifname)) {
 		logger->debug("set managed: {} ..", ifname);
 		nm_set_wifi_managed(ifname, true);
-
-		// deprecated since version 1.22
-		// nm_device_set_managed(dev, false);
-		// nm_device_set_managed(dev, true);
-
-		// set with nm_cli, delay 1s between the switch
-		// m_gsub_call(fmt::format("nmcli device set {} managed false", name), true);
-		// m_gloop_wait(1000);
-		// m_gsub_call(fmt::format("nmcli device set {} managed true", name), true);
-
-		// maybe just restart wpa_supplicant service, may require privilege
-		// m_gsub_call("systemctl restart wpa_supplicant.service", false);
 	}
+
+	// deprecated since version 1.22
+	// nm_device_set_managed(dev, false);
+	// nm_device_set_managed(dev, true);
+
+	// set with nm_cli, delay 1s between the switch
+	// m_gsub_call(fmt::format("nmcli device set {} managed false", name), true);
+	// m_gloop_wait(1000);
+	// m_gsub_call(fmt::format("nmcli device set {} managed true", name), true);
+
+	// maybe just restart wpa_supplicant service, may require privilege
+	// m_gsub_call("systemctl restart wpa_supplicant.service", false);
 }
 
 bool WfdP2P::conf_sync_from_scan() {

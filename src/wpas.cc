@@ -176,6 +176,16 @@ bool WPASupplicant::hack_on_reset() {
 	// . p2p_group_remove (may work)
 	// . do it by toggle NM managed flag (may work)
 	// . restart wpa_supplicant service (may work)
+	// . rfkill block-unblock wifi, may trigger wifi reset
+
+	// TODO: reset wifi with rfkill:
+	//	1. trigger reset of the driver for ath10k_pci(QCA9377 802.11ac),
+	//		which resolve the issue of listen state
+	m_gsub_call("rfkill block wifi");
+	m_gloop_wait(500);
+	m_gsub_call("rfkill unblock wifi");
+
+	// nm set wifi managed
 	wfd_p2p->nm_reset_wifi();
 
 	return true;
