@@ -4,6 +4,7 @@
 #include "wfd_p2p.h"
 
 const uint TIMEOUT_DBUS_NM_MS = 2000;
+const uint RTSP_RETRY_CT      = 3;
 
 WfdP2P::WfdP2P() {
 	logger = spdlog::default_logger()->clone("wfd_p2p");
@@ -12,6 +13,8 @@ WfdP2P::WfdP2P() {
 }
 
 WfdP2P::~WfdP2P() {
+	stop();
+
 	if (cancellable) {
 		if (!g_cancellable_is_cancelled(cancellable))
 			g_cancellable_cancel(cancellable);
@@ -129,25 +132,6 @@ void WfdP2P::nm_scan_devices() {
 	              dev_wifi.size(), dev_p2p.size(), ct_misc);
 }
 
-bool WfdP2P::connect(std::string addr, int port) {
-	if (state == WFD_P2P_NULL)
-		return false;
-
-	// TODO: sync state, currently not seems to be using the state
-
-	return launch_rtsp_connection(addr, port);
-}
-
-bool WfdP2P::disconnect() {
-	state = WFD_P2P_READY;
-
-	if (rtsp_client)
-		rtsp_client->disconnect();
-
-	// TODO: how to disconnect gracefully
-	return true;
-}
-
 // TODO: dedup
 bool WfdP2P::launch_rtsp_connection(SView addr, int port) {
 	logger->info("launch rtsp connection");
@@ -156,6 +140,36 @@ bool WfdP2P::launch_rtsp_connection(SView addr, int port) {
 		rtsp_client = new WfdRTSP(settings);
 
 	return rtsp_client->connect(addr, port);
+}
+
+bool WfdP2P::connect(std::string addr, int port) {
+	if (state == WFD_P2P_NULL)
+		return false;
+
+	// connect with retry
+	for (uint i = 0; i < RTSP_RETRY_CT; i++) {
+		if (launch_rtsp_connection(addr, port)) {
+			state = WFD_P2P_CONNECTED;
+			return true;
+		} else {
+			logger->warn("retry rtsp connection: {}", i);
+			m_gloop_wait(1000);
+		}
+	}
+
+	return false;
+}
+
+bool WfdP2P::disconnect() {
+	state = WFD_P2P_READY;
+
+	if (rtsp_client)
+		rtsp_client->disconnect();
+
+	// TODO: reset p2p on disconnect ??
+	wpas->reset_p2p();
+
+	return true;
 }
 
 bool WfdP2P::start() {
@@ -187,9 +201,8 @@ bool WfdP2P::start() {
 }
 
 bool WfdP2P::stop() {
-	disconnect();
-
-	wpas->reset_p2p();
+	if (state == WFD_P2P_CONNECTED)
+		disconnect();
 
 	return true;
 }
