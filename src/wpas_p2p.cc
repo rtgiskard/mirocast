@@ -105,18 +105,18 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	auto mgr    = &wpas->peer_mgr;
 
 	gchar * path      = nullptr;
-	guint16 go_intent = 0;
-	guint8  byte      = 0;
+	guint16 passwd_id = 0;
+	guint8  go_intent = 0;
 
 	g_variant_get_child(parameters, 0, "&o", &path);
-	g_variant_get_child(parameters, 1, "q", &go_intent);
-	g_variant_get_child(parameters, 2, "y", &byte);
+	g_variant_get_child(parameters, 1, "q", &passwd_id);
+	g_variant_get_child(parameters, 2, "y", &go_intent);
 
 	MAC addr;
 	mgr->parse_obj_path(path, addr);
 	auto peer_mac = mgr->hex_of_mac(addr);
 
-	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, go_intent, byte);
+	logger->debug("go neg req: {}, {}, {:#x}", peer_mac, passwd_id, go_intent);
 	wpas->notify_connected(peer_mac);
 
 	if (wpas->go_info.nego_lock) {
