@@ -86,21 +86,8 @@ bool Renderer::stop() {
 		gst_elem = nullptr;
 	}
 
-	// FIXME:rtsp disconnect on renderer stop
-	// 1. delay the disconnect after current call finished:
-	// 		rtsp might be invalid on exit
-	// 2. call directly result in loop
-	/*
-	if (rtsp) {
-	    g_idle_add(
-	        [](void * data) {
-	            auto rtsp = (WfdRTSP *)data;
-	            rtsp->disconnect();
-	            return G_SOURCE_REMOVE;
-	        },
-	        rtsp);
-	}
-	*/
+	if (rtsp)
+		rtsp->disconnect();
 
 	return true;
 }

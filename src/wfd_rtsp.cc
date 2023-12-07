@@ -125,6 +125,10 @@ bool WfdRTSP::disconnect() {
 	if (stage == RS_NULL)
 		return false;
 
+	// set stage to avoid loop for renderer->stop()
+	stage    = RS_NULL;
+	msg_info = {};
+
 	if (channel) {
 		g_source_remove(watch_id);
 		watch_id = 0;
@@ -142,9 +146,6 @@ bool WfdRTSP::disconnect() {
 		delete render;
 		render = nullptr;
 	}
-
-	stage    = RS_NULL;
-	msg_info = {};
 
 	return true;
 }
