@@ -61,7 +61,7 @@ static void on_provision_req_pbc(GVariant * parameters, WPASupplicant * wpas) {
 	// TODO: not sure, if GO already setup, start WPS and invite peer to join
 	if (wpas->go_info.role != GroupRole_NULL) {
 		wpas->p2p_start_WPS(WPS_MODE_PBC, peer_mac);
-		wpas->p2p_invite(path); // invite always fail, how to use it?
+		wpas->p2p_invite(path); // TODO: invite always fail, how to use it?
 
 		// wpas->p2p_connect(path);
 	}
@@ -90,7 +90,7 @@ static void on_provision_req_pin(GVariant * parameters, WPASupplicant * wpas) {
 
 	if (wpas->go_info.role != GroupRole_NULL) {
 		wpas->p2p_start_WPS(WPS_MODE_PIN, pin);
-		wpas->p2p_invite(path); // invite always fail, how to use it?
+		wpas->p2p_invite(path); // TODO: invite always fail, how to use it?
 
 		// wpas->p2p_connect(path);
 	}
@@ -127,10 +127,8 @@ static void on_go_neg_request(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->go_info.nego_lock = true;
 
 	// skip if GO already there
-	if (wpas->go_info.path_group.size() == 0) {
-		// TODO: without this, the Group will not be created
-		wpas->p2p_connect(path);
-	}
+	if (wpas->go_info.path_group.size() == 0)
+		wpas->p2p_connect(path); // auto create Group on connect
 }
 
 static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
@@ -388,9 +386,9 @@ static void on_interface_added(GVariant * parameters, WPASupplicant * wpas) {
 	logger->trace("interface added: {}, {}", ifname, path);
 
 	// TODO: maintain a path-ifname map for p2p device,
-	// when a group device created, the interface will be added and removed
-	// in a very short time, not found any easy way to get the ifname of the
-	// created group, now watch the create event and maintain the path to ifname
+	// when a group device created, the interface may be added and removed
+	// in a very short time, not found other convenient method to get the ifname
+	// of the created group, now watch the event and maintain the path to ifname
 	// map for later refernce in wpas_get_obj_path()
 
 	// if get any new device alreay in the map, remove it

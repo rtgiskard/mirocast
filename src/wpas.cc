@@ -78,11 +78,12 @@ bool WPASupplicant::setup_p2p() {
 }
 
 GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
+	// TODO: cache the stable proxy?
+
 	std::string obj_path;
 
 	switch (id) {
 	case WPAS_PROXY_MAIN:
-		// TODO: the main proxy should be stable, cache it
 		return dbus->get_proxy(WPAS_DBUS_NAME, WPAS_DBUS_PATH, WPAS_DBUS_IF);
 
 	case WPAS_PROXY_WIFI:
@@ -457,7 +458,8 @@ GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
 	uint32_t    size  = ve.to_bytes(bytes, true);
 	assert(bytes);
 
-	// TODO: At maximum, 10 separate vendor extension byte arrays can be configured
+	// TODO: At maximum 10 separate vendor extensions can be configured
+	// what is a valid VE variant? oui and sub attrs as independent 'ay'?
 
 	GVariantBuilder builder;
 	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
@@ -945,7 +947,7 @@ bool WPASupplicant::get_peer_rtsp_conn_info(std::string peer_path, std::string &
 	// get tcp port from WFD IE
 	port = get_peer_port(peer_path);
 
-	// TODO: get peer ip by mac addr
+	// get peer ip by mac addr
 	for (uint i = 0; i < IP_CHECK_DHCP_TIMEOUT_SECOND; i++) {
 		m_gloop_wait(1000);
 
