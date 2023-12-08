@@ -22,6 +22,8 @@ struct RtspSettings {
 };
 
 struct P2PSettings {
+	bool enable_hack = true; // hack for wifi p2p
+
 	uint        go_freq   = 0;  // valid wifi freq, 0 to auto select
 	uint        go_intent = 14; // [0,15], the sink is intent to be GO
 	std::string go_postfix;

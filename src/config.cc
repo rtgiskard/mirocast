@@ -76,6 +76,9 @@ bool Config::load(SView path) {
 	service.no_mice   = tbl["service"]["no_mice"].value_or(service.no_mice);
 	service.renderer  = tbl["service"]["renderer"].value_or(service.renderer);
 
+	service.p2p.enable_hack =
+		tbl["service"]["p2p"]["enable_hack"].value_or(service.p2p.enable_hack);
+
 	service.p2p.wps_pin = tbl["service"]["p2p"]["wps_pin"].value_or(service.p2p.wps_pin);
 	service.p2p.go_freq = tbl["service"]["p2p"]["go_freq"].value_or(service.p2p.go_freq);
 	service.p2p.go_intent =
@@ -118,6 +121,8 @@ void Config::dump(SView path) {
 	};
 
 	auto tbl_p2p = toml::table{
+		{"enable_hack", service.p2p.enable_hack},
+
 		{"go_freq",     service.p2p.go_freq    },
         {"go_intent",   service.p2p.go_intent  },
 		{"go_postfix",  service.p2p.go_postfix },
