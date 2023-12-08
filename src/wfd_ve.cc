@@ -92,8 +92,10 @@ VendorExtention::VendorExtention(const P2PSettings * conf, SView hostname) {
 
 	if (conf) {
 		subs.push_back(P2PAttr::new_capability());
-		subs.push_back(P2PAttr::new_hostname(hostname));
 		subs.push_back(P2PAttr::new_conn_preference());
+
+		if (hostname.size() > 0)
+			subs.push_back(P2PAttr::new_hostname(hostname));
 
 		// no more than 1 according to MS-MICE SPEC: 2.2.8.3
 		if (conf->bssids.size() > 0)
@@ -119,7 +121,7 @@ uint32_t VendorExtention::to_bytes(std::byte *& buf, bool only_subs) {
 	// pass nullptr to malloc new bytes
 
 	uint32_t size = only_subs ? (len - 3) : nbytes();
-	assert(size > 3);
+	assert(size > 0);
 
 	if (!buf) {
 		buf = new std::byte[size];
