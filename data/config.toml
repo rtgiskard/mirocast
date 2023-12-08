@@ -22,8 +22,11 @@ rtp_port = 7236		# rtp port to listen for the steam, udp port
   uibc_caps = 'input_category_list=GENERIC, HIDC;generic_cap_list=Keyboard, Mouse;hidc_cap_list=Keyboard/USB, Mouse/USB;port=none'
 
   [service.p2p]
+  #config_only = false	# do not handle p2p signals
+  #enable_hack = true	# enable the dirty hack
+
   go_freq = 0		# valid wifi freq, 0 to auto select
-  go_intent = 14	# [0,15], the sink is intent to be GO
+  go_intent = 15	# [0,15], the sink is intent to be GO
   go_postfix = ''
   wps_pin = ''
   wps_method = 'pbc'

@@ -26,7 +26,7 @@ struct P2PSettings {
 	bool config_only = false; // only config, no other handle
 
 	uint        go_freq   = 0;  // valid wifi freq, 0 to auto select
-	uint        go_intent = 14; // [0,15], the sink is intent to be GO
+	uint        go_intent = 15; // [0,15], the sink is intent to be GO
 	std::string go_postfix;
 
 	std::string wps_method = "pbc"; // "pbc", "pin"/"display", "keypad"
