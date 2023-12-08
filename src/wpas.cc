@@ -473,6 +473,9 @@ bool WPASupplicant::reset_p2p() {
 		return false;
 	}
 
+	p2p_reset_IE();
+	p2p_reset_config();
+
 	p2p_flush();
 	p2p_remove_GO();
 
@@ -577,6 +580,19 @@ void WPASupplicant::p2p_reset_IE() {
 		return;
 	}
 	dbus->proxy_set_property(proxy, "WFDIEs", m_gv_new_ay((std::byte *){}, 0));
+}
+
+void WPASupplicant::p2p_reset_config() {
+	logger->info("p2p reset P2PDeviceConfig ..");
+	auto proxy = get_proxy_by_id(WPAS_PROXY_P2P);
+	if (!proxy) {
+		logger->warn("failed to get proxy");
+		return;
+	}
+
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	dbus->proxy_set_property(proxy, "P2PDeviceConfig", g_variant_builder_end(&options));
 }
 
 bool WPASupplicant::p2p_set_config() {

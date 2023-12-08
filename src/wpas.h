@@ -129,6 +129,7 @@ class WPASupplicant {
 	bool p2p_set_IE();
 	void p2p_reset_IE();
 	bool p2p_set_config();
+	void p2p_reset_config();
 	bool p2p_start_WPS(WPSMode mode, SView info);
 	bool p2p_cancel_WPS();
 
