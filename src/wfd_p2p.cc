@@ -332,7 +332,10 @@ void WfdP2P::wpas_setup_p2p() {
 		return;
 	}
 
-	wpas->setup_p2p();
+	if (settings->p2p.config_only)
+		wpas->p2p_setup_routine();
+	else
+		wpas->setup_p2p();
 }
 
 std::string WfdP2P::nm_get_wifi_ifname() {
