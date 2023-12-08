@@ -617,8 +617,21 @@ void WPASupplicant::p2p_reset_config() {
 		return;
 	}
 
+	std::array<uint8_t, 8> dev_type = {0};
+
+	// empty ve
+	GVariantBuilder builder;
+	g_variant_builder_init(&builder, G_VARIANT_TYPE("aay"));
+
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "DeviceName", g_variant_new_string(""));
+	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
+	                      m_gv_new_ay(dev_type.cbegin(), dev_type.size()));
+	g_variant_builder_add(&options, "{sv}", "VendorExtension",
+	                      g_variant_new("aay", &builder));
+	g_variant_builder_add(&options, "{sv}", "SsidPostfix", g_variant_new_string(""));
+
 	dbus->proxy_set_property(proxy, "P2PDeviceConfig", g_variant_builder_end(&options));
 }
 

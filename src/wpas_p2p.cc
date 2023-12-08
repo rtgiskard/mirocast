@@ -260,7 +260,7 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	wpas->run_dhcp_on_interface(ifname_group);
 
 	// maybe for MICE
-	wpas->p2p_set_GO_VendorExtension();
+	// wpas->p2p_set_GO_VendorExtension();
 
 	// TODO: is it possible that peer joined group before attach the signals
 	wpas->attach_GO_signals();
