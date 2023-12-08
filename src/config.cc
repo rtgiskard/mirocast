@@ -78,6 +78,8 @@ bool Config::load(SView path) {
 
 	service.p2p.enable_hack =
 		tbl["service"]["p2p"]["enable_hack"].value_or(service.p2p.enable_hack);
+	service.p2p.config_only =
+		tbl["service"]["p2p"]["config_only"].value_or(service.p2p.config_only);
 
 	service.p2p.wps_pin = tbl["service"]["p2p"]["wps_pin"].value_or(service.p2p.wps_pin);
 	service.p2p.go_freq = tbl["service"]["p2p"]["go_freq"].value_or(service.p2p.go_freq);
@@ -122,6 +124,7 @@ void Config::dump(SView path) {
 
 	auto tbl_p2p = toml::table{
 		{"enable_hack", service.p2p.enable_hack},
+        {"config_only", service.p2p.config_only},
 
 		{"go_freq",     service.p2p.go_freq    },
         {"go_intent",   service.p2p.go_intent  },
