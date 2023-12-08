@@ -46,6 +46,15 @@ size_t WfdPeerManager::key_from_mac(const MAC & addr) {
 
 void WfdPeerManager::clear_mac(MAC & addr) { memset(addr.begin(), 0, sizeof(MAC)); }
 
+bool WfdPeerManager::is_mac_null(MAC & addr) {
+	for (const auto byte : addr) {
+		if (byte != std::byte(0x00))
+			return false;
+	}
+
+	return true;
+}
+
 std::string WfdPeerManager::hex_of_mac(const MAC & addr, bool colon) {
 	std::ostringstream oss;
 
