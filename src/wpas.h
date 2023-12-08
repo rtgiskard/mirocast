@@ -101,7 +101,8 @@ class WPASupplicant {
 	bool hack_on_setup();
 	bool hack_on_reset();
 
-	bool set_managed_from_NM();
+	bool manage_wifi_from_NM();
+	bool manage_wifi_with_NM();
 
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
 	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);

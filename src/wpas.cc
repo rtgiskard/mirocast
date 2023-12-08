@@ -156,8 +156,11 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 }
 
 bool WPASupplicant::hack_on_setup() {
+	if (!conf->enable_hack)
+		return false;
+
 	// detach wifi from NM, manage it via dbus
-	set_managed_from_NM();
+	manage_wifi_from_NM();
 
 	// TODO: is this necessary? may be auto set by the driver: ax200
 	// wpas_cli_run("set wifi_display 1");
@@ -168,6 +171,9 @@ bool WPASupplicant::hack_on_setup() {
 }
 
 bool WPASupplicant::hack_on_reset() {
+	if (!conf->enable_hack)
+		return false;
+
 	// wpas_cli_run("set wifi_display 0");
 	// wpas_cli_run("set p2p_cli_probe 0");
 	// wpas_cli_run("set update_config 0");
@@ -181,18 +187,18 @@ bool WPASupplicant::hack_on_reset() {
 	// TODO: reset wifi with rfkill:
 	//	1. trigger reset of the driver for ath10k_pci(QCA9377 802.11ac),
 	//		which resolve the issue of listen state
-	m_gsub_call("rfkill block wifi");
-	m_gloop_wait(500);
-	m_gsub_call("rfkill unblock wifi");
+	// m_gsub_call("rfkill block wifi");
+	// m_gloop_wait(500);
+	// m_gsub_call("rfkill unblock wifi");
 
 	// nm set wifi managed
-	wfd_p2p->nm_reset_wifi();
+	manage_wifi_with_NM();
 
 	return true;
 }
 
-bool WPASupplicant::set_managed_from_NM() {
-	logger->info("setup managed ..");
+bool WPASupplicant::manage_wifi_from_NM() {
+	logger->info("manage wifi from NM ..");
 
 	auto ifname = wfd_p2p->nm_get_wifi_ifname();
 	if (ifname.size() == 0) {
@@ -207,13 +213,29 @@ bool WPASupplicant::set_managed_from_NM() {
 		m_gloop_wait(1000);
 	}
 
-	// create wifi interface
+	// create wifi interface for wpas dbus api
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "Ifname", g_variant_new_string(ifname.c_str()));
 
-	return wpas_dbus_call("CreateInterface", g_variant_new("(a{sv})", &options),
-	                      WPAS_PROXY_MAIN);
+	wpas_dbus_call("CreateInterface", g_variant_new("(a{sv})", &options), WPAS_PROXY_MAIN);
+
+	return true;
+}
+
+bool WPASupplicant::manage_wifi_with_NM() {
+	logger->info("manage wifi with NM ..");
+
+	// in case wifi not present
+	auto ifname = wfd_p2p->nm_get_wifi_ifname();
+	if (ifname.size() == 0)
+		return false;
+
+	// set wifi managed on reset
+	if (!wfd_p2p->is_nm_wifi_managed(ifname)) {
+		logger->debug("set managed: {} ..", ifname);
+		wfd_p2p->nm_set_wifi_managed(ifname, true);
+	}
 
 	return true;
 }
