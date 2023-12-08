@@ -945,12 +945,25 @@ bool WPASupplicant::get_peer_rtsp_conn_info(std::string peer_path, std::string &
 	for (uint i = 0; i < IP_CHECK_DHCP_TIMEOUT_SECOND; i++) {
 		m_gloop_wait(1000);
 
+		// get peer ifaddr from peer_mgr
 		MAC mac;
 		WfdPeerManager::parse_obj_path(peer_path, mac);
+		auto p = peer_mgr.get(mac);
+		if (!p) {
+			logger->error("peer not find in manager");
+			return false;
+		}
+
+		// use ifaddr with addr as fallback
+		if (WfdPeerManager::is_mac_null(p->ifaddr))
+			logger->warn("peer has invalid ifaddr, fallback to addr");
+		else
+			mac = p->ifaddr;
+
 		auto mac_str = WfdPeerManager::hex_of_mac(mac, true);
 
+		// TODO: what if peer disconnect during the check
 		logger->debug("check ip for mac: {}, ({})", mac_str, i);
-
 		addr = get_ip_with_mac_from_leasefile(mac_str, DHCP_LEASE);
 
 		if (addr.size() > 0)

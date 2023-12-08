@@ -168,14 +168,31 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	const char * peer_path = nullptr;
 	g_variant_lookup(v, "peer_object", "&o", &peer_path);
 
+	MAC ifaddr; // get peer ifaddr
+	{
+		GVariant * v_ay = nullptr;
+		g_variant_lookup(v, "peer_interface_addr", "@ay", &v_ay);
+
+		size_t n;
+		auto   p = (guint8 *)g_variant_get_fixed_array(v_ay, &n, 1);
+		assert(n == sizeof(MAC));
+
+		memcpy(ifaddr.begin(), p, sizeof(MAC));
+		g_variant_unref(v_ay);
+	}
+
+	std::string ssid;
+	{
+		GVariant * v_ay = nullptr;
+		g_variant_lookup(v, "ssid", "@ay", &v_ay);
+		gsize len        = 0;
+		auto  ssid_bytes = (char *)g_variant_get_fixed_array(v_ay, &len, 1);
+		ssid             = std::string(ssid_bytes, len);
+		g_variant_unref(v_ay);
+	}
+
 	const char * role = nullptr;
 	g_variant_lookup(v, "role_go", "&s", &role);
-
-	GVariant * v_ay = nullptr;
-	g_variant_lookup(v, "ssid", "@ay", &v_ay);
-	gsize len        = 0;
-	auto  ssid_bytes = (char *)g_variant_get_fixed_array(v_ay, &len, 1);
-	auto  ssid       = std::string(ssid_bytes, len);
 
 	const char * wps_method = nullptr;
 	g_variant_lookup(v, "wps_method", "&s", &wps_method);
@@ -183,23 +200,31 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	guint32 freq = 0;
 	g_variant_lookup(v, "frequency", "i", &freq);
 
-	WfdPeer peer;
-	mgr->parse_obj_path(peer_path, peer.addr);
-	// get peer name: try first in mgr to avoid a dbus call
-	auto p = mgr->get(peer.addr);
-	if (p == nullptr)
-		peer.name = wpas->get_peer_name(peer_path);
-	else
-		peer.name = p->name;
-
-	// passphrase whill not be present if not GO
+	// passphrase will not be present if not GO
 	const char * passphrase = nullptr;
 	g_variant_lookup(v, "passphrase", "&s", &passphrase);
+
+	// TODO: every peer must connect with GO_NEGO
+	// set peer ifaddr,
+	MAC addr;
+	mgr->parse_obj_path(peer_path, addr);
+	auto p = mgr->get(addr);
+	if (!p) {
+		WfdPeer peer = {
+			.name   = wpas->get_peer_name(peer_path),
+			.addr   = addr,
+			.ifaddr = ifaddr,
+		};
+		mgr->add(peer);
+		p = mgr->get(addr);
+	} else {
+		p->ifaddr = ifaddr;
+	}
 
 	logger->info("GO negotiation success with peer({}, {}):\n"
 	             "\trole: {}, freq: {} MHz, wps_method: {}\n"
 	             "\tssid: {}, passphrase: {}",
-	             peer.name, mgr->hex_of_mac(peer.addr), role, freq, wps_method, ssid,
+	             p->name, mgr->hex_of_mac(p->addr), role, freq, wps_method, ssid,
 	             passphrase ?: "-");
 
 	// save peer for later connect on group started
@@ -209,7 +234,6 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	// wpas->p2p_setup_GO();
 
 	g_variant_unref(v);
-	g_variant_unref(v_ay);
 }
 
 static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
