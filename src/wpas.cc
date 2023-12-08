@@ -54,6 +54,29 @@ bool WPASupplicant::test() {
 	return true;
 }
 
+void WPASupplicant::p2p_setup_routine() {
+	logger->debug("- p2p setup routine ..");
+
+	// setup config
+	p2p_set_IE();
+	p2p_set_config();
+
+	// p2p_find(); // find required by extended listen to make it discoverable
+
+	p2p_listen();
+}
+
+bool WPASupplicant::setup_p2p() {
+	logger->info("setup p2p ..");
+
+	hack_on_setup();
+
+	p2p_setup_routine();
+	attach_signals();
+
+	return true;
+}
+
 GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 	std::string obj_path;
 
@@ -159,6 +182,8 @@ bool WPASupplicant::hack_on_setup() {
 	if (!conf->enable_hack)
 		return false;
 
+	logger->debug("- hack on setup ..");
+
 	// detach wifi from NM, manage it via dbus
 	manage_wifi_from_NM();
 
@@ -173,6 +198,8 @@ bool WPASupplicant::hack_on_setup() {
 bool WPASupplicant::hack_on_reset() {
 	if (!conf->enable_hack)
 		return false;
+
+	logger->debug("- hack on reset ..");
 
 	// wpas_cli_run("set wifi_display 0");
 	// wpas_cli_run("set p2p_cli_probe 0");

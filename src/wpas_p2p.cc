@@ -518,6 +518,8 @@ static void on_wpas_group_signal(GDBusProxy * proxy, gchar * sender_name, gchar 
 }
 
 void WPASupplicant::attach_signals() {
+	logger->debug("- attach signals ..");
+
 	auto proxy_main = get_proxy_by_id(WPAS_PROXY_MAIN);
 	g_signal_connect(proxy_main, "g-signal", G_CALLBACK(on_wpas_main_signal), this);
 
@@ -529,6 +531,8 @@ void WPASupplicant::attach_signals() {
 }
 
 void WPASupplicant::attach_GO_signals() {
+	logger->debug("- attach GO signals ..");
+
 	if (go_info.path_group.size() == 0) {
 		logger->warn("empty group path");
 		return;
@@ -539,26 +543,4 @@ void WPASupplicant::attach_GO_signals() {
 
 	auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
 	g_signal_connect(proxy_group, "g-signal", G_CALLBACK(on_wpas_group_signal), this);
-}
-
-void WPASupplicant::p2p_setup_routine() {
-
-	// setup config
-	p2p_set_IE();
-	p2p_set_config();
-
-	// p2p_find(); // find required by extended listen to make it discoverable
-
-	p2p_listen();
-}
-
-bool WPASupplicant::setup_p2p() {
-	logger->info("setup p2p ..");
-
-	hack_on_setup();
-
-	p2p_setup_routine();
-	attach_signals();
-
-	return true;
 }
