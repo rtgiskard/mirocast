@@ -187,11 +187,7 @@ bool WfdP2P::start() {
 
 	// scan to get a fresh device list
 	nm_scan_devices();
-
-	if (!conf_sync_from_scan()) {
-		logger->warn("failed to check and update p2p dev config");
-		return false;
-	}
+	conf_sync_from_scan();
 
 	// TODO: setup wifi p2p with NM or wpas
 	nm_setup_p2p();   // unable to setup p2p with nm only
@@ -360,6 +356,10 @@ void WfdP2P::nm_set_wifi_managed(SView ifname, bool state) {
 	// with nmcli
 	// m_gsub_call(fmt::format("nmcli device set {} managed false", ifname), true);
 
+	// with deprecated API since version 1.22
+	// nm_device_set_managed(dev, false);
+	// nm_device_set_managed(dev, true);
+
 	// with dbus call
 	for (auto dev : dev_wifi) {
 		auto name = nm_device_get_iface((NMDevice *)dev);
@@ -376,36 +376,13 @@ void WfdP2P::nm_set_wifi_managed(SView ifname, bool state) {
 	m_gloop_wait(1000);
 }
 
-void WfdP2P::nm_reset_wifi() {
-	logger->info("reset wifi ..");
-
-	// NOTE: this does not necessary reset the GO device
-
-	// in case wifi not present
-	auto ifname = nm_get_wifi_ifname();
-	if (ifname.size() == 0)
-		return;
-
-	// set wifi managed on reset
-	if (!is_nm_wifi_managed(ifname)) {
-		logger->debug("set managed: {} ..", ifname);
-		nm_set_wifi_managed(ifname, true);
-	}
-
-	// deprecated since version 1.22
-	// nm_device_set_managed(dev, false);
-	// nm_device_set_managed(dev, true);
-
-	// set with nm_cli, delay 1s between the switch
-	// m_gsub_call(fmt::format("nmcli device set {} managed false", name), true);
-	// m_gloop_wait(1000);
-	// m_gsub_call(fmt::format("nmcli device set {} managed true", name), true);
-
-	// maybe just restart wpa_supplicant service, may require privilege
-	// m_gsub_call("systemctl restart wpa_supplicant.service", false);
-}
-
 bool WfdP2P::conf_sync_from_scan() {
+	// NOTE: currently the wifi p2p mode works with nm unmanaged,
+	// the scanned info is invalid once the wifi device unmanaged
+	return true;
+
+	// TODO: what if scan multiple times
+
 	auto conf = &settings->p2p;
 
 	// fill conf from wifi device info
@@ -423,13 +400,12 @@ bool WfdP2P::conf_sync_from_scan() {
 		devices.push_back((NMDevice *)dev_p2p.front());
 
 	// TODO: consider using ipv6 link address: fe80::
-	/*
+
 	if (devices.size() > 0) {
-	    auto addrs = get_device_addrs_ip4(devices.front());
-	    if (addrs.size() > 0)
-	        ip_addrs.push_back(addrs.front());
+		auto addrs = get_device_addrs_ip4(devices.front());
+		if (addrs.size() > 0)
+			ip_addrs.push_back(addrs.front());
 	}
-	*/
 
 	// TODO: only use the first active wifi connection
 	if (bssids.size() > 0)
