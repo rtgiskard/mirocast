@@ -1,5 +1,7 @@
 #include "wfd_rtsp.h"
 
+inline constexpr SView WFD_TAG = "org.wfa.wfd1.0";
+
 static bool send_message_then_unset(GstRTSPMessage * message, WfdRTSP * rtsp) {
 	auto res = rtsp->send_message(message);
 	gst_rtsp_message_unset(message);
@@ -8,11 +10,64 @@ static bool send_message_then_unset(GstRTSPMessage * message, WfdRTSP * rtsp) {
 
 // TODO: verify message during negotiation
 
+bool WfdRTSP::msg_verify_M1_req(GstRTSPMessage * message) {
+	if (message->type == GST_RTSP_MESSAGE_REQUEST &&
+	    message->type_data.request.method == GST_RTSP_OPTIONS) {
+
+		char * value = nullptr;
+		gst_rtsp_message_get_header(message, GST_RTSP_HDR_REQUIRE, &value, 0);
+		if (WFD_TAG == value)
+			return true;
+	}
+
+	return false;
+}
+
+bool WfdRTSP::msg_verify_M2_resp(GstRTSPMessage * message) {
+	if (message->type == GST_RTSP_MESSAGE_RESPONSE &&
+	    message->type_data.response.code == GST_RTSP_STS_OK) {
+
+		char * value = nullptr;
+		gst_rtsp_message_get_header(message, GST_RTSP_HDR_PUBLIC, &value, 0);
+		if (WFD_TAG == value)
+			return true;
+	}
+
+	return false;
+}
+
+bool WfdRTSP::msg_verify_M3_req(GstRTSPMessage * message) {
+	if (message->type == GST_RTSP_MESSAGE_REQUEST &&
+	    message->type_data.request.method == GST_RTSP_GET_PARAMETER) {
+
+		if (std::string(message->type_data.request.uri).starts_with("rtsp://"))
+			return true;
+	}
+
+	return false;
+}
+
+bool WfdRTSP::msg_verify_M4_req(GstRTSPMessage * message) {
+	if (message->type == GST_RTSP_MESSAGE_REQUEST &&
+	    message->type_data.request.method == GST_RTSP_SET_PARAMETER) {
+
+		if (std::string(message->type_data.request.uri).starts_with("rtsp://"))
+			return true;
+
+		// TODO: get caps list from M4 request
+	}
+
+	return false;
+}
+
 bool WfdRTSP::msg_response_M1_options(GstRTSPMessage * message) {
+	// response M1
 	GstRTSPMessage msg = {}; // required to initialize to 0
 	gst_rtsp_message_init_response(&msg, GST_RTSP_STS_OK,
 	                               gst_rtsp_status_as_text(GST_RTSP_STS_OK), message);
 
+	// TODO: android(lineageos 13) break with this as multiple HDR_PUBLIC,
+	// even though it do response M2 with multiple HDR_PUBLIC
 	auto hdr_public = "org.wfa.wfd1.0, GET_PARAMETER, SET_PARAMETER";
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, hdr_public);
 
@@ -23,7 +78,7 @@ bool WfdRTSP::msg_request_M2_query_support(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
 	gst_rtsp_message_init_request(&msg, GST_RTSP_OPTIONS, "*");
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_REQUIRE, "org.wfa.wfd1.0");
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_REQUIRE, WFD_TAG.data());
 
 	return send_message_then_unset(&msg, this);
 }
@@ -102,13 +157,19 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 	logger->debug("vcodec: {}", vcodec_desc);
 	logger->debug("acodec: {}", acodec_desc);
 
+	// TODO:M3 response respective
+	// allow random rtp_port for multiple source
+	// uibc not supported at the time
+
 	std::string body_str = fmt::format(
 		"wfd_video_formats: {}\r\n"
 		"wfd_audio_codecs: {}\r\n"
-		"wfd_presentation_URL: {} none\r\n"
+		"wfd_presentation_url: {} none\r\n"
 		"wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n"
-		"idr-request-capability: 0\r\n"
-		"wfd_uibc_setting: enable\r\n",
+		"wfd-content-protection: none\r\n"
+		"wfd-standby-resume-capability: none\r\n"
+		"wfd-display-edid: none\r\n"
+		"wfd_uibc_setting: disable\r\n",
 		vcodec_desc, acodec_desc, msg_info.presentation_url, settings->rtp_port, 0);
 
 	wfd_video_codec_unref(vcodec);

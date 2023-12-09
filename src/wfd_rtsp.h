@@ -63,6 +63,12 @@ class WfdRTSP {
 	bool          handle_message(GstRTSPMessage * message);
 	bool          handle_message_on_streaming(GstRTSPMessage * message);
 
+	// msg verification
+	bool msg_verify_M1_req(GstRTSPMessage * message);
+	bool msg_verify_M2_resp(GstRTSPMessage * message);
+	bool msg_verify_M3_req(GstRTSPMessage * message);
+	bool msg_verify_M4_req(GstRTSPMessage * message);
+
 	// msg processor
 	bool msg_response_M1_options(GstRTSPMessage * message);
 	bool msg_request_M2_query_support(GstRTSPMessage * message);

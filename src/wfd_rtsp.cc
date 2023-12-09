@@ -223,13 +223,21 @@ bool WfdRTSP::handle_message_on_streaming(GstRTSPMessage * message) {
 
 bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 
-	// TODO: what if the status code is not OK
+	auto msg_fail = [this](SView s) {
+		logger->error(s);
+		disconnect();
+		return false;
+	};
+
 	switch (stage) {
 	case RS_NULL:
 		logger->warn("stage: {}, missing connection setup", (int)stage);
 		break;
 
 	case RS_M0_CONNECTED:
+		if (!msg_verify_M1_req(message))
+			return msg_fail("get invalid M1 request");
+
 		stage = RS_M1_REQ_RECEIVED;
 		logger->debug("stage: {}, response M1 RTSP OPTIONS", (int)stage);
 		msg_response_M1_options(message);
@@ -241,20 +249,27 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		break;
 
 	case RS_M2_REQ_SENT:
+		if (!msg_verify_M2_resp(message))
+			return msg_fail("get invalid M2 response");
+
 		logger->debug("stage: {}, M2 response received", (int)stage);
 		stage = RS_M2_RESP_RECEIVED;
 		break;
 
 	case RS_M2_RESP_RECEIVED:
+		if (!msg_verify_M3_req(message))
+			return msg_fail("get invalid M3 request");
+
 		logger->debug("stage: {}, M3 request received, response M3", (int)stage);
 		msg_response_M3_params(message);
 		stage = RS_M3_RESP_SENT;
 		break;
 
 	case RS_M3_RESP_SENT:
-		logger->debug("stage: {}, M4 request received, response M4", (int)stage);
+		if (!msg_verify_M4_req(message))
+			return msg_fail("get invalid M4 request");
 
-		// TODO: get caps list from M4 request
+		logger->debug("stage: {}, M4 request received, response M4", (int)stage);
 
 		msg_response_ok(message);
 		stage = RS_M4_RESP_SENT;
