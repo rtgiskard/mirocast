@@ -55,6 +55,10 @@ Config get_config_with_args(int argc, char ** argv) {
 		.flag()
 		.help("set config without further operation for wifi p2p");
 
+	// TODO: to be removed once argparse is ready
+	parser.add_argument("--mice-off").flag();
+	parser.add_argument("--p2p-off").flag();
+
 	parser.add_argument("--rtp-port")
 		.default_value(7236)
 		.scan<'d', int>()
@@ -117,6 +121,12 @@ Config get_config_with_args(int argc, char ** argv) {
 		config.service.p2p.enable_hack = parser.get<bool>("--enable-hack");
 	if (parser.is_used("--config-only"))
 		config.service.p2p.config_only = parser.get<bool>("--config-only");
+
+	// TODO: to be removed once argparse is ready
+	if (parser.is_used("--mice-off"))
+		config.service.no_mice = parser.get<bool>("--mice-off");
+	if (parser.is_used("--p2p-off"))
+		config.service.no_p2p = parser.get<bool>("--p2p-off");
 
 	if (parser.is_used("--rtp-port"))
 		config.service.rtp_port = parser.get<int>("--rtp-port");
