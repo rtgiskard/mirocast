@@ -6,11 +6,9 @@
 
 int main(int argc, char ** argv) {
 
-	auto parser = parse_args(argc, argv);
-	auto config = get_config_with_args(parser);
-
-	auto status = init_log(config.log);
-	if (!status)
+	// parse args, setup config and log
+	auto config = get_config_with_args(argc, argv);
+	if (!init_log(config.log))
 		return 1;
 
 	spdlog::info("== ver: {}, pid: {}", PRJ_VERSION, getpid());

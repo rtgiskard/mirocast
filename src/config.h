@@ -82,14 +82,12 @@ struct Config {
 	LogSettings     log;
 	ServiceSettings service;
 
-	std::string try_get_config_path(SView path = "");
+	std::string get_path_with_fallback(SView path = "");
 	std::string get_fallback_log_dir();
 
 	bool load(SView path);
 	void dump(SView path = "");
 	bool verify();
 };
-
-Config get_config_with_args(argparse::ArgumentParser & parser);
 
 #endif

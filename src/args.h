@@ -3,6 +3,8 @@
 
 #include <argparse/argparse.hpp>
 
-argparse::ArgumentParser parse_args(int argc, char ** argv);
+#include "config.h"
+
+Config get_config_with_args(int argc, char ** argv);
 
 #endif

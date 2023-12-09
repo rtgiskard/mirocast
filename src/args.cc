@@ -1,6 +1,6 @@
-#include <argparse/argparse.hpp>
 #include <fmt/ranges.h>
 
+#include "args.h"
 #include "const.h"
 
 #define CHOICE_LOG_LEVELS \
@@ -17,24 +17,25 @@ T verify_choice(const T & value, const std::vector<T> & choices = {},
 	return value;
 }
 
-argparse::ArgumentParser parse_args(int argc, char ** argv) {
+Config get_config_with_args(int argc, char ** argv) {
+
 	argparse::ArgumentParser parser(PRJ_NAME.data(), PRJ_VERSION.data());
 
-	// NOTE: attention with the .default_value(""s): get<std::string>()
-	using namespace std::string_literals;
-
 	parser.add_argument("-c", "--config")
-		.default_value("data/config.toml"s)
+		.default_value("data/config.toml")
+		.nargs(1)
 		.metavar("CONFIGFILE")
 		.help("load config file");
 
 	parser.add_argument("--log-dir")
-		.default_value("./logs"s)
+		.default_value("./logs")
+		.nargs(1)
 		.metavar("DIR")
 		.help("directory to hold all logs");
 
 	parser.add_argument("--log-level")
-		.default_value("info"s)
+		.default_value("info")
+		.nargs(1)
 		.metavar("LEVEL")
 		.help(fmt::format("log level for stdout: {}", std::vector(CHOICE_LOG_LEVELS)))
 		.action([](const std::string & value) {
@@ -42,39 +43,29 @@ argparse::ArgumentParser parse_args(int argc, char ** argv) {
 		});
 
 	parser.add_argument("-o", "--output")
-		.default_value("-"s)
+		.default_value("-")
+		.nargs(1)
 		.metavar("OUTPUT")
 		.help("dump config to the output, write stdout if '-'");
 
-	parser.add_argument("--p2p-on")
-		.implicit_value(true)
-		.default_value(false)
-		.help("enable wireless p2p operation");
-
-	parser.add_argument("--p2p-off")
-		.implicit_value(true)
-		.default_value(false)
-		.help("disable wireless p2p completely");
-
-	parser.add_argument("--mice-on")
-		.implicit_value(true)
-		.default_value(false)
-		.help("enable MICE support");
-
-	parser.add_argument("--mice-off")
-		.implicit_value(true)
-		.default_value(false)
-		.help("disable MICE support");
+	parser.add_argument("--mice").flag().help("enable MICE support");
+	parser.add_argument("--p2p").flag().help("enable wifi p2p support");
+	parser.add_argument("--enable-hack").flag().help("enable hack for wifi p2p");
+	parser.add_argument("--config-only")
+		.flag()
+		.help("set config without further operation for wifi p2p");
 
 	parser.add_argument("--rtp-port")
 		.default_value(7236)
 		.scan<'d', int>()
+		.nargs(1)
 		.metavar("RTP_PORT")
 		.help("udp port to receive the media stream");
 
 	parser.add_argument("--mice-port")
 		.default_value(7250)
 		.scan<'d', int>()
+		.nargs(1)
 		.metavar("MICE_PORT")
 		.help("tcp port to listen for mice control message");
 
@@ -92,10 +83,46 @@ argparse::ArgumentParser parse_args(int argc, char ** argv) {
 		std::exit(1);
 	}
 
-	return parser;
-}
+	Config config;
 
-// 笔记
-// 1. 参数类型由 parser.get<T>("--arg") 显式指明
-// 2. 没有 default_value 属性时，get() 会导致异常退出
-// 3. get<T>(..) 与 nargs 不匹配时，仍以 T 为准
+	// op is verified on arg parse
+	config.op = std::unordered_map<SView, Operation>{
+		{"dump", OP_DUMP_CONFIG},
+		{"run",  OP_RUN        },
+		{"test", OP_TEST       },
+	}[parser.get<std::string>("op")];
+
+	// try get config path given by args
+	auto cfg_path = parser.get<std::string>("-c");
+	cfg_path      = config.get_path_with_fallback(cfg_path);
+
+	// load config
+	config.load(cfg_path);
+	config.path_dump = parser.get<std::string>("-o");
+
+	// override config with args
+	if (parser.is_used("--log-dir"))
+		config.log.dir = parser.get<std::string>("--log-dir");
+	else if (config.log.dir == "")
+		config.log.dir = config.get_fallback_log_dir();
+
+	if (parser.is_used("--log-level"))
+		config.log.level_term = parser.get<std::string>("--log-level");
+
+	if (parser.is_used("--mice"))
+		config.service.no_mice = !parser.get<bool>("--mice");
+	if (parser.is_used("--p2p"))
+		config.service.no_p2p = !parser.get<bool>("--p2p");
+	if (parser.is_used("--enable-hack"))
+		config.service.p2p.enable_hack = parser.get<bool>("--enable-hack");
+	if (parser.is_used("--config-only"))
+		config.service.p2p.config_only = parser.get<bool>("--config-only");
+
+	if (parser.is_used("--rtp-port"))
+		config.service.rtp_port = parser.get<int>("--rtp-port");
+
+	if (parser.is_used("--mice-port"))
+		config.service.mice_port = parser.get<int>("--mice-port");
+
+	return config;
+}

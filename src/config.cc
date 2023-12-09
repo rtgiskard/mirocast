@@ -13,19 +13,20 @@
 #include "const.h"
 #include "config.h"
 
-std::string Config::try_get_config_path(SView path) {
-	std::vector<std::string> dirs;
+std::string Config::get_path_with_fallback(SView path) {
+	std::vector<std::string> paths;
+	paths.push_back(path.data());
 
-	dirs.push_back(std::string(path));
-	dirs.push_back("config.toml");
-	dirs.push_back("data/config.toml");
-	dirs.push_back(std::string(g_get_user_config_dir()) + "/mirocast/config.toml");
-	dirs.push_back("/etc/mirocast/config.toml");
+	// add fallback
+	std::string basename = "config.toml";
+	paths.push_back("./" + basename);
+	paths.push_back("./data/" + basename);
+	paths.push_back(fmt::format("{}/{}/{}", g_get_user_config_dir(), PRJ_NAME, basename));
+	paths.push_back(fmt::format("/etc/{}/{}", PRJ_NAME, basename));
 
-	for (auto path : dirs) {
+	for (auto path : paths)
 		if (std::filesystem::is_regular_file(path))
 			return path;
-	}
 
 	return "";
 }
@@ -33,9 +34,9 @@ std::string Config::try_get_config_path(SView path) {
 std::string Config::get_fallback_log_dir() {
 	std::string home_dir = g_get_home_dir();
 	if (home_dir != "/root")
-		return home_dir + "/.local/state/log";
+		return fmt::format("{}/.local/state/log", home_dir);
 	else
-		return "/var/log/mirocast/";
+		return fmt::format("/var/log/{}", PRJ_NAME);
 }
 
 bool Config::load(SView path) {
@@ -269,78 +270,3 @@ bool Config::verify() {
 
 	return true;
 }
-
-Config get_config_with_args(argparse::ArgumentParser & parser) {
-	Config config;
-
-	// op is verified on arg parse
-	config.op = std::unordered_map<SView, Operation>{
-		{"dump", OP_DUMP_CONFIG},
-		{"run",  OP_RUN        },
-		{"test", OP_TEST       },
-	}[parser.get<std::string>("op")];
-
-	// try get config path given by args
-	auto cfg_path = parser.get<std::string>("--config");
-	cfg_path      = config.try_get_config_path(cfg_path);
-
-	// load config
-	config.load(cfg_path);
-	config.path_dump = parser.get<std::string>("-o");
-
-	// override config with args
-	if (parser.is_used("--log-dir"))
-		config.log.dir = parser.get<std::string>("--log-dir");
-	else if (config.log.dir == "")
-		config.log.dir = config.get_fallback_log_dir();
-
-	if (parser.is_used("--log-level"))
-		config.log.level_term = parser.get<std::string>("--log-level");
-
-	if (parser.is_used("--p2p-on"))
-		config.service.no_p2p = !parser.get<bool>("--p2p-on");
-	if (parser.is_used("--p2p-off"))
-		config.service.no_p2p = parser.get<bool>("--p2p-off");
-
-	if (parser.is_used("--mice-on"))
-		config.service.no_mice = !parser.get<bool>("--mice-on");
-	if (parser.is_used("--mice-off"))
-		config.service.no_mice = parser.get<bool>("--mice-off");
-
-	if (parser.is_used("--rtp-port"))
-		config.service.rtp_port = parser.get<int>("--rtp-port");
-
-	if (parser.is_used("--mice-port"))
-		config.service.mice_port = parser.get<int>("--mice-port");
-
-	return config;
-}
-
-//	== 配置文件与命令行参数的处理逻辑
-//
-//	- 目标优先级：
-// 	命令行参数 > 配置文件 > 硬编码
-//
-//	- 实际处理逻辑：
-//	1. 读取配置文件: as_T() 检查配置信息是否存在（部分参数不检查，提供默认值）
-//		. 存在则赋值（覆盖硬编码的值）
-//		. 不存在则跳过（使用硬编码的初始值）
-//
-//	2. 参数解析：is_used() 检查参数是否声明（部分仅从命令行获取的选项除外）
-// 		. 有声明则使用命令行参数覆盖
-// 		. 无声明则跳过（命令行默认值被忽略）
-//
-//	- 理想处理逻辑：
-// 	1. 命令行参数有声明：使用声明值
-//
-// 	2. 命令行参数未声明（有默认值）
-// 		. 配置文件中存在：使用配置文件的值
-//		. 配置文件中不存在：使用参数默认值
-//
-// 	3. 命令行参数未声明（无默认值）
-// 		. 配置文件中存在：使用配置文件的值
-//		. 配置文件中不存在：使用硬编码的值
-//
-//	- 说明：为简化处理，避免多次检查：
-//	1. 默认值在初始化或读配置文件时通过硬编码给出
-//	2. 命令行参数的默认值与硬编码的默认值保持一致，只作提示
