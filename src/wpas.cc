@@ -817,7 +817,9 @@ bool WPASupplicant::p2p_disconnect() {
 	return wpas_dbus_call("Disconnect", nullptr, WPAS_PROXY_P2P);
 }
 
-bool WPASupplicant::p2p_flush() { return wpas_dbus_call("Flush", nullptr, WPAS_PROXY_P2P); }
+bool WPASupplicant::p2p_flush() {
+	return wpas_dbus_call("Flush", nullptr, WPAS_PROXY_P2P);
+}
 
 bool WPASupplicant::notify_pin(SView pin, SView peer) {
 	auto summary = "Mirocast PIN:";
@@ -889,7 +891,9 @@ bool WPASupplicant::notify_connected(SView peer) {
 	return true;
 }
 
-bool WPASupplicant::notify_closed(SView peer) { return true; }
+bool WPASupplicant::notify_closed(SView peer) {
+	return true;
+}
 
 bool WPASupplicant::run_dhcp_on_interface(SView ifname) {
 	logger->info("run dhcp server on: {}", ifname);

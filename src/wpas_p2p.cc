@@ -464,22 +464,21 @@ static void on_wpas_p2p_signal(GDBusProxy * proxy, gchar * sender_name, gchar * 
 	g_autofree gchar * parameters_str = g_variant_print(parameters, true);
 	logger->trace("** [p2p] {}: {}", signal_name, parameters_str);
 
-	// the handler map
 	std::unordered_map<SView, std::function<void(GVariant *, WPASupplicant *)>> map = {
-		{"DeviceFound",						 on_device_found        },
-		{"DeviceLost",						  on_device_lost         },
-		{"GroupStarted",                        on_group_started       },
-		{"GroupFinished",                       on_group_finished      },
-		{"InvitationReceived",                  on_invitation          },
-		{"GONegotiationRequest",                on_go_neg_request      },
-		{"GONegotiationSuccess",                on_go_neg_success      },
-		{"GONegotiationFailure",                on_go_neg_failure      },
-		{"GroupFormationFailure",               on_go_formation_failure},
-		{"WpsFailed",						   on_wps_failed          },
-		{"FindStopped",						 on_find_stopped        },
+		{"DeviceFound",                  on_device_found        },
+		{"DeviceLost",                   on_device_lost         },
+		{"GroupStarted",                 on_group_started       },
+		{"GroupFinished",                on_group_finished      },
+		{"InvitationReceived",           on_invitation          },
+		{"GONegotiationRequest",         on_go_neg_request      },
+		{"GONegotiationSuccess",         on_go_neg_success      },
+		{"GONegotiationFailure",         on_go_neg_failure      },
+		{"GroupFormationFailure",        on_go_formation_failure},
+		{"WpsFailed",                    on_wps_failed          },
+		{"FindStopped",                  on_find_stopped        },
 
-		{"ProvisionDiscoveryPBCRequest",        on_provision_req_pbc   },
-		{"ProvisionDiscoveryRequestDisplayPin", on_provision_req_pin   },
+		{"ProvisionDiscoveryPBCRequest", on_provision_req_pbc   }, // clang-format off
+		{"ProvisionDiscoveryRequestDisplayPin", on_provision_req_pin   },  // clang-format on
 	};
 
 	if (map.find(signal_name) != map.end())

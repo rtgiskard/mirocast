@@ -6,7 +6,9 @@ DbusUtils::DbusUtils() {
 	logger = spdlog::default_logger()->clone("dbus");
 }
 
-DbusUtils::~DbusUtils() { detach(); }
+DbusUtils::~DbusUtils() {
+	detach();
+}
 
 bool DbusUtils::init() {
 	logger->debug("init ..");

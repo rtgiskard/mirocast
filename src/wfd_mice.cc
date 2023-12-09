@@ -105,7 +105,9 @@ WfdMICE::WfdMICE(ServiceSettings * settings) : settings(settings) {
 	logger = spdlog::default_logger()->clone("mice");
 }
 
-WfdMICE::~WfdMICE() { detach(); }
+WfdMICE::~WfdMICE() {
+	detach();
+}
 
 void WfdMICE::release_watch() {
 	if (!watch_data)

@@ -6,9 +6,13 @@
 
 WfdPeerManager::WfdPeerManager() {}
 
-WfdPeerManager::~WfdPeerManager() { reset(); }
+WfdPeerManager::~WfdPeerManager() {
+	reset();
+}
 
-void WfdPeerManager::reset() { pool.clear(); }
+void WfdPeerManager::reset() {
+	pool.clear();
+}
 
 void WfdPeerManager::add(WfdPeer & peer) {
 	auto key  = key_from_mac(peer.addr);
@@ -44,7 +48,9 @@ size_t WfdPeerManager::key_from_mac(const MAC & addr) {
 	return v;
 }
 
-void WfdPeerManager::clear_mac(MAC & addr) { memset(addr.begin(), 0, sizeof(MAC)); }
+void WfdPeerManager::clear_mac(MAC & addr) {
+	memset(addr.begin(), 0, sizeof(MAC));
+}
 
 bool WfdPeerManager::is_mac_null(MAC & addr) {
 	for (const auto byte : addr) {

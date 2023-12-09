@@ -8,7 +8,9 @@ Renderer::Renderer(WfdRTSP * rtsp) : rtsp(rtsp) {
 	logger = spdlog::default_logger()->clone("renderer");
 }
 
-Renderer::~Renderer() { stop(); }
+Renderer::~Renderer() {
+	stop();
+}
 
 bool Renderer::run_pipeline(SView pipeline) {
 	if (gst_elem) {
