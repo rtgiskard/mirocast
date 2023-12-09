@@ -54,9 +54,9 @@ deps = [
   dependency('tomlplusplus',
     default_options: [
       'default_library=static']),
-  dependency('argparse'),
+  dependency('argparse', version: '>=3.0'),
   dependency('uuid'),
-  dependency('gio-2.0', version: '>= 2.50'),
+  dependency('gio-2.0', version: '>=2.50'),
   dependency('libnm', version: '>=1.16.0'),
   dependency('avahi-client'),
   dependency('avahi-glib'),
