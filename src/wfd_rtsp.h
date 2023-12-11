@@ -68,6 +68,8 @@ class WfdRTSP {
 	bool msg_verify_M2_resp(GstRTSPMessage * message);
 	bool msg_verify_M3_req(GstRTSPMessage * message);
 	bool msg_verify_M4_req(GstRTSPMessage * message);
+	bool msg_verify_M5_req(GstRTSPMessage * message);
+	bool msg_verify_M6_resp(GstRTSPMessage * message);
 
 	// msg processor
 	bool msg_response_M1_options(GstRTSPMessage * message);
@@ -82,8 +84,9 @@ class WfdRTSP {
 	std::string msg_M3_gen_body_text();
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
 
-	void gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
-	                              WfdResolution *& resolution);
+	std::string get_line_suffix_in_body_from_message(GstRTSPMessage * message, SView prefix);
+	void        gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
+	                                     WfdResolution *& resolution);
 };
 
 #endif

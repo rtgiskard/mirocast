@@ -61,29 +61,6 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 	}
 }
 
-static std::string get_line_suffix_in_body_from_message(GstRTSPMessage * message,
-                                                        SView            prefix) {
-	guint    len;
-	guint8 * ptr = nullptr;
-	gst_rtsp_message_get_body(message, &ptr, &len);
-	if (!ptr)
-		return "";
-
-	std::istringstream stream((const char *)ptr);
-	std::string        line;
-
-	while (std::getline(stream, line)) {
-		if (line.starts_with(prefix)) {
-			// line end with '\r\n', getline remove the '\n' only
-			auto len = line.size() - prefix.size() - 1;
-			if (len > 0)
-				return line.substr(prefix.size(), len);
-		}
-	}
-
-	return "";
-}
-
 WfdRTSP::WfdRTSP(ServiceSettings * s) : settings(s) {
 	logger = spdlog::default_logger()->clone("rtsp");
 }
@@ -276,6 +253,9 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		break;
 
 	case RS_M4_RESP_SENT:
+		if (!msg_verify_M5_req(message))
+			return msg_fail("get invalid M5 request");
+
 		logger->debug("stage: {}, M5 request received, trigger setup", (int)stage);
 		msg_response_ok(message);
 
@@ -292,6 +272,9 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		break;
 
 	case RS_M6_SETUP_SENT:
+		if (!msg_verify_M6_resp(message))
+			return msg_fail("get invalid M6 response");
+
 		logger->debug("stage: {}, M6 response received, request play", (int)stage);
 		msg_info.session_id = msg_M6_get_session_id(message);
 		logger->trace("session id: {}", msg_info.session_id);
@@ -310,4 +293,61 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 	}
 
 	return true;
+}
+
+void WfdRTSP::gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
+                                       WfdResolution *& resolution) {
+	if (settings->rtsp.vcodec.length() > 0) {
+		vcodec = wfd_video_codec_new_from_desc(0x00, settings->rtsp.vcodec.data());
+		if (!vcodec)
+			logger->warn("invalid vcodec in settings, using default");
+	}
+
+	if (!vcodec) {
+		vcodec          = wfd_video_codec_new();
+		vcodec->profile = WFD_H264_PROFILE_HIGH;
+		vcodec->level   = 0x10;
+		vcodec->cea_sup = 0x00000301;
+	}
+
+	if (settings->rtsp.acodec.length() > 0) {
+		acodec = wfd_audio_codec_new_from_desc(settings->rtsp.acodec.data());
+		if (!vcodec)
+			logger->warn("invalid acodec in settings, using default");
+	}
+
+	if (!acodec) {
+		acodec        = wfd_audio_codec_new();
+		acodec->type  = WFD_AUDIO_AAC;
+		acodec->modes = G_GUINT64_CONSTANT(0x00000001);
+	}
+
+	resolution               = wfd_resolution_new();
+	resolution->width        = 1920;
+	resolution->height       = 1080;
+	resolution->refresh_rate = 60;
+	resolution->interlaced   = FALSE;
+}
+
+std::string WfdRTSP::get_line_suffix_in_body_from_message(GstRTSPMessage * message,
+                                                          SView            prefix) {
+	guint    len;
+	guint8 * ptr = nullptr;
+	gst_rtsp_message_get_body(message, &ptr, &len);
+	if (!ptr)
+		return "";
+
+	std::istringstream stream((const char *)ptr);
+	std::string        line;
+
+	while (std::getline(stream, line)) {
+		if (line.starts_with(prefix)) {
+			// line end with '\r\n', getline remove the '\n' only
+			auto len = line.size() - prefix.size() - 1;
+			if (len > 0)
+				return line.substr(prefix.size(), len);
+		}
+	}
+
+	return "";
 }

@@ -8,16 +8,13 @@ static bool send_message_then_unset(GstRTSPMessage * message, WfdRTSP * rtsp) {
 	return (res == GST_RTSP_OK);
 }
 
-// TODO: verify message during negotiation
-
 bool WfdRTSP::msg_verify_M1_req(GstRTSPMessage * message) {
 	if (message->type == GST_RTSP_MESSAGE_REQUEST &&
 	    message->type_data.request.method == GST_RTSP_OPTIONS) {
 
 		char * value = nullptr;
 		gst_rtsp_message_get_header(message, GST_RTSP_HDR_REQUIRE, &value, 0);
-		if (WFD_TAG == value)
-			return true;
+		return (value == WFD_TAG);
 	}
 
 	return false;
@@ -29,8 +26,7 @@ bool WfdRTSP::msg_verify_M2_resp(GstRTSPMessage * message) {
 
 		char * value = nullptr;
 		gst_rtsp_message_get_header(message, GST_RTSP_HDR_PUBLIC, &value, 0);
-		if (WFD_TAG == value)
-			return true;
+		return (value == WFD_TAG);
 	}
 
 	return false;
@@ -55,6 +51,32 @@ bool WfdRTSP::msg_verify_M4_req(GstRTSPMessage * message) {
 			return true;
 
 		// TODO: get caps list from M4 request
+	}
+
+	return false;
+}
+
+bool WfdRTSP::msg_verify_M5_req(GstRTSPMessage * message) {
+	if (message->type == GST_RTSP_MESSAGE_REQUEST &&
+	    message->type_data.request.method == GST_RTSP_SET_PARAMETER) {
+
+		if (std::string(message->type_data.request.uri).starts_with("rtsp://"))
+			return true;
+
+		auto v = get_line_suffix_in_body_from_message(message, "wfd_trigger_method: ");
+		return (v == "SETUP");
+	}
+
+	return false;
+}
+
+bool WfdRTSP::msg_verify_M6_resp(GstRTSPMessage * message) {
+	if (message->type == GST_RTSP_MESSAGE_RESPONSE &&
+	    message->type_data.response.code == GST_RTSP_STS_OK) {
+
+		char * value = nullptr;
+		gst_rtsp_message_get_header(message, GST_RTSP_HDR_SESSION, &value, 0);
+		return (value != nullptr);
 	}
 
 	return false;
@@ -181,38 +203,4 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 	wfd_resolution_free(resolution);
 
 	return body_str;
-}
-
-void WfdRTSP::gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
-                                       WfdResolution *& resolution) {
-	if (settings->rtsp.vcodec.length() > 0) {
-		vcodec = wfd_video_codec_new_from_desc(0x00, settings->rtsp.vcodec.data());
-		if (!vcodec)
-			logger->warn("invalid vcodec in settings, using default");
-	}
-
-	if (!vcodec) {
-		vcodec          = wfd_video_codec_new();
-		vcodec->profile = WFD_H264_PROFILE_HIGH;
-		vcodec->level   = 0x10;
-		vcodec->cea_sup = 0x00000301;
-	}
-
-	if (settings->rtsp.acodec.length() > 0) {
-		acodec = wfd_audio_codec_new_from_desc(settings->rtsp.acodec.data());
-		if (!vcodec)
-			logger->warn("invalid acodec in settings, using default");
-	}
-
-	if (!acodec) {
-		acodec        = wfd_audio_codec_new();
-		acodec->type  = WFD_AUDIO_AAC;
-		acodec->modes = G_GUINT64_CONSTANT(0x00000001);
-	}
-
-	resolution               = wfd_resolution_new();
-	resolution->width        = 1920;
-	resolution->height       = 1080;
-	resolution->refresh_rate = 60;
-	resolution->interlaced   = FALSE;
 }
