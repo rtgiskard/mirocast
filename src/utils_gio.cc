@@ -19,11 +19,10 @@ void m_gloop_wait(uint msec) {
 
 bool m_gsub_call(SView cmd, bool wait, GAsyncReadyCallback cb, gpointer data) {
 
-	GError * err = nullptr;
-
 	gchar ** argv = nullptr;
 	gint     argc = 0;
 
+	GError * err = nullptr;
 	g_shell_parse_argv(cmd.data(), &argc, &argv, &err);
 	if (err) {
 		spdlog::error("failed to parse args: {}", err->message);
@@ -37,15 +36,24 @@ bool m_gsub_call(SView cmd, bool wait, GAsyncReadyCallback cb, gpointer data) {
 		G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP | G_SUBPROCESS_FLAGS_INHERIT_FDS);
 
 	auto p = g_subprocess_newv(argv, flags, &err);
+	if (err) {
+		spdlog::error("failed to run subp: {}", err->message);
+		g_error_free(err);
+	}
 
 	if (argv)
 		g_strfreev(argv);
 
-	if (wait)
-		g_subprocess_wait(p, nullptr, nullptr);
+	if (!err) {
+		if (wait)
+			g_subprocess_wait(p, nullptr, nullptr);
 
-	if (cb)
-		g_subprocess_wait_async(p, nullptr, cb, data);
+		if (cb)
+			g_subprocess_wait_async(p, nullptr, cb, data);
+	}
 
-	return true;
+	// this will not kill the process if it is not finished
+	g_object_unref(p);
+
+	return (err == nullptr);
 }
