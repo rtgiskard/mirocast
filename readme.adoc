@@ -11,8 +11,14 @@ mirocast 是一个现代化的 linux 环境 Miracast 接收端实现
 	# 安装
 	sudo meson install -C build --skip-subprojects
 
-	# 运行
+	# 作为系统服务运行(先行配置 `config.toml`)
 	systemctl start mirocast.service
+
+	# 命令行: mice 模式
+	mirocast run --mice
+
+	# 命令行: p2p 模式
+	mirocast run --p2p
 
 == 备注
 
