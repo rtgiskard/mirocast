@@ -16,8 +16,8 @@
 - [ ] Miracast R2 (MICE) 支持
 	* [x] 兼容：Linux (>gnome-network-display-v0.90.5, 当前仅较新git提交支持 MICE)
 	* [ ] 兼容：>=Windows10, >=Android 4.2
-- [ ] Miracsat R1 (P2P) 支持，兼容：>= Windows10, >= Android 4.2
-- [ ] Miracsat R1 (P2P TDLS) 支持，兼容：>= Windows10, >= Android 4.2
+- [x] Miracsat R1 (P2P) 支持，兼容：>= Windows10, >= Android 4.2
+- [x] Miracsat R1 (P2P TDLS) 支持，兼容：>= Windows10, >= Android 4.2
 - [ ] UIBC 用户输入回传通道，用于接收端直接控制直接操作
 - [ ] HDCP 2.x, RTP 传输层数据加密(暂不考虑实现)
 - [ ] 音视频流延迟优化
@@ -143,17 +143,16 @@ image::./images/10_mice.jpg[align="center", width=70%]
 == 主要问题
 
 - P2P 模块的逻辑和操作
-. 使用 windows 测试时，在发送端点击连接(P2P协商初期)，多数时候接收端无线网卡
+. 目前 p2p 操作与 NM 不兼容，P2P 模式需独占无线网卡
+.. 使用 windows 测试时，在发送端点击连接(P2P协商初期)，多数时候接收端无线网卡
 	即被重置，networkmanager 管理的无线网络断开并重连 (这是较大的问题点)
-. P2P 协商完全基于无线载波，不便与被直接捕获调试 (WIFI-Direct 规范定义的协商过程)
-. GO 协商成功后，Group 设备由 wpas 内部创建^<<wpas_p2p_nego>>^，多数时候 Group
-	设备创建后并未被分配无线广播频段，可能是对 WPAS 的操作流程有所缺失，也可能是
-	无线驱动支持问题
+.. GO 协商成功后，Group 设备由 wpas 内部创建^<<wpas_p2p_nego>>^，多数时候 Group
+	设备创建后并未被分配无线广播频段，大部分属于 NM 干扰，也可能是无线驱动支持问题
+. P2P 协商过程调试可查看 wpa_supplicant 日志
 . WFD IE, P2P IE, VendorExtension 设置，使用 WPAS 的接口，对相关信息按规范定义进行
 	序列化，并通过 WPAS 的 dbus 接口进行设置 (虽有实现，但不完全确定是否正确)
-. P2P 协商中 WPS 的作用，如何将 PIN 及 GO 协商结果用于 WPS 配置，达到 source 自动
-	加入 sink 的 GO 的目的
-. 相关规范还提到一个 WSC 配置协议，可能与前面这些有关，还没仔细研究
+. P2P 协商中 WPS 的作用，如何将 PIN 及 GO 协商结果用于 WPS 配置 (WSC 规范)，达到 source
+	自动加入 sink 的 GO 的目的: 目前似乎无需手动配置
 . wpas 的对 P2P 协商进行了封装，具体协商过程的执行由内部的状态机完成，dbus 接口提供
 	了部分信号和方法进行辅助操作，完整的逻辑和与协商过程的对应关系还不明确
 
