@@ -356,27 +356,32 @@ bool WfdP2P::is_nm_wifi_managed(SView ifname) {
 }
 
 void WfdP2P::nm_set_wifi_managed(SView ifname, bool state) {
+
+	// TODO: NM may require root for the managed state switch
+
 	// with nmcli
-	// m_gsub_call(fmt::format("nmcli device set {} managed false", ifname), true);
+	m_gsub_call(fmt::format("sudo nmcli device set {} managed {}", ifname, state), true);
 
 	// with deprecated API since version 1.22
 	// nm_device_set_managed(dev, false);
 	// nm_device_set_managed(dev, true);
 
 	// with dbus call
+	/*
 	for (auto dev : dev_wifi) {
-		auto name = nm_device_get_iface((NMDevice *)dev);
-		if (name == ifname) {
-			nm_client_dbus_set_property(nm_cli, nm_object_get_path((NMObject *)dev),
-			                            NM_DBUS_INTERFACE_DEVICE, "Managed",
-			                            g_variant_new_boolean(state), TIMEOUT_DBUS_NM_MS,
-			                            nullptr, nullptr, nullptr);
-			break;
-		}
+	    auto name = nm_device_get_iface((NMDevice *)dev);
+	    if (name == ifname) {
+	        nm_client_dbus_set_property(nm_cli, nm_object_get_path((NMObject *)dev),
+	                                    NM_DBUS_INTERFACE_DEVICE, "Managed",
+	                                    g_variant_new_boolean(state), TIMEOUT_DBUS_NM_MS,
+	                                    nullptr, nullptr, nullptr);
+	        break;
+	    }
 	}
+	*/
 
-	// TODO: wait 1s after set unmanaged
-	m_gloop_wait(1000);
+	// TODO: wait after set managed state
+	m_gloop_wait(500);
 }
 
 bool WfdP2P::conf_sync_from_scan() {
