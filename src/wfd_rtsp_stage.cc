@@ -161,20 +161,14 @@ std::string WfdRTSP::msg_M6_get_session_id(GstRTSPMessage * message) {
 	gst_rtsp_message_get_header(message, GST_RTSP_HDR_SESSION, &hdr, 0);
 
 	auto session_id = std::string(hdr);
-	auto size       = session_id.find(";timeout");
-	return size < 0 ? session_id : session_id.substr(0, size);
+	auto pos        = session_id.find(";timeout");
+	return pos < 0 ? session_id : session_id.substr(0, pos);
 }
 
 std::string WfdRTSP::msg_M3_gen_body_text() {
 
-	WfdAudioCodec * acodec     = nullptr;
-	WfdVideoCodec * vcodec     = nullptr;
-	WfdResolution * resolution = nullptr;
-	gen_codecs_from_settings(acodec, vcodec, resolution);
-
-	g_autofree gchar * vcodec_desc =
-		wfd_video_codec_get_descriptor_for_resolution(vcodec, resolution);
-	g_autofree gchar * acodec_desc = wfd_audio_get_descriptor(acodec);
+	std::string vcodec_desc, acodec_desc;
+	gen_codecs_from_settings(vcodec_desc, acodec_desc);
 
 	logger->debug("vcodec: {}", vcodec_desc);
 	logger->debug("acodec: {}", acodec_desc);
@@ -197,10 +191,6 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 		"wfd_uibc_capability: none\r\n"
 		"wfd_uibc_setting: disable\r\n",
 		vcodec_desc, acodec_desc, msg_info.presentation_url, settings->rtp_port, 0);
-
-	wfd_video_codec_unref(vcodec);
-	wfd_audio_codec_unref(acodec);
-	wfd_resolution_free(resolution);
 
 	return body_str;
 }

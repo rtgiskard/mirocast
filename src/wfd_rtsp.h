@@ -6,9 +6,6 @@
 #include <gst/gst.h>
 #include <gst/rtsp/gstrtsp.h>
 
-#include "wfd_nd/wfd-video-codec.h"
-#include "wfd_nd/wfd-audio-codec.h"
-
 #include "types.h"
 #include "config.h"
 #include "log.h"
@@ -85,8 +82,7 @@ class WfdRTSP {
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
 
 	std::string get_line_suffix_in_body_from_message(GstRTSPMessage * message, SView prefix);
-	void        gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
-	                                     WfdResolution *& resolution);
+	void        gen_codecs_from_settings(std::string & vc_desc, std::string & ac_desc);
 };
 
 #endif

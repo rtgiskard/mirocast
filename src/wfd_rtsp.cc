@@ -1,3 +1,6 @@
+#include "wfd_nd/wfd-video-codec.h"
+#include "wfd_nd/wfd-audio-codec.h"
+
 #include "wfd_rtsp.h"
 
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
@@ -295,8 +298,10 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 	return true;
 }
 
-void WfdRTSP::gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *& vcodec,
-                                       WfdResolution *& resolution) {
+void WfdRTSP::gen_codecs_from_settings(std::string & vc_desc, std::string & ac_desc) {
+	WfdAudioCodec * acodec = nullptr;
+	WfdVideoCodec * vcodec = nullptr;
+
 	if (settings->rtsp.vcodec.length() > 0) {
 		vcodec = wfd_video_codec_new_from_desc(0x00, settings->rtsp.vcodec.data());
 		if (!vcodec)
@@ -322,11 +327,14 @@ void WfdRTSP::gen_codecs_from_settings(WfdAudioCodec *& acodec, WfdVideoCodec *&
 		acodec->modes = G_GUINT64_CONSTANT(0x00000001);
 	}
 
-	resolution               = wfd_resolution_new();
-	resolution->width        = 1920;
-	resolution->height       = 1080;
-	resolution->refresh_rate = 60;
-	resolution->interlaced   = FALSE;
+	g_autofree gchar * vcodec_desc = wfd_video_codec_get_descriptor(vcodec);
+	g_autofree gchar * acodec_desc = wfd_audio_get_descriptor(acodec);
+
+	vc_desc = vcodec_desc;
+	ac_desc = acodec_desc;
+
+	wfd_video_codec_unref(vcodec);
+	wfd_audio_codec_unref(acodec);
 }
 
 std::string WfdRTSP::get_line_suffix_in_body_from_message(GstRTSPMessage * message,

@@ -465,6 +465,22 @@ wfd_video_codec_get_descriptor_for_resolution (WfdVideoCodec *self, const WfdRes
                          );
 }
 
+gchar *wfd_video_codec_get_descriptor (WfdVideoCodec *self) {
+
+  /* Set dynamic frame rate flag? */
+  guint8 frame_rate_ctrl_sup = self->frame_skipping_allowed & 0x01;
+  guint32 slice_enc_params = 0;
+
+  return g_strdup_printf ("00 00 %02X %02X %08X %08X %08X %02X %04X %04X %02x none none",
+                          /* static: native, resolution and preferred display mode */
+                          self->profile, self->level,
+                          self->cea_sup, self->vesa_sup, self->hh_sup,
+                          self->latency, self->min_slice_size,
+                          slice_enc_params, frame_rate_ctrl_sup
+                          /* static: maximum width and height */
+                         );
+}
+
 /**
  * wfd_video_codec_dump:
  * @self: A #WfdVideoCodec
