@@ -22,7 +22,7 @@ struct RtspSettings {
 };
 
 struct P2PSettings {
-	bool enable_hack = true;  // hack for wifi p2p
+	bool enable_hack = false; // hack for wifi p2p
 	bool config_only = false; // only config, no other handle
 
 	uint        go_freq   = 0;  // valid wifi freq, 0 to auto select
@@ -44,10 +44,10 @@ struct ServiceSettings {
 	std::string name; // wfd name, leave empty to use hostname
 	std::string uuid; // fixed uuid, leave empty to use random uuid
 
-	uint rtp_port  = 7236;  // udp port for renderer to attach to play rtp stream
-	uint mice_port = 7250;  // mice tcp control port, should be 7250
-	bool no_p2p    = true;  // disable wifi p2p
-	bool no_mice   = false; // enable mice by default
+	uint rtp_port  = 7236; // udp port for renderer to attach to play rtp stream
+	uint mice_port = 7250; // mice tcp control port, should be 7250
+	bool no_mice   = true; // mice switch
+	bool no_p2p    = true; // wifi p2p switch
 
 	std::string renderer; // cmd to render the media stream instead when set
 

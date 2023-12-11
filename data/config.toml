@@ -3,9 +3,10 @@ version = '0.1'		# config version
 
 [service]
 name = ''			# name to display, use hostname if empty
-no_p2p = true		# whether disable wifi p2p, MICE may run without p2p
 mice_port = 7250	# the standard MICE tcp control port, change this only if you're sure
 rtp_port = 7236		# rtp port to listen for the steam, udp port
+#no_p2p = true		# wifi p2p switch, MICE may run without p2p
+#no_mice = true		# MICE switch
 
 # gstreamer pipeline or external cmd with prefix 'ext:', used to play the stream
 #renderer = 'ext:ffplay udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
@@ -23,7 +24,7 @@ rtp_port = 7236		# rtp port to listen for the steam, udp port
 
   [service.p2p]
   #config_only = false	# do not handle p2p signals
-  #enable_hack = true	# enable the dirty hack
+  #enable_hack = false	# enable the dirty hack
 
   go_freq = 0		# valid wifi freq, 0 to auto select
   go_intent = 15	# [0,15], the sink is intent to be GO
