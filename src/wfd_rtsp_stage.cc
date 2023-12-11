@@ -166,9 +166,13 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 		"wfd_audio_codecs: {}\r\n"
 		"wfd_presentation_url: {} none\r\n"
 		"wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n"
+		"wfd_idr_request_capability: 0\r\n"
+		"wfd_connector_type: 07\r\n"
+		"wfd-coupled-sink: none\r\n"
+		"wfd-display-edid: none\r\n"
 		"wfd-content-protection: none\r\n"
 		"wfd-standby-resume-capability: none\r\n"
-		"wfd-display-edid: none\r\n"
+		"wfd_uibc_capability: none\r\n"
 		"wfd_uibc_setting: disable\r\n",
 		vcodec_desc, acodec_desc, msg_info.presentation_url, settings->rtp_port, 0);
 
