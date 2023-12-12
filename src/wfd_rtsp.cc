@@ -1,3 +1,5 @@
+#include <ranges>
+
 #include "wfd_nd/wfd-video-codec.h"
 #include "wfd_nd/wfd-audio-codec.h"
 
@@ -95,7 +97,7 @@ bool WfdRTSP::connect(SView addr, int port) {
 
 	// create rtsp connection for negotiation
 	GstRTSPUrl * rtsp_url = nullptr;
-	gst_rtsp_url_parse(url_str.data(), &rtsp_url);
+	gst_rtsp_url_parse(url_str.c_str(), &rtsp_url);
 	gst_rtsp_connection_create(rtsp_url, &conn);
 	gst_rtsp_url_free(rtsp_url);
 
@@ -298,43 +300,69 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 	return true;
 }
 
-void WfdRTSP::gen_codecs_from_settings(std::string & vc_desc, std::string & ac_desc) {
-	WfdAudioCodec * acodec = nullptr;
-	WfdVideoCodec * vcodec = nullptr;
+std::string WfdRTSP::gen_vcodec_desc_from_settings() {
+	g_autoptr(WfdVideoCodec) vcodec = nullptr;
 
 	if (settings->rtsp.vcodec.length() > 0) {
-		vcodec = wfd_video_codec_new_from_desc(0x00, settings->rtsp.vcodec.data());
-		if (!vcodec)
-			logger->warn("invalid vcodec in settings, using default");
+		// verify with the conversion
+		vcodec = wfd_video_codec_new_from_desc(0x00, settings->rtsp.vcodec.c_str());
+		if (vcodec)
+			return settings->rtsp.vcodec;
+
+		logger->warn("invalid vcodec in settings, using default");
 	}
 
-	if (!vcodec) {
-		vcodec          = wfd_video_codec_new();
-		vcodec->profile = WFD_H264_PROFILE_HIGH;
-		vcodec->level   = 0x10;
-		vcodec->cea_sup = 0x00000301;
-	}
+	// sink may support multiple resolution with the cea_sup(ref: Miracast spec, MS-WFDPE)
+	vcodec          = wfd_video_codec_new();
+	vcodec->profile = WFD_H264_PROFILE_HIGH;
+	vcodec->level   = 0x10;
+	vcodec->cea_sup = 0x7FF31C3;
+
+	g_autofree gchar * vcodec_desc = wfd_video_get_descriptor(vcodec);
+	return vcodec_desc;
+}
+
+std::string WfdRTSP::gen_acodec_desc_from_settings() {
+	// TODO: sink may support multiple audio codec, does the default pipeline support it?
 
 	if (settings->rtsp.acodec.length() > 0) {
-		acodec = wfd_audio_codec_new_from_desc(settings->rtsp.acodec.data());
-		if (!vcodec)
-			logger->warn("invalid acodec in settings, using default");
+		bool invalid = false;
+
+		for (const auto codec_desc : std::views::split(settings->rtsp.acodec, ", ")) {
+			WfdAudioCodec * acodec = wfd_audio_codec_new_from_desc(
+				std::string(codec_desc.begin(), codec_desc.end()).c_str());
+
+			if (acodec) {
+				wfd_audio_codec_unref(acodec);
+				acodec = nullptr;
+			} else {
+				invalid = true;
+				break;
+			}
+		}
+
+		if (!invalid)
+			return settings->rtsp.acodec;
+
+		logger->warn("invalid acodec in settings, using default");
 	}
 
-	if (!acodec) {
-		acodec        = wfd_audio_codec_new();
-		acodec->type  = WFD_AUDIO_AAC;
-		acodec->modes = G_GUINT64_CONSTANT(0x00000001);
+	std::vector<WfdAudioCodec> acodecs = {
+		{WFD_AUDIO_LPCM, 0x00000003},
+		{WFD_AUDIO_AC3,  0x00000007},
+		{WFD_AUDIO_AAC,  0x0000000f},
+	};
+
+	std::string acodec_desc;
+
+	for (auto acodec : acodecs) {
+		g_autofree gchar * desc = wfd_audio_get_descriptor(&acodec);
+		if (acodec_desc.size() > 0)
+			acodec_desc += ", ";
+		acodec_desc += desc;
 	}
 
-	g_autofree gchar * vcodec_desc = wfd_video_codec_get_descriptor(vcodec);
-	g_autofree gchar * acodec_desc = wfd_audio_get_descriptor(acodec);
-
-	vc_desc = vcodec_desc;
-	ac_desc = acodec_desc;
-
-	wfd_video_codec_unref(vcodec);
-	wfd_audio_codec_unref(acodec);
+	return acodec_desc;
 }
 
 std::string WfdRTSP::get_line_suffix_in_body_from_message(GstRTSPMessage * message,

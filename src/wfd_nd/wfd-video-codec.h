@@ -53,7 +53,7 @@ guint32            wfd_video_codec_get_max_bitrate_kbit (WfdVideoCodec *self);
 GList             *wfd_video_codec_get_resolutions (WfdVideoCodec *self);
 gchar             *wfd_video_codec_get_descriptor_for_resolution (WfdVideoCodec       *self,
                                                                   const WfdResolution *resolution);
-gchar             *wfd_video_codec_get_descriptor (WfdVideoCodec *self);
+gchar             *wfd_video_get_descriptor (WfdVideoCodec *self);
 
 void               wfd_video_codec_dump (WfdVideoCodec *self);
 

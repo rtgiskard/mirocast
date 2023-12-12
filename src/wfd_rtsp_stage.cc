@@ -167,8 +167,8 @@ std::string WfdRTSP::msg_M6_get_session_id(GstRTSPMessage * message) {
 
 std::string WfdRTSP::msg_M3_gen_body_text() {
 
-	std::string vcodec_desc, acodec_desc;
-	gen_codecs_from_settings(vcodec_desc, acodec_desc);
+	std::string vcodec_desc = gen_vcodec_desc_from_settings();
+	std::string acodec_desc = gen_acodec_desc_from_settings();
 
 	logger->debug("vcodec: {}", vcodec_desc);
 	logger->debug("acodec: {}", acodec_desc);

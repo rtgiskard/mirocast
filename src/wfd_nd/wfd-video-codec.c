@@ -465,7 +465,13 @@ wfd_video_codec_get_descriptor_for_resolution (WfdVideoCodec *self, const WfdRes
                          );
 }
 
-gchar *wfd_video_codec_get_descriptor (WfdVideoCodec *self) {
+/**
+ * wfd_video_get_descriptor:
+ * @self: A #WfdVideoCodec
+ *
+ * Returns the descriptor string with internal cea_sup/vesa_sup/hh_sup/..
+ */
+gchar *wfd_video_get_descriptor (WfdVideoCodec *self) {
 
   /* Set dynamic frame rate flag? */
   guint8 frame_rate_ctrl_sup = self->frame_skipping_allowed & 0x01;

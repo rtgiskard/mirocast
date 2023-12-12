@@ -82,7 +82,8 @@ class WfdRTSP {
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
 
 	std::string get_line_suffix_in_body_from_message(GstRTSPMessage * message, SView prefix);
-	void        gen_codecs_from_settings(std::string & vc_desc, std::string & ac_desc);
+	std::string gen_acodec_desc_from_settings();
+	std::string gen_vcodec_desc_from_settings();
 };
 
 #endif
