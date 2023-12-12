@@ -1,3 +1,5 @@
+#include <regex>
+
 #include "wfd_rtsp.h"
 
 inline constexpr SView WFD_TAG = "org.wfa.wfd1.0";
@@ -74,9 +76,12 @@ bool WfdRTSP::msg_verify_M6_resp(GstRTSPMessage * message) {
 	if (message->type == GST_RTSP_MESSAGE_RESPONSE &&
 	    message->type_data.response.code == GST_RTSP_STS_OK) {
 
-		char * value = nullptr;
-		gst_rtsp_message_get_header(message, GST_RTSP_HDR_SESSION, &value, 0);
-		return (value != nullptr);
+		auto session_id = msg_M6_get_session_id(message);
+		if (session_id.size() == 0)
+			return false;
+
+		int rtp, rtcp;
+		return msg_M6_get_ports(message, rtp, rtcp);
 	}
 
 	return false;
@@ -170,6 +175,36 @@ std::string WfdRTSP::msg_M6_get_session_id(GstRTSPMessage * message) {
 	auto session_id = std::string(hdr);
 	auto pos        = session_id.find(";timeout");
 	return pos < 0 ? session_id : session_id.substr(0, pos);
+}
+
+bool WfdRTSP::msg_M6_get_ports(GstRTSPMessage * message, int & rtp, int & rtcp) {
+	char * value;
+	gst_rtsp_message_get_header(message, GST_RTSP_HDR_TRANSPORT, &value, 0);
+
+	// e.g.: 'RTP/AVP/UDP;unicast;client_port=7236;server_port=19022'
+	std::string text(value);
+	std::regex  re_ports("server_port=(\\d+)(?:-(\\d+))?");
+	std::smatch match;
+
+	if (std::regex_search(text, match, re_ports)) {
+		switch (match.size()) {
+		case 2:
+			rtp  = std::stoi(match[1]);
+			rtcp = rtp + 1;
+			break;
+		case 3:
+			rtp = std::stoi(match[1]);
+			if (std::string(match[2]).size() > 0)
+				rtcp = std::stoi(match[2]);
+			else
+				rtcp = rtp + 1;
+			break;
+		default:
+			return false;
+		}
+	}
+
+	return (rtp > 0);
 }
 
 std::string WfdRTSP::msg_M3_gen_body_text() {

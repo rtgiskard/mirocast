@@ -27,6 +27,10 @@ enum RtspStage {
 struct RtspMsgInfo {
 	std::string presentation_url;
 	std::string session_id;
+
+	// rtp and rtcp port on server side
+	int s_rtp  = -1;
+	int s_rtcp = -1;
 };
 
 class WfdRTSP {
@@ -35,8 +39,7 @@ class WfdRTSP {
 
 	const gint64 timeout = 5e6; // us, timeout for rtsp connection
 
-	RtspStage   stage    = RS_NULL; // initial stage
-	RtspMsgInfo msg_info = {};      // info from response during negotiate
+	RtspStage stage = RS_NULL; // initial stage
 
 	size_t cseq = 0;
 
@@ -47,6 +50,8 @@ class WfdRTSP {
 	std::shared_ptr<spdlog::logger> logger;
 
 	ServiceSettings * settings = nullptr;
+
+	RtspMsgInfo msg_info = {}; // info from response during negotiate
 
 	GstRTSPConnection * conn     = nullptr; // rtsp connection to the source control port
 	GIOChannel *        channel  = nullptr; // connection socket channel
@@ -80,6 +85,7 @@ class WfdRTSP {
 	// utils to extract info from message
 	std::string msg_M3_gen_body_text();
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
+	bool        msg_M6_get_ports(GstRTSPMessage * message, int & rtp, int & rtcp);
 
 	std::string get_line_suffix_in_body_from_message(GstRTSPMessage * message, SView prefix);
 	std::string gen_acodec_desc_from_settings();
