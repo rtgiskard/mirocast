@@ -48,6 +48,8 @@ Config get_config_with_args(int argc, char ** argv) {
 		.metavar("OUTPUT")
 		.help("dump config to the output, write stdout if '-'");
 
+	parser.add_argument("--debug-rtsp").flag().help("dump rtsp messages");
+
 	parser.add_argument("--mice").flag().help("enable MICE support");
 	parser.add_argument("--p2p").flag().help("enable wifi p2p support");
 	parser.add_argument("--enable-hack").flag().help("enable hack for wifi p2p");
@@ -121,6 +123,9 @@ Config get_config_with_args(int argc, char ** argv) {
 		config.service.p2p.enable_hack = parser.get<bool>("--enable-hack");
 	if (parser.is_used("--config-only"))
 		config.service.p2p.config_only = parser.get<bool>("--config-only");
+
+	if (parser.is_used("--debug-rtsp"))
+		config.service.rtsp.debug = parser.get<bool>("--debug-rtsp");
 
 	if (parser.is_used("--rtp-port"))
 		config.service.rtsp.rtp_port = parser.get<int>("--rtp-port");
