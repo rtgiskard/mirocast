@@ -17,7 +17,7 @@ void m_gloop_wait(uint msec) {
 	g_main_loop_unref(loop);
 }
 
-bool m_gsub_call(SView cmd, bool wait, GAsyncReadyCallback cb, gpointer data) {
+bool m_gsub_call(SView cmd, bool silent, bool wait, GAsyncReadyCallback cb, gpointer data) {
 
 	gchar ** argv = nullptr;
 	gint     argc = 0;
@@ -30,10 +30,10 @@ bool m_gsub_call(SView cmd, bool wait, GAsyncReadyCallback cb, gpointer data) {
 		return false;
 	}
 
-	// TODO: output directly
-	auto flags = GSubprocessFlags(
-		G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_MERGE |
-		G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP | G_SUBPROCESS_FLAGS_INHERIT_FDS);
+	auto flags = G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP;
+	if (silent)
+		flags = GSubprocessFlags(flags | G_SUBPROCESS_FLAGS_STDOUT_SILENCE |
+		                         G_SUBPROCESS_FLAGS_STDERR_SILENCE);
 
 	auto p = g_subprocess_newv(argv, flags, &err);
 	if (err) {

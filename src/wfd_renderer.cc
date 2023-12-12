@@ -42,7 +42,7 @@ bool Renderer::run_pipeline(SView pipeline) {
 bool Renderer::run_cmd(SView cmd) {
 	logger->debug("run cmd: {}", cmd);
 	return m_gsub_call(
-		cmd, false,
+		cmd, true, false,
 		[](GObject * s, GAsyncResult * r, gpointer d) {
 			auto rndr = (Renderer *)d;
 			rndr->stop();
@@ -54,7 +54,7 @@ bool Renderer::launch() {
 	auto rndr = rtsp->settings->renderer;
 
 	if (rndr.size() == 0) {
-		rndr = "ext:gst-launch-1.0 "
+		rndr = "ext:gst-launch-1.0 -q "
 			   "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
 			   "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
 			   "demux. ! queue max-size-buffers=0 max-size-time=0 ! "

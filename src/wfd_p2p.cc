@@ -360,7 +360,8 @@ void WfdP2P::nm_set_wifi_managed(SView ifname, bool state) {
 	// TODO: NM may require root for the managed state switch
 
 	// with nmcli
-	m_gsub_call(fmt::format("sudo nmcli device set {} managed {}", ifname, state), true);
+	m_gsub_call(fmt::format("sudo nmcli device set {} managed {}", ifname, state), true,
+	            true);
 
 	// with deprecated API since version 1.22
 	// nm_device_set_managed(dev, false);
