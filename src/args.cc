@@ -56,14 +56,18 @@ Config get_config_with_args(int argc, char ** argv) {
 		.help("set config without further operation for wifi p2p");
 
 	parser.add_argument("--rtp-port")
-		.default_value(7236)
 		.scan<'d', int>()
 		.nargs(1)
 		.metavar("RTP_PORT")
 		.help("udp port to receive the media stream");
 
+	parser.add_argument("--rtcp-port")
+		.scan<'d', int>()
+		.nargs(1)
+		.metavar("RTCP_PORT")
+		.help("udp port to bind for RTCP");
+
 	parser.add_argument("--mice-port")
-		.default_value(7250)
 		.scan<'d', int>()
 		.nargs(1)
 		.metavar("MICE_PORT")
@@ -119,8 +123,9 @@ Config get_config_with_args(int argc, char ** argv) {
 		config.service.p2p.config_only = parser.get<bool>("--config-only");
 
 	if (parser.is_used("--rtp-port"))
-		config.service.rtp_port = parser.get<int>("--rtp-port");
-
+		config.service.rtsp.rtp_port = parser.get<int>("--rtp-port");
+	if (parser.is_used("--rtp-port"))
+		config.service.rtsp.rtcp_port = parser.get<int>("--rtcp-port");
 	if (parser.is_used("--mice-port"))
 		config.service.mice_port = parser.get<int>("--mice-port");
 

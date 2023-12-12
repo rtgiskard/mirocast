@@ -71,7 +71,6 @@ bool Config::load(SView path) {
 	log.sync           = tbl["log"]["sync"].value_or(true);
 
 	service.name      = tbl["service"]["name"].value_or(service.name);
-	service.rtp_port  = tbl["service"]["rtp_port"].value_or(service.rtp_port);
 	service.mice_port = tbl["service"]["mice_port"].value_or(service.mice_port);
 	service.no_p2p    = tbl["service"]["no_p2p"].value_or(service.no_p2p);
 	service.no_mice   = tbl["service"]["no_mice"].value_or(service.no_mice);
@@ -100,6 +99,10 @@ bool Config::load(SView path) {
 	service.rtsp.acodec = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
 	service.rtsp.uibc_caps =
 		tbl["service"]["rtsp"]["uibc_caps"].value_or(service.rtsp.uibc_caps);
+	service.rtsp.rtp_port =
+		tbl["service"]["rtsp"]["rtp_port"].value_or(service.rtsp.rtp_port);
+	service.rtsp.rtcp_port =
+		tbl["service"]["rtsp"]["rtcp_port"].value_or(service.rtsp.rtcp_port);
 
 	return true;
 }
@@ -118,9 +121,11 @@ void Config::dump(SView path) {
 
 	auto tbl_rtsp = toml::table{
 		{"debug",     service.rtsp.debug    },
-		{"acodec",    service.rtsp.acodec   },
+        {"rtp_port",  service.rtsp.rtp_port },
+		{"rtcp_port", service.rtsp.rtcp_port},
+        {"acodec",    service.rtsp.acodec   },
 		{"vcodec",    service.rtsp.vcodec   },
-		{"uibc_caps", service.rtsp.uibc_caps},
+        {"uibc_caps", service.rtsp.uibc_caps},
 	};
 
 	auto tbl_p2p = toml::table{
@@ -142,7 +147,6 @@ void Config::dump(SView path) {
 		{"name",      service.name     },
 		{"uuid",      service.uuid     },
 		{"renderer",  service.renderer },
-		{"rtp_port",  service.rtp_port },
 		{"mice_port", service.mice_port},
 		{"no_mice",   service.no_mice  },
 		{"no_p2p",    service.no_p2p   },

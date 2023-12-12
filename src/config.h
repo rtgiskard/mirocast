@@ -16,6 +16,9 @@ enum Operation {
 struct RtspSettings {
 	bool debug = false;
 
+	int rtp_port  = 7236; // udp port for rtp, renderer attach to it to receive stream
+	int rtcp_port = 7237; // udp port for rtcp, along with rtp, -1 to disable
+
 	std::string acodec;
 	std::string vcodec;
 	std::string uibc_caps;
@@ -44,8 +47,7 @@ struct ServiceSettings {
 	std::string name; // wfd name, leave empty to use hostname
 	std::string uuid; // fixed uuid, leave empty to use random uuid
 
-	uint rtp_port  = 7236; // udp port for renderer to attach to play rtp stream
-	uint mice_port = 7250; // mice tcp control port, should be 7250
+	int  mice_port = 7250; // mice tcp control port, should be 7250
 	bool no_mice   = true; // mice switch
 	bool no_p2p    = true; // wifi p2p switch
 

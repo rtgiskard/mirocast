@@ -3,19 +3,19 @@ version = '0.1'		# config version
 
 [service]
 name = ''			# name to display, use hostname if empty
-mice_port = 7250	# the standard MICE tcp control port, change this only if you're sure
-rtp_port = 7236		# rtp port to listen for the steam, udp port
+#mice_port = 7250	# the standard MICE tcp control port, change this only if you're sure
 #no_p2p = true		# wifi p2p switch, MICE may run without p2p
 #no_mice = true		# MICE switch
 
 # gstreamer pipeline or external cmd with prefix 'ext:', used to play the stream
 #renderer = 'ext:ffplay udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
 #renderer = 'ext:mpv --profile=low-latency --osc=no udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
-#renderer = 'ext:mpv --osc=no udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
-#renderer = 'udpsrc port={PORT} caps="application/x-rtp, media=video" ! rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! queue max-size-buffers=0 max-size-time=0 ! h264parse ! avdec_h264 ! videoconvert ! autovideosink'
+#renderer = 'udpsrc port={PORT} caps="application/x-rtp, media=video" ! rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! queue max-size-buffers=0 max-size-time=0 ! decodebin ! videoconvert ! autovideosink'
 
   [service.rtsp]	# rtsp params, with reference to Miracast Spec
   debug = false		# whether to debug rtsp messages
+  rtp_port = 7236	# udp, rtp port to listen for the steam
+  rtcp_port = 7237	# udp, rtcp port to bind, use -1 to disable rtcp
   #acodec = 'AAC 00000001 00'
   #vcodec = '00 00 02 10 0001FFFF 3FFFFFFF 00000FFF 00 0000 0000 00 none none'
   #acodec = 'LPCM 00000003 00'
