@@ -32,8 +32,8 @@ static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
 		logger->error("recv message: [{}] {}", (int)result, emsg);
 	};
 
-	// try to read as rtsp message
-	GstRTSPMessage message = {}; // required to initialize to 0
+	// the buf, try to read as rtsp message, init to 0 with {}
+	GstRTSPMessage message = {};
 	auto           result  = rtsp->recv_message(&message);
 
 	switch (result) {
@@ -275,9 +275,7 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 
 		logger->debug("stage: {}, M6 response received, request play", (int)stage);
 
-		// get session id and server ports
-		msg_info.session_id = msg_M6_get_session_id(message);
-		msg_M6_get_ports(message, msg_info.s_rtp, msg_info.s_rtcp);
+		// msg_info set in msg_verify_M6_resp()
 		logger->trace("session id: {}, s_rtp: {}, s_rtcp: {}", msg_info.session_id,
 		              msg_info.s_rtp, msg_info.s_rtcp);
 
@@ -328,7 +326,6 @@ std::string WfdRTSP::gen_vcodec_desc_from_settings() {
 }
 
 std::string WfdRTSP::gen_acodec_desc_from_settings() {
-	// TODO: sink may support multiple audio codec, does the default pipeline support it?
 
 	if (settings->rtsp.acodec.length() > 0) {
 		bool invalid = false;
@@ -337,10 +334,9 @@ std::string WfdRTSP::gen_acodec_desc_from_settings() {
 			WfdAudioCodec * acodec = wfd_audio_codec_new_from_desc(
 				std::string(codec_desc.begin(), codec_desc.end()).c_str());
 
-			if (acodec) {
+			if (acodec)
 				wfd_audio_codec_unref(acodec);
-				acodec = nullptr;
-			} else {
+			else {
 				invalid = true;
 				break;
 			}

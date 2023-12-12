@@ -73,15 +73,16 @@ bool WfdRTSP::msg_verify_M5_req(GstRTSPMessage * message) {
 }
 
 bool WfdRTSP::msg_verify_M6_resp(GstRTSPMessage * message) {
+	// NOTE: not only verify, but also update msg_info
+
 	if (message->type == GST_RTSP_MESSAGE_RESPONSE &&
 	    message->type_data.response.code == GST_RTSP_STS_OK) {
 
-		auto session_id = msg_M6_get_session_id(message);
-		if (session_id.size() == 0)
+		msg_info.session_id = msg_M6_get_session_id(message);
+		if (msg_info.session_id.size() == 0)
 			return false;
 
-		int rtp, rtcp;
-		return msg_M6_get_ports(message, rtp, rtcp);
+		return msg_M6_get_ports(message, msg_info.s_rtp, msg_info.s_rtcp);
 	}
 
 	return false;
@@ -187,21 +188,15 @@ bool WfdRTSP::msg_M6_get_ports(GstRTSPMessage * message, int & rtp, int & rtcp) 
 	std::smatch match;
 
 	if (std::regex_search(text, match, re_ports)) {
-		switch (match.size()) {
-		case 2:
-			rtp  = std::stoi(match[1]);
-			rtcp = rtp + 1;
-			break;
-		case 3:
+		if (match.size() == 3) {
 			rtp = std::stoi(match[1]);
+
 			if (std::string(match[2]).size() > 0)
 				rtcp = std::stoi(match[2]);
 			else
 				rtcp = rtp + 1;
-			break;
-		default:
+		} else
 			return false;
-		}
 	}
 
 	return (rtp > 0);
