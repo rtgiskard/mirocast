@@ -17,6 +17,8 @@ class Renderer {
 
 	std::shared_ptr<spdlog::logger> logger;
 
+	bool stop_ing = false;
+
   public:
 	Renderer(WfdRTSP * rtsp);
 	~Renderer();
