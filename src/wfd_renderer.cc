@@ -51,40 +51,36 @@ bool Renderer::run_cmd(SView cmd) {
 }
 
 bool Renderer::launch() {
-	bool        is_cmd  = false;
-	std::string run_str = "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
-						  "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
-						  "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
-						  "decodebin ! videoconvert ! autovideosink sync=false "
-						  "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
-						  "decodebin ! audioconvert ! autoaudiosink sync=false";
+	auto rndr = rtsp->settings->renderer;
 
-	/* TODO: is RTCP auto handled or manually configured?
-	if (rtsp->settings->rtsp.rtcp_port > 0 && rtsp->msg_info.s_rtcp > 0)
-	    run_str += fmt::format(
-	        " udpsrc port={} caps=\"application/x-rtcp\" ! rtpbin.recv_rtcp_sink_0"
-	        " rtpbin.send_rtcp_src_0 ! udpsink port={} sync=false async=false",
-	        rtsp->settings->rtsp.rtcp_port, rtsp->msg_info.s_rtcp);
-	*/
+	if (rndr.size() == 0) {
+		rndr = "ext:gst-launch-1.0 "
+			   "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
+			   "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
+			   "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+			   "decodebin ! videoconvert ! autovideosink sync=false "
+			   "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+			   "decodebin ! audioconvert ! autoaudiosink sync=false";
 
-	SView rndr = rtsp->settings->renderer;
-
-	if (rndr.length() > 0) {
-		SView cmd_prefix = "ext:";
-		if (rndr.starts_with(cmd_prefix)) {
-			is_cmd  = true;
-			run_str = rndr.substr(cmd_prefix.size());
-		} else
-			run_str = rndr;
+		// TODO: is RTCP auto handled or manually configured?
+		// if (rtsp->settings->rtsp.rtcp_port > 0 && rtsp->msg_info.s_rtcp > 0)
+		//	rndr += fmt::format(
+		//		" udpsrc port={} caps=\"application/x-rtcp\" ! rtpbin.recv_rtcp_sink_0"
+		//		" rtpbin.send_rtcp_src_0 ! udpsink port={} sync=false async=false",
+		//		rtsp->settings->rtsp.rtcp_port, rtsp->msg_info.s_rtcp);
 	}
 
 	// replace {PORT} && {ADDR}
-	run_str = std::regex_replace(run_str, std::regex("\\{PORT\\}"),
-	                             std::to_string(rtsp->settings->rtsp.rtp_port));
-	// TODO: auto detect addr
-	run_str = std::regex_replace(run_str, std::regex("\\{ADDR\\}"), "0.0.0.0");
+	rndr = std::regex_replace(rndr, std::regex("\\{PORT\\}"),
+	                          std::to_string(rtsp->settings->rtsp.rtp_port));
+	rndr = std::regex_replace(rndr, std::regex("\\{ADDR\\}"),
+	                          "0.0.0.0"); // TODO: auto detect addr
 
-	return is_cmd ? run_cmd(run_str) : run_pipeline(run_str);
+	SView cmd_prefix = "ext:";
+	if (rndr.starts_with(cmd_prefix))
+		return run_cmd(rndr.substr(cmd_prefix.size()));
+	else
+		return run_pipeline(rndr);
 }
 
 bool Renderer::stop() {
