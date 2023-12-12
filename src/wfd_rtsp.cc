@@ -264,13 +264,6 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		logger->debug("stage: {}, M5 request received, trigger setup", (int)stage);
 		msg_response_ok(message);
 
-		// launch the renderer to wait for rtp stream
-		if (!render) {
-			render = new Renderer(this);
-			render->launch();
-		} else
-			logger->warn("renderer already present");
-
 		logger->debug("stage: {}, M6 request setup", (int)stage);
 		msg_request_M6_setup(message);
 		stage = RS_M6_SETUP_SENT;
@@ -281,8 +274,20 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 			return msg_fail("get invalid M6 response");
 
 		logger->debug("stage: {}, M6 response received, request play", (int)stage);
+
+		// get session id and server ports
 		msg_info.session_id = msg_M6_get_session_id(message);
-		logger->trace("session id: {}", msg_info.session_id);
+		msg_M6_get_ports(message, msg_info.s_rtp, msg_info.s_rtcp);
+		logger->trace("session id: {}, s_rtp: {}, s_rtcp: {}", msg_info.session_id,
+		              msg_info.s_rtp, msg_info.s_rtcp);
+
+		// launch the renderer to wait for rtp stream
+		if (!render) {
+			render = new Renderer(this);
+			render->launch();
+		} else
+			logger->warn("renderer already present");
+
 		msg_request_M7_play(message);
 		stage = RS_STREAMING;
 		break;
