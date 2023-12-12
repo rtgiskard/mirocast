@@ -59,6 +59,11 @@ bool Renderer::launch() {
 						  "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
 						  "decodebin ! audioconvert ! autoaudiosink sync=false";
 
+	if (rtsp->settings->rtsp.rtcp_port > 0)
+		run_str += fmt::format(
+			" udpsrc port={} caps=\"application/x-rtcp\" ! rtpbin.recv_rtcp_sink_0",
+			rtsp->settings->rtsp.rtcp_port);
+
 	SView rndr = rtsp->settings->renderer;
 
 	if (rndr.length() > 0) {
@@ -72,7 +77,7 @@ bool Renderer::launch() {
 
 	// replace {PORT} && {ADDR}
 	run_str = std::regex_replace(run_str, std::regex("\\{PORT\\}"),
-	                             std::to_string(rtsp->settings->rtp_port));
+	                             std::to_string(rtsp->settings->rtsp.rtp_port));
 	// TODO: auto detect addr
 	run_str = std::regex_replace(run_str, std::regex("\\{ADDR\\}"), "0.0.0.0");
 

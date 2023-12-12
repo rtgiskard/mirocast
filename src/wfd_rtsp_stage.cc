@@ -132,7 +132,14 @@ bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 	gst_rtsp_message_init_request(&msg, GST_RTSP_SETUP, msg_info.presentation_url.data());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
 
-	auto transport = fmt::format("RTP/AVP/UDP;unicast;client_port={}", settings->rtp_port);
+	auto transport =
+		fmt::format("RTP/AVP/UDP;unicast;client_port={}", settings->rtsp.rtp_port);
+
+	// rtcp port default to rtp + 1, if not, provide in M6
+	if (settings->rtsp.rtcp_port > 0 &&
+	    settings->rtsp.rtcp_port != settings->rtsp.rtp_port + 1)
+		transport += fmt::format("-{}", settings->rtsp.rtcp_port);
+
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_TRANSPORT, transport.data());
 
 	return send_message_then_unset(&msg, this);
@@ -177,20 +184,25 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 	// allow random rtp_port for multiple source
 	// uibc not supported at the time
 
-	std::string body_str = fmt::format(
-		"wfd_video_formats: {}\r\n"
-		"wfd_audio_codecs: {}\r\n"
-		"wfd_presentation_url: {} none\r\n"
-		"wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} {} mode=play\r\n"
-		"wfd_idr_request_capability: 0\r\n"
-		"wfd_connector_type: 07\r\n"
-		"wfd-coupled-sink: none\r\n"
-		"wfd-display-edid: none\r\n"
-		"wfd-content-protection: none\r\n"
-		"wfd-standby-resume-capability: none\r\n"
-		"wfd_uibc_capability: none\r\n"
-		"wfd_uibc_setting: disable\r\n",
-		vcodec_desc, acodec_desc, msg_info.presentation_url, settings->rtp_port, 0);
+	// TODO: RTCP support, handle M6 req setup
+	auto rtcp_cap = settings->rtsp.rtcp_port > 0 ? "supported" : "none";
+
+	std::string body_str =
+		fmt::format("wfd_video_formats: {}\r\n"
+	                "wfd_audio_codecs: {}\r\n"
+	                "wfd_presentation_url: {} none\r\n"
+	                "wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} 0 mode=play\r\n"
+	                "wfd_idr_request_capability: 0\r\n"
+	                "wfd_connector_type: 07\r\n"
+	                "wfd-coupled-sink: none\r\n"
+	                "wfd-display-edid: none\r\n"
+	                "wfd-content-protection: none\r\n"
+	                "wfd-standby-resume-capability: none\r\n"
+	                "wfd_uibc_capability: none\r\n"
+	                "wfd_uibc_setting: disable\r\n"
+	                "microsoft-rtcp-capability: {}\r\n",
+	                vcodec_desc, acodec_desc, msg_info.presentation_url,
+	                settings->rtsp.rtp_port, rtcp_cap);
 
 	return body_str;
 }
