@@ -725,13 +725,8 @@ bool WPASupplicant::p2p_invite(SView peer_path) {
 	g_variant_builder_add(&options, "{sv}", "peer",
 	                      g_variant_new_object_path(peer_path.data()));
 
-	// if (go_info.ready) {
-	//	g_variant_builder_add(&options, "{sv}", "persistent_group_object",
-	//	                      g_variant_new_object_path(go_info.path.data()));
-	// }
-
-	// TODO: Invite: GDBus.Error:fi.w1.wpa_supplicant1.UnknownError: Failed to join to an
-	// active group
+	// TODO: Invite: GDBus.Error:fi.w1.wpa_supplicant1.UnknownError:
+	// Failed to join to an active group
 
 	return wpas_dbus_call("Invite", g_variant_new("(a{sv})", &options), WPAS_PROXY_P2P);
 }
@@ -924,6 +919,11 @@ bool WPASupplicant::p2p_remove_GO() {
 			auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
 			g_signal_handlers_disconnect_by_data(proxy_group, this);
 		}
+	}
+
+	if (go_info.watchdog_id) {
+		g_source_remove(go_info.watchdog_id);
+		go_info.watchdog_id = 0;
 	}
 
 	go_info.nego_lock = false;

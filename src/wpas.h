@@ -54,6 +54,8 @@ struct GroupInfo {
 	bool      nego_lock = false;
 	GroupRole role      = GroupRole_NULL;
 
+	guint32 watchdog_id = 0; // on GO nego success, group should be started in time
+
 	std::string path_if;    // current group interface path
 	std::string path_group; // current group path
 	std::string path_peer;  // current peer path

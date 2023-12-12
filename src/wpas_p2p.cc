@@ -202,8 +202,10 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	const char * passphrase = nullptr;
 	g_variant_lookup(v, "passphrase", "&s", &passphrase);
 
-	// TODO: every peer must connect with GO_NEGO
-	// set peer ifaddr,
+	guint32 config_timeout = 0;
+	g_variant_lookup(v, "peer_config_timeout", "u", &config_timeout);
+
+	// TODO: every peer must connect with GO_NEGO: set peer ifaddr
 	MAC addr;
 	mgr->parse_obj_path(peer_path, addr);
 	auto p = mgr->get(addr);
@@ -228,6 +230,21 @@ static void on_go_neg_success(GVariant * parameters, WPASupplicant * wpas) {
 	// save peer for later connect on group started
 	wpas->go_info.path_peer = peer_path;
 
+	if (wpas->go_info.watchdog_id)
+		g_source_remove(wpas->go_info.watchdog_id);
+
+	wpas->go_info.watchdog_id = g_timeout_add_seconds(
+		config_timeout,
+		[](void * data) {
+			auto wpas = (WPASupplicant *)data;
+			wpas->logger->warn("GO setup timeout, reset ..");
+			wpas->go_info.watchdog_id = 0;
+			wpas->p2p_remove_GO();
+			wpas->p2p_listen();
+			return G_SOURCE_REMOVE;
+		},
+		wpas);
+
 	// wpas will setup the GO device automatically
 	// wpas->p2p_setup_GO();
 
@@ -242,6 +259,12 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	// 	'group_object': <objectpath '/fi/w1/wpa_supplicant1/Interfaces/4/Groups/wi'>
 	// },)
 	auto logger = wpas->logger;
+
+	// reset the watchdog start in on_go_neg_success()
+	if (wpas->go_info.watchdog_id) {
+		g_source_remove(wpas->go_info.watchdog_id);
+		wpas->go_info.watchdog_id = 0;
+	}
 
 	GVariant * v = nullptr;
 	g_variant_get(parameters, "(@a{sv})", &v);
