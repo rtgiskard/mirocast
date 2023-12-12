@@ -59,11 +59,13 @@ bool Renderer::launch() {
 						  "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
 						  "decodebin ! audioconvert ! autoaudiosink sync=false";
 
+	/* TODO: is RTCP auto handled or manually configured?
 	if (rtsp->settings->rtsp.rtcp_port > 0 && rtsp->msg_info.s_rtcp > 0)
-		run_str += fmt::format(
-			" udpsrc port={} caps=\"application/x-rtcp\" ! rtpbin.recv_rtcp_sink_0"
-			" rtpbin.send_rtcp_src_0 ! udpsink port={} sync=false async=false",
-			rtsp->settings->rtsp.rtcp_port, rtsp->msg_info.s_rtcp);
+	    run_str += fmt::format(
+	        " udpsrc port={} caps=\"application/x-rtcp\" ! rtpbin.recv_rtcp_sink_0"
+	        " rtpbin.send_rtcp_src_0 ! udpsink port={} sync=false async=false",
+	        rtsp->settings->rtsp.rtcp_port, rtsp->msg_info.s_rtcp);
+	*/
 
 	SView rndr = rtsp->settings->renderer;
 
