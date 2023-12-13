@@ -10,6 +10,24 @@
 #include "const.h"
 #include "utils.h"
 
+template <T_Str T>
+std::vector<std::string> m_split(const T & text, SView delim) {
+	std::vector<std::string> result;
+
+	for (size_t begin = 0, end = 0;;) {
+		end = text.find(delim, begin);
+		if (end != std::string::npos) {
+			result.push_back(text.substr(begin, end - begin));
+			begin = end + delim.size();
+		} else {
+			result.push_back(text.substr(begin));
+			break;
+		}
+	}
+
+	return result;
+}
+
 std::string get_util_path(SView util) {
 
 	const std::vector<SView> search_paths = {
