@@ -306,10 +306,17 @@ std::string WfdRTSP::gen_vcodec_desc_from_settings() {
 	g_autoptr(WfdVideoCodec) vcodec = nullptr;
 
 	if (settings->rtsp.vcodec.length() > 0) {
-		// verify with the conversion
-		vcodec = wfd_video_codec_new_from_desc(0x00, settings->rtsp.vcodec.c_str());
-		if (vcodec)
-			return settings->rtsp.vcodec;
+		// NOTE: according to WfdVideoCodec implementation,
+		// skip the first 6 chars, accept H.264-codec only
+		const int skip_len = 6;
+
+		if (settings->rtsp.vcodec.length() > skip_len) {
+			// verify with the conversion
+			vcodec = wfd_video_codec_new_from_desc(
+				0x00, settings->rtsp.vcodec.substr(skip_len).c_str());
+			if (vcodec)
+				return settings->rtsp.vcodec;
+		}
 
 		logger->warn("invalid vcodec in settings, using default");
 	}
@@ -318,7 +325,7 @@ std::string WfdRTSP::gen_vcodec_desc_from_settings() {
 	vcodec          = wfd_video_codec_new();
 	vcodec->profile = WFD_H264_PROFILE_HIGH;
 	vcodec->level   = 0x10;
-	vcodec->cea_sup = 0x7FF31C3;
+	vcodec->cea_sup = 0x07FFFFFF;
 
 	g_autofree gchar * vcodec_desc = wfd_video_get_descriptor(vcodec);
 	return vcodec_desc;
