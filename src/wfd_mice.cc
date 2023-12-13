@@ -282,7 +282,7 @@ bool WfdMICE::attach(SView addr, int port) {
 
 	server = g_socket_service_new();
 
-	GInetAddress *   inet_addr   = g_inet_address_new_from_string(addr.data());
+	GInetAddress *   inet_addr   = g_inet_address_new_from_string(m_cs(addr));
 	GSocketAddress * socket_addr = g_inet_socket_address_new(inet_addr, port);
 
 	GError * error = nullptr;

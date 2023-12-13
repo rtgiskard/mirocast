@@ -119,7 +119,7 @@ bool WfdRTSP::msg_response_M3_params(GstRTSPMessage * message) {
 	auto body_str = msg_M3_gen_body_text();
 
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CONTENT_TYPE, "text/parameters");
-	gst_rtsp_message_set_body(&msg, (guint8 *)body_str.data(), body_str.length());
+	gst_rtsp_message_set_body(&msg, (guint8 *)body_str.c_str(), body_str.length());
 
 	return send_message_then_unset(&msg, this);
 }
@@ -135,7 +135,7 @@ bool WfdRTSP::msg_response_ok(GstRTSPMessage * message) {
 
 bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
-	gst_rtsp_message_init_request(&msg, GST_RTSP_SETUP, msg_info.presentation_url.data());
+	gst_rtsp_message_init_request(&msg, GST_RTSP_SETUP, msg_info.presentation_url.c_str());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
 
 	auto transport =
@@ -146,25 +146,25 @@ bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 	    settings->rtsp.rtcp_port != settings->rtsp.rtp_port + 1)
 		transport += fmt::format("-{}", settings->rtsp.rtcp_port);
 
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_TRANSPORT, transport.data());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_TRANSPORT, transport.c_str());
 
 	return send_message_then_unset(&msg, this);
 }
 
 bool WfdRTSP::msg_request_M7_play(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
-	gst_rtsp_message_init_request(&msg, GST_RTSP_PLAY, msg_info.presentation_url.data());
+	gst_rtsp_message_init_request(&msg, GST_RTSP_PLAY, msg_info.presentation_url.c_str());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.data());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.c_str());
 
 	return send_message_then_unset(&msg, this);
 }
 
 bool WfdRTSP::msg_request_M8_teardown(GstRTSPMessage * message) {
 	GstRTSPMessage msg = {};
-	gst_rtsp_message_init_request(&msg, GST_RTSP_TEARDOWN, msg_info.presentation_url.data());
+	gst_rtsp_message_init_request(&msg, GST_RTSP_TEARDOWN, msg_info.presentation_url.c_str());
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
-	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.data());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.c_str());
 
 	return send_message_then_unset(&msg, this);
 }

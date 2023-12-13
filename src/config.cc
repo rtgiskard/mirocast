@@ -15,7 +15,7 @@
 
 std::string Config::get_path_with_fallback(SView path) {
 	std::vector<std::string> paths;
-	paths.push_back(path.data());
+	paths.push_back(std::string(path));
 
 	// add fallback
 	std::string basename = "config.toml";
@@ -171,7 +171,7 @@ void Config::dump(SView path) {
 				  << "# config: " << path_load << "\n"
 				  << tbl << "\n--------" << std::endl;
 	} else {
-		std::fstream s(path_out.data(), s.binary | s.trunc | s.out);
+		std::fstream s(std::string(path_out), s.binary | s.trunc | s.out);
 		if (!s.is_open()) {
 			std::cerr << "* failed to open: " << path_out << '\n';
 		} else {

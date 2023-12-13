@@ -85,7 +85,7 @@ bool WfdPeerManager::mac_from_hex(SView hex, MAC & addr) {
 
 	// TODO: handle hex with colons
 	size_t             v = 0;
-	std::istringstream iss(hex.data());
+	std::istringstream iss(m_cs(hex));
 	iss >> std::hex >> v;
 
 	// string is wrote from left to right

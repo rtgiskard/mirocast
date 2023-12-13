@@ -99,10 +99,10 @@ GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 		return dbus->get_proxy(WPAS_DBUS_NAME, obj_path.c_str(), WPAS_DBUS_IF_WPS);
 
 	case WPAS_PROXY_PEER:
-		return dbus->get_proxy(WPAS_DBUS_NAME, path.data(), WPAS_DBUS_IF_PEER);
+		return dbus->get_proxy(WPAS_DBUS_NAME, m_cs(path), WPAS_DBUS_IF_PEER);
 
 	case WPAS_PROXY_GROUP:
-		return dbus->get_proxy(WPAS_DBUS_NAME, path.data(), WPAS_DBUS_IF_GROUP);
+		return dbus->get_proxy(WPAS_DBUS_NAME, m_cs(path), WPAS_DBUS_IF_GROUP);
 
 	default:
 		return nullptr;
@@ -125,7 +125,7 @@ bool WPASupplicant::wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id) {
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
 
-	vret = g_dbus_proxy_call_sync(proxy, cmd.data(), v ?: g_variant_new("()"),
+	vret = g_dbus_proxy_call_sync(proxy, m_cs(cmd), v ?: g_variant_new("()"),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
 	if (err) {
 		logger->error("{}: {}: {}", msg, cmd, err->message);
@@ -158,7 +158,7 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 	// NOTE: when group is on, the returned path may not be present
 
 	std::string path, ifname;
-	std::regex  re(name_regex.data());
+	std::regex  re(m_cs(name_regex));
 
 	for (auto ptr = interfaces; *ptr; ptr++) {
 		// check in p2p map first
@@ -385,7 +385,7 @@ bool WPASupplicant::p2p_start_WPS(WPSMode mode, SView info) {
 
 	if (mode == WPS_MODE_PIN) {
 		g_variant_builder_add(&options, "{sv}", "Type", g_variant_new_string("pin"));
-		g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(info.data()));
+		g_variant_builder_add(&options, "{sv}", "Pin", g_variant_new_string(m_cs(info)));
 	} else if (mode == WPS_MODE_PBC) {
 		g_variant_builder_add(&options, "{sv}", "Type", g_variant_new_string("pbc"));
 
@@ -547,7 +547,7 @@ bool WPASupplicant::p2p_remove_all_GO_interfaces() {
 }
 
 bool WPASupplicant::remove_interface(SView path) {
-	return wpas_dbus_call("RemoveInterface", g_variant_new("(o)", path.data()),
+	return wpas_dbus_call("RemoveInterface", g_variant_new("(o)", m_cs(path)),
 	                      WPAS_PROXY_MAIN);
 }
 
@@ -695,7 +695,7 @@ bool WPASupplicant::p2p_find(SView mode) {
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "DiscoveryType",
-	                      g_variant_new_string(mode.data()));
+	                      g_variant_new_string(m_cs(mode)));
 
 	return wpas_dbus_call("Find", g_variant_new("(a{sv})", &options), WPAS_PROXY_P2P);
 }
@@ -723,7 +723,7 @@ bool WPASupplicant::p2p_invite(SView peer_path) {
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "peer",
-	                      g_variant_new_object_path(peer_path.data()));
+	                      g_variant_new_object_path(m_cs(peer_path)));
 
 	// TODO: Invite: GDBus.Error:fi.w1.wpa_supplicant1.UnknownError:
 	// Failed to join to an active group
@@ -742,7 +742,7 @@ bool WPASupplicant::p2p_connect(SView peer_path) {
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
 	g_variant_builder_add(&options, "{sv}", "peer",
-	                      g_variant_new_object_path(peer_path.data()));
+	                      g_variant_new_object_path(m_cs(peer_path)));
 	g_variant_builder_add(&options, "{sv}", "go_intent",
 	                      g_variant_new_int32(conf->go_intent));
 	g_variant_builder_add(&options, "{sv}", "wps_method",

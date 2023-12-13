@@ -86,8 +86,8 @@ GVariant * DbusUtils::call(SView dest, SView path, SView interface, SView member
 	GError *   err  = nullptr;
 	GVariant * vret = nullptr;
 
-	vret = g_dbus_connection_call_sync(bus, dest.data(), path.data(), interface.data(),
-	                                   member.data(), params, G_VARIANT_TYPE(rtype.data()),
+	vret = g_dbus_connection_call_sync(bus, m_cs(dest), m_cs(path), m_cs(interface),
+	                                   m_cs(member), params, G_VARIANT_TYPE(m_cs(rtype)),
 	                                   G_DBUS_CALL_FLAGS_NONE, TIMEOUT_DBUS_CALL_MS,
 	                                   cancellable, &err);
 
@@ -104,8 +104,8 @@ GDBusProxy * DbusUtils::get_proxy(SView dest, SView path, SView interface) {
 	GError * err = nullptr;
 
 	auto proxy =
-		g_dbus_proxy_new_sync(bus_system, G_DBUS_PROXY_FLAGS_NONE, nullptr, dest.data(),
-	                          path.data(), interface.data(), cancellable, &err);
+		g_dbus_proxy_new_sync(bus_system, G_DBUS_PROXY_FLAGS_NONE, nullptr, m_cs(dest),
+	                          m_cs(path), m_cs(interface), cancellable, &err);
 	if (err) {
 		logger->error("get proxy: {}", err->message);
 		g_error_free(err);
@@ -126,7 +126,7 @@ bool DbusUtils::proxy_set_property(GDBusProxy * proxy, SView prop, GVariant * va
 	GVariant * vret = nullptr;
 
 	vret = g_dbus_proxy_call_sync(proxy, "org.freedesktop.DBus.Properties.Set",
-	                              g_variant_new("(ssv)", name, prop.data(), value),
+	                              g_variant_new("(ssv)", name, m_cs(prop), value),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
 
 	if (err) {
@@ -147,7 +147,7 @@ GVariant * DbusUtils::proxy_get_property(GDBusProxy * proxy, SView prop) {
 	GVariant * vret = nullptr;
 
 	vret = g_dbus_proxy_call_sync(proxy, "org.freedesktop.DBus.Properties.Get",
-	                              g_variant_new("(ss)", name, prop.data()),
+	                              g_variant_new("(ss)", name, m_cs(prop)),
 	                              G_DBUS_CALL_FLAGS_NONE, -1, cancellable, &err);
 
 	if (err) {
@@ -194,20 +194,20 @@ guint32 DbusUtils::notify(SView body, SView summary, SView app_name, SView app_i
 
 	GVariantBuilder params;
 	g_variant_builder_init(&params, G_VARIANT_TYPE("(susssasa{sv}i)"));
-	g_variant_builder_add(&params, "s", app_name.data());
+	g_variant_builder_add(&params, "s", m_cs(app_name));
 	g_variant_builder_add(&params, "u", replaces_id);
-	g_variant_builder_add(&params, "s", app_icon.data());
-	g_variant_builder_add(&params, "s", summary.data());
-	g_variant_builder_add(&params, "s", body.data());
+	g_variant_builder_add(&params, "s", m_cs(app_icon));
+	g_variant_builder_add(&params, "s", m_cs(summary));
+	g_variant_builder_add(&params, "s", m_cs(body));
 
 	g_variant_builder_open(&params, G_VARIANT_TYPE("as"));
 	for (auto s : actions)
-		g_variant_builder_add(&params, "s", s.data());
+		g_variant_builder_add(&params, "s", m_cs(s));
 	g_variant_builder_close(&params);
 
 	g_variant_builder_open(&params, G_VARIANT_TYPE_VARDICT);
 	for (const auto & [key, value] : hints)
-		g_variant_builder_add(&params, "{sv}", key.data(), value);
+		g_variant_builder_add(&params, "{sv}", m_cs(key), value);
 	g_variant_builder_close(&params);
 
 	g_variant_builder_add(&params, "i", 0);

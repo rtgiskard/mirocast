@@ -27,7 +27,7 @@ std::string get_util_path(SView util) {
 }
 
 std::string get_ip_with_mac_from_leasefile(SView mac, SView path) {
-	std::ifstream file(path.data());
+	std::ifstream file(m_cs(path));
 	if (!file.is_open()) {
 		std::cerr << "Error opening file: " << path << std::endl;
 		return "";

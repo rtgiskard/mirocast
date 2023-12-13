@@ -23,7 +23,7 @@ GSubprocess * m_gsub_process(SView cmd, bool silent, bool wait, GAsyncReadyCallb
 	gint     argc = 0;
 
 	GError * err = nullptr;
-	g_shell_parse_argv(cmd.data(), &argc, &argv, &err);
+	g_shell_parse_argv(m_cs(cmd), &argc, &argv, &err);
 	if (err) {
 		spdlog::error("failed to parse args: {}", err->message);
 		g_error_free(err);
