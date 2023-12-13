@@ -40,14 +40,22 @@ bool Renderer::run_pipeline(SView pipeline) {
 }
 
 bool Renderer::run_cmd(SView cmd) {
+	if (subp) {
+		logger->warn("subprocess already present");
+		return false;
+	}
+
 	logger->debug("run cmd: {}", cmd);
-	return m_gsub_call(
+
+	subp = m_gsub_process(
 		cmd, true, false,
 		[](GObject * s, GAsyncResult * r, gpointer d) {
 			auto rndr = (Renderer *)d;
 			rndr->stop();
 		},
 		this);
+
+	return subp ? true : false;
 }
 
 bool Renderer::launch() {
@@ -91,6 +99,12 @@ bool Renderer::stop() {
 	stop_ing = true;
 
 	logger->info("stop");
+
+	if (subp) {
+		g_subprocess_send_signal(subp, SIGTERM);
+		g_object_unref(subp);
+		subp = nullptr;
+	}
 
 	if (gst_elem) {
 		gst_element_set_state(gst_elem, GST_STATE_NULL);

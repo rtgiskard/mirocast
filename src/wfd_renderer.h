@@ -3,6 +3,7 @@
 
 #include <vector>
 
+#include <gio/gio.h>
 #include <gst/gst.h>
 
 #include "config.h"
@@ -12,8 +13,9 @@ class WfdRTSP;
 
 class Renderer {
   private:
-	WfdRTSP *    rtsp     = nullptr;
-	GstElement * gst_elem = nullptr;
+	WfdRTSP *     rtsp     = nullptr;
+	GstElement *  gst_elem = nullptr;
+	GSubprocess * subp     = nullptr;
 
 	std::shared_ptr<spdlog::logger> logger;
 
