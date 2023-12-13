@@ -2,25 +2,24 @@ name = 'mirocast'	# config name
 version = '0.1'		# config version
 
 [service]
-name = ''			# name to display, use hostname if empty
+#name = ''			# name to display, use hostname if empty
 #mice_port = 7250	# the standard MICE tcp control port, change this only if you're sure
 #no_p2p = true		# wifi p2p switch, MICE may run without p2p
 #no_mice = true		# MICE switch
 
 # gstreamer pipeline or external cmd with prefix 'ext:', used to play the stream
-#renderer = 'ext:ffplay udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
 #renderer = 'ext:mpv --profile=low-latency --osc=no udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
+#renderer = 'ext:ffplay udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
 #renderer = 'udpsrc port={PORT} caps="application/x-rtp, media=video" ! rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! queue max-size-buffers=0 max-size-time=0 ! decodebin ! videoconvert ! autovideosink'
+#renderer = 'ext:sleep 2h'	# trick for renderer debug, run renderer manually
 
   [service.rtsp]	# rtsp params, with reference to Miracast Spec
-  debug = false		# whether to debug rtsp messages
-  rtp_port = 7236	# udp, rtp port to listen for the steam
-  rtcp_port = 7237	# udp, rtcp port to bind, use -1 to disable rtcp
-  #acodec = 'AAC 00000001 00'
-  #vcodec = '00 00 02 10 0001FFFF 3FFFFFFF 00000FFF 00 0000 0000 00 none none'
-  #acodec = 'LPCM 00000003 00'
-  #vcodec = '00 00 01 01 00000001 00000000 00000000 00 0000 0000 00 none none'
-  uibc_caps = 'input_category_list=GENERIC, HIDC;generic_cap_list=Keyboard, Mouse;hidc_cap_list=Keyboard/USB, Mouse/USB;port=none'
+  #debug = false		# whether to debug rtsp messages
+  #rtp_port = 7236	# udp, rtp port to listen for the steam
+  #rtcp_port = 7237	# udp, rtcp port to bind, use -1 to disable rtcp
+  #vcodec = '00 00 02 10 07FFFF01 00000000 00000000 00 0000 0000 00 none none'
+  #acodec = 'LPCM 00000003 00, AAC 00000001 00'
+  #uibc_caps = 'input_category_list=GENERIC, HIDC;generic_cap_list=Keyboard, Mouse;hidc_cap_list=Keyboard/USB, Mouse/USB;port=none'
 
   [service.p2p]
   #config_only = false	# do not handle p2p signals
