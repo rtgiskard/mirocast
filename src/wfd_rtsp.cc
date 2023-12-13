@@ -1,8 +1,7 @@
-#include <ranges>
-
 #include "wfd_nd/wfd-video-codec.h"
 #include "wfd_nd/wfd-audio-codec.h"
 
+#include "utils.h"
 #include "wfd_rtsp.h"
 
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
@@ -330,9 +329,8 @@ std::string WfdRTSP::gen_acodec_desc_from_settings() {
 	if (settings->rtsp.acodec.length() > 0) {
 		bool invalid = false;
 
-		for (const auto codec_desc : std::views::split(settings->rtsp.acodec, ", ")) {
-			WfdAudioCodec * acodec = wfd_audio_codec_new_from_desc(
-				std::string(codec_desc.begin(), codec_desc.end()).c_str());
+		for (SView desc : m_split(settings->rtsp.acodec, ", ")) {
+			WfdAudioCodec * acodec = wfd_audio_codec_new_from_desc(m_cs(desc));
 
 			if (acodec)
 				wfd_audio_codec_unref(acodec);
