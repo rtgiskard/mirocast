@@ -10,8 +10,7 @@
 #include "const.h"
 #include "utils.h"
 
-template <T_Str T>
-std::vector<std::string> m_split(const T & text, SView delim) {
+std::vector<std::string> m_split(const std::string & text, SView delim) {
 	std::vector<std::string> result;
 
 	for (size_t begin = 0, end = 0;;) {

@@ -53,11 +53,7 @@ inline void buf_read_num_from_BE(const std::byte * ptr, T * value) {
 		return;
 }
 
-template <typename T>
-concept T_Str = std::same_as<T, SView> || std::same_as<T, std::string>;
-
-template <T_Str T>
-std::vector<std::string> m_split(const T & text, SView delim);
+std::vector<std::string> m_split(const std::string & text, SView delim);
 
 std::string get_util_path(SView util);
 
