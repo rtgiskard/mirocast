@@ -31,8 +31,10 @@ static inline std::string m_gv_get_string(GVariant * v) {
 	return std::string(cs, length);
 }
 
-void m_gloop_wait(uint msec);
-bool m_gsub_call(SView cmd, bool silent = true, bool wait = false,
-                 GAsyncReadyCallback cb = nullptr, gpointer data = nullptr);
+void          m_gloop_wait(uint msec);
+bool          m_gsub_call(SView cmd, bool silent = true, bool wait = false,
+                          GAsyncReadyCallback cb = nullptr, gpointer data = nullptr);
+GSubprocess * m_gsub_process(SView cmd, bool silent, bool wait, GAsyncReadyCallback cb,
+                             gpointer data);
 
 #endif

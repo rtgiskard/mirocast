@@ -17,8 +17,8 @@ void m_gloop_wait(uint msec) {
 	g_main_loop_unref(loop);
 }
 
-bool m_gsub_call(SView cmd, bool silent, bool wait, GAsyncReadyCallback cb, gpointer data) {
-
+GSubprocess * m_gsub_process(SView cmd, bool silent, bool wait, GAsyncReadyCallback cb,
+                             gpointer data) {
 	gchar ** argv = nullptr;
 	gint     argc = 0;
 
@@ -27,15 +27,14 @@ bool m_gsub_call(SView cmd, bool silent, bool wait, GAsyncReadyCallback cb, gpoi
 	if (err) {
 		spdlog::error("failed to parse args: {}", err->message);
 		g_error_free(err);
-		return false;
+		return nullptr;
 	}
 
-	auto flags = G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP;
+	int flags = G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP;
 	if (silent)
-		flags = GSubprocessFlags(flags | G_SUBPROCESS_FLAGS_STDOUT_SILENCE |
-		                         G_SUBPROCESS_FLAGS_STDERR_SILENCE);
+		flags |= G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE;
 
-	auto p = g_subprocess_newv(argv, flags, &err);
+	auto p = g_subprocess_newv(argv, GSubprocessFlags(flags), &err);
 	if (err) {
 		spdlog::error("failed to run subp: {}", err->message);
 		g_error_free(err);
@@ -52,8 +51,16 @@ bool m_gsub_call(SView cmd, bool silent, bool wait, GAsyncReadyCallback cb, gpoi
 			g_subprocess_wait_async(p, nullptr, cb, data);
 	}
 
-	// this will not kill the process if it is not finished
-	g_object_unref(p);
+	return p;
+}
 
-	return (err == nullptr);
+bool m_gsub_call(SView cmd, bool silent, bool wait, GAsyncReadyCallback cb, gpointer data) {
+
+	auto p = m_gsub_process(cmd, silent, wait, cb, data);
+
+	// avoid memory leak: unref the process if no care
+	if (p)
+		g_object_unref(p); // this will not kill the process
+
+	return p ? true : false;
 }
