@@ -1,4 +1,5 @@
 #include <regex>
+#include <set>
 
 #include "utils_gio.h"
 #include "wfd_renderer.h"
@@ -6,6 +7,9 @@
 
 // global static counter for gst_init()/gst_deinit()
 static uint gst_instance_ct = 0;
+
+// addr set for alive rndrs that care cb() on subp stop
+static std::set<void *> subp_rndrs;
 
 Renderer::Renderer(WfdRTSP * rtsp) : rtsp(rtsp) {
 	logger = spdlog::default_logger()->clone("renderer");
@@ -58,10 +62,18 @@ bool Renderer::run_cmd(SView cmd) {
 	subp = m_gsub_process(
 		cmd, true, false,
 		[](GObject * s, GAsyncResult * r, gpointer d) {
+			// the instance may be deleted
+			if (!subp_rndrs.contains(d))
+				return;
+
 			auto rndr = (Renderer *)d;
-			rndr->stop();
+			if (rndr->subp || rndr->gst_elem)
+				rndr->stop();
 		},
 		this);
+
+	// add the instance addr to the set on subp start
+	subp_rndrs.insert(this);
 
 	return subp ? true : false;
 }
@@ -106,6 +118,9 @@ bool Renderer::stop() {
 		g_subprocess_send_signal(subp, SIGTERM);
 		g_object_unref(subp);
 		subp = nullptr;
+
+		// remove from the set as subp already released
+		subp_rndrs.erase(this);
 	}
 
 	if (gst_elem) {
