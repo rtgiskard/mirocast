@@ -14,7 +14,9 @@ version = '0.1'		# config version
 #renderer = 'ext:sleep 2h'	# trick for renderer debug, run renderer manually
 
   [service.rtsp]	# rtsp params, with reference to Miracast Spec
-  #debug = false		# whether to debug rtsp messages
+  #debug = false	# whether to debug rtsp messages
+  #retry = 3		# rtsp retry limit on connect failed
+  #timeout = 5		# s, rtsp connection timeout in second
   #rtp_port = 7236	# udp, rtp port to listen for the steam
   #rtcp_port = 7237	# udp, rtcp port to bind, use -1 to disable rtcp
   #vcodec = '00 00 02 10 07FFFF01 00000000 00000000 00 0000 0000 00 none none'
