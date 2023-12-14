@@ -4,6 +4,9 @@
 #include "wfd_renderer.h"
 #include "wfd_rtsp.h"
 
+// global static counter for gst_init()/gst_deinit()
+static uint gst_instance_ct = 0;
+
 Renderer::Renderer(WfdRTSP * rtsp) : rtsp(rtsp) {
 	logger = spdlog::default_logger()->clone("renderer");
 }
@@ -19,6 +22,10 @@ bool Renderer::run_pipeline(SView pipeline) {
 	}
 
 	logger->debug("run pipeline: {}", pipeline);
+
+	// init gstreamer for rtsp
+	if (!gst_instance_ct++)
+		gst_init(nullptr, nullptr); // TODO: memory leak
 
 	// TODO: log stream info
 	// TODO: stop rtsp on player stopped
@@ -110,6 +117,9 @@ bool Renderer::stop() {
 		gst_element_set_state(gst_elem, GST_STATE_NULL);
 		gst_object_unref(gst_elem);
 		gst_elem = nullptr;
+
+		if (!--gst_instance_ct)
+			gst_deinit();
 	}
 
 	// FIXME: once disconnect finished, this will be already deleted

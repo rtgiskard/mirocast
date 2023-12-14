@@ -21,9 +21,6 @@ int main(int argc, char ** argv) {
 		return 0;
 	}
 
-	// init gstreamer for rtsp
-	gst_init(nullptr, nullptr); // TODO: memory leak
-
 	auto service = MrService(&config.service);
 	service.init();
 
@@ -37,8 +34,6 @@ int main(int argc, char ** argv) {
 	default:
 		break;
 	}
-
-	gst_deinit();
 
 	return 0;
 }
