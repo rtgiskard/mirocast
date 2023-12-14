@@ -53,7 +53,7 @@ inline void buf_read_num_from_BE(const std::byte * ptr, T * value) {
 		return;
 }
 
-std::vector<std::string> m_split(const std::string & text, SView delim);
+std::vector<SView> m_split(SView text, SView delim);
 
 std::string get_util_path(SView util);
 

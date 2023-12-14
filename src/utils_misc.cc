@@ -10,8 +10,8 @@
 #include "const.h"
 #include "utils.h"
 
-std::vector<std::string> m_split(const std::string & text, SView delim) {
-	std::vector<std::string> result;
+std::vector<SView> m_split(SView text, SView delim) {
+	std::vector<SView> result;
 
 	for (size_t begin = 0, end = 0;;) {
 		end = text.find(delim, begin);
