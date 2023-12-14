@@ -3,8 +3,7 @@
 #include "utils_gio.h"
 #include "wfd_p2p.h"
 
-const uint TIMEOUT_DBUS_NM_MS = 2000;
-const uint RTSP_RETRY_CT      = 3;
+// const uint TIMEOUT_DBUS_NM_MS = 2000;
 
 WfdP2P::WfdP2P() {
 	logger = spdlog::default_logger()->clone("wfd_p2p");
@@ -132,29 +131,16 @@ void WfdP2P::nm_scan_devices() {
 	              dev_wifi.size(), dev_p2p.size(), ct_misc);
 }
 
-// TODO: dedup
-bool WfdP2P::launch_rtsp_connection(SView addr, int port) {
-	logger->info("launch rtsp connection");
-
-	if (!rtsp_client)
-		rtsp_client = new WfdRTSP(settings);
-
-	return rtsp_client->connect(addr, port);
-}
-
 bool WfdP2P::connect(std::string addr, int port) {
 	if (state == WFD_P2P_NULL)
 		return false;
 
-	// connect with retry
-	for (uint i = 0; i < RTSP_RETRY_CT; i++) {
-		if (launch_rtsp_connection(addr, port)) {
-			state = WFD_P2P_CONNECTED;
-			return true;
-		} else {
-			logger->warn("retry rtsp connection: {}", i);
-			m_gloop_wait(1000);
-		}
+	if (!rtsp_client)
+		rtsp_client = new WfdRTSP(settings);
+
+	if (rtsp_client->connect_with_retry(addr, port)) {
+		state = WFD_P2P_CONNECTED;
+		return true;
 	}
 
 	return false;

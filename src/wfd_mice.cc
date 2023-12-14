@@ -256,21 +256,16 @@ void WfdMICE::process_cmd_source_ready(R2_Message * msg, GSocketConnection * con
 	}
 
 	logger->info("peer({}, {}): source ready", name, conn_addr);
-	launch_rtsp_connection(conn_addr, port);
+
+	if (!rtsp_client)
+		rtsp_client = new WfdRTSP(settings);
+
+	rtsp_client->connect_with_retry(conn_addr, port);
 }
 
 void WfdMICE::process_cmd_stop_projection(R2_Message * msg, GSocketConnection * conn) {
 	if (rtsp_client)
 		rtsp_client->disconnect();
-}
-
-bool WfdMICE::launch_rtsp_connection(SView addr, int port) {
-	logger->info("launch rtsp connection");
-
-	if (!rtsp_client)
-		rtsp_client = new WfdRTSP(settings);
-
-	return rtsp_client->connect(addr, port);
 }
 
 bool WfdMICE::attach(SView addr, int port) {

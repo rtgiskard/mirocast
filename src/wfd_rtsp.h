@@ -35,12 +35,9 @@ struct RtspMsgInfo {
 
 class WfdRTSP {
   private:
+	size_t     cseq   = 0;
+	RtspStage  stage  = RS_NULL;
 	Renderer * render = nullptr;
-
-	size_t       cseq    = 0;
-	const gint64 timeout = 5e6; // us, timeout for rtsp connection
-
-	RtspStage stage = RS_NULL; // initial stage
 
 	// disconnect may be queued to avoid loop: render.stop()
 	guint queued_disconnect_id = 0;
@@ -60,6 +57,7 @@ class WfdRTSP {
 	guint               watch_id = 0;       // glib source id to watch
 
 	bool connect(SView addr, int port);
+	bool connect_with_retry(SView addr, int port, uint retry = 0);
 	bool disconnect();
 	bool disconnect_later();
 

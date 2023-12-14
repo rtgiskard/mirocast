@@ -64,8 +64,6 @@ class WfdP2P {
 	void        nm_set_wifi_managed(SView ifname, bool state = true);
 	bool        is_nm_wifi_managed(SView ifname);
 
-	bool launch_rtsp_connection(SView addr, int port);
-
 	// TODO: not implement
 	bool nm_setup_go();
 	bool nm_enable_dhcp_on_device(NMDevice * device);

@@ -56,7 +56,6 @@ class WfdMICE {
 	uint read_tlv_source_ready(std::byte * ptr, uint8_t & type, void *& value);
 	void process_cmd_source_ready(R2_Message * msg, GSocketConnection * conn);
 	void process_cmd_stop_projection(R2_Message * msg, GSocketConnection * conn);
-	bool launch_rtsp_connection(SView addr, int port);
 };
 
 #endif

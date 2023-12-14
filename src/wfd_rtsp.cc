@@ -2,6 +2,7 @@
 #include "wfd_nd/wfd-audio-codec.h"
 
 #include "utils.h"
+#include "utils_gio.h"
 #include "wfd_rtsp.h"
 
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
@@ -101,7 +102,7 @@ bool WfdRTSP::connect(SView addr, int port) {
 	gst_rtsp_url_free(rtsp_url);
 
 	// connect the source
-	auto result = gst_rtsp_connection_connect_usec(conn, timeout);
+	auto result = gst_rtsp_connection_connect_usec(conn, 1e6 * settings->rtsp.timeout);
 	if (result != GST_RTSP_OK) {
 		g_autofree char * msg = gst_rtsp_strresult(result);
 		logger->error("connect failed({}): {}", (int)result, msg);
@@ -123,6 +124,26 @@ bool WfdRTSP::connect(SView addr, int port) {
 		g_io_add_watch(channel, GIOCondition(G_IO_IN | G_IO_HUP), on_rtsp_recv_cb, this);
 
 	return true;
+}
+
+bool WfdRTSP::connect_with_retry(SView addr, int port, uint retry) {
+	if (retry == 0 && settings->rtsp.retry > 0)
+		retry = settings->rtsp.retry;
+
+	if (retry == 0)
+		logger->warn("invalid retry count: {}", retry);
+
+	// connect with retry
+	for (uint i = 0; i < retry; i++) {
+		if (connect(addr, port)) {
+			return true;
+		} else {
+			logger->warn("connect retry: {}", i);
+			m_gloop_wait(1000);
+		}
+	}
+
+	return false;
 }
 
 bool WfdRTSP::disconnect_later() {
@@ -183,7 +204,7 @@ GstRTSPResult WfdRTSP::recv_message(GstRTSPMessage * message) {
 		return GST_RTSP_ERROR;
 	}
 
-	return gst_rtsp_connection_receive_usec(conn, message, timeout);
+	return gst_rtsp_connection_receive_usec(conn, message, 1e6 * settings->rtsp.timeout);
 }
 
 GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
@@ -195,7 +216,7 @@ GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 	if (settings->rtsp.debug)
 		gst_rtsp_message_dump(message);
 
-	return gst_rtsp_connection_send_usec(conn, message, timeout);
+	return gst_rtsp_connection_send_usec(conn, message, 1e6 * settings->rtsp.timeout);
 }
 
 bool WfdRTSP::handle_message_on_streaming(GstRTSPMessage * message) {
