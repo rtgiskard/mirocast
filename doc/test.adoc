@@ -18,6 +18,12 @@
 	# windows/android rtsp 协商失败
 	. M3 响应报文，对方提供后协议要求的字段需明确响应
 
+	# gnome-network-display mice 投屏连接成功后不显示画面或仅显示第一帧
+	. 缺失音频通道，默认 pipeline 一直等待音频数据
+
+	# gnome-network-display 提示音频解码包缺失
+	. 视系统版本，尝试安装 `gstreamer1.0-libav`
+
 == 测量延迟
 
 	. `mirocast run --mice`, 本地使用 gnome-network-display 投屏
