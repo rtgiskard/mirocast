@@ -37,11 +37,13 @@ class WfdRTSP {
   private:
 	Renderer * render = nullptr;
 
+	size_t       cseq    = 0;
 	const gint64 timeout = 5e6; // us, timeout for rtsp connection
 
 	RtspStage stage = RS_NULL; // initial stage
 
-	size_t cseq = 0;
+	// disconnect may be queued to avoid loop: render.stop()
+	guint queued_disconnect_id = 0;
 
   public:
 	WfdRTSP(ServiceSettings * s);
@@ -59,6 +61,7 @@ class WfdRTSP {
 
 	bool connect(SView addr, int port);
 	bool disconnect();
+	bool disconnect_later();
 
 	GstRTSPResult recv_message(GstRTSPMessage * message);
 	GstRTSPResult send_message(GstRTSPMessage * message);

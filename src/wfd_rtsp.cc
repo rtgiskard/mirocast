@@ -125,11 +125,28 @@ bool WfdRTSP::connect(SView addr, int port) {
 	return true;
 }
 
+bool WfdRTSP::disconnect_later() {
+	if (stage == RS_NULL)
+		return false;
+
+	if (queued_disconnect_id)
+		g_source_remove(queued_disconnect_id);
+
+	queued_disconnect_id = g_idle_add(
+		[](void * data) {
+			auto rtsp = (WfdRTSP *)data;
+			rtsp->disconnect();
+			return G_SOURCE_REMOVE;
+		},
+		this);
+
+	return true;
+}
+
 bool WfdRTSP::disconnect() {
 	if (stage == RS_NULL)
 		return false;
 
-	// set stage to avoid loop for renderer->stop()
 	stage    = RS_NULL;
 	msg_info = {};
 
@@ -149,6 +166,12 @@ bool WfdRTSP::disconnect() {
 	if (render) {
 		delete render;
 		render = nullptr;
+	}
+
+	// on post disconnect, clear the queued disconnect task if present
+	if (queued_disconnect_id) {
+		g_source_remove(queued_disconnect_id);
+		queued_disconnect_id = 0;
 	}
 
 	return true;

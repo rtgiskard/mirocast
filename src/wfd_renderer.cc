@@ -12,7 +12,8 @@ Renderer::Renderer(WfdRTSP * rtsp) : rtsp(rtsp) {
 }
 
 Renderer::~Renderer() {
-	stop();
+	if (subp || gst_elem)
+		stop();
 }
 
 bool Renderer::run_pipeline(SView pipeline) {
@@ -99,12 +100,6 @@ bool Renderer::launch() {
 }
 
 bool Renderer::stop() {
-	// TODO: how to avoid this flag?
-	if (stop_ing)
-		return false;
-
-	stop_ing = true;
-
 	logger->info("stop");
 
 	if (subp) {
@@ -122,9 +117,9 @@ bool Renderer::stop() {
 			gst_deinit();
 	}
 
-	// FIXME: once disconnect finished, this will be already deleted
 	if (rtsp)
-		rtsp->disconnect();
+		// queue the disconnect to avoid loop
+		rtsp->disconnect_later();
 
 	return true;
 }
