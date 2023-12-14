@@ -4,6 +4,20 @@
 	> (...): Gnd-ERROR **: ...: GStreamer element "pipewiresrc" could not be created!:
 	> install: gst-plugin-pipewire
 
+	# ffplay/mpv 播放一段时间后失去响应，可能原因(未验证):
+	. subprocess 进程调用时输出重定向到 pipe, 但是并未从 pipe 读取数据，最后阻塞管道
+
+	# 部分安卓机型投屏模糊
+	. M3 报文声明支持的分辨率限制，手机分辨率类型较多，协商过程会从声明支持的分辨率中
+		选择一个发送端支持的，如果发送端支持声明的高分辨率，可能会回退到低分辨率
+
+	# gstreamer 延迟及解码优化
+	. pipeline 禁用音视频同步，降低缓冲数据大小
+	. 使用 decodebin 自适应解码
+
+	# windows/android rtsp 协商失败
+	. M3 响应报文，对方提供后协议要求的字段需明确响应
+
 == gst stream test
 
 	# play test video directly
