@@ -18,6 +18,12 @@
 	# windows/android rtsp 协商失败
 	. M3 响应报文，对方提供后协议要求的字段需明确响应
 
+== 测量延迟
+
+	. `mirocast run --mice`, 本地使用 gnome-network-display 投屏
+	. 在投送屏幕中打开一个秒表应用, 将播放窗口也移到投屏窗口上
+	. 截图，比较本地的秒表计数与播放窗口中的秒表计数差值
+
 == gst stream test
 
 	# play test video directly
