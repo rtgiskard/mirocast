@@ -94,9 +94,11 @@ bool Config::load(SView path) {
 	service.p2p.throughput =
 		tbl["service"]["p2p"]["throughput"].value_or(service.p2p.throughput);
 
-	service.rtsp.debug  = tbl["service"]["rtsp"]["debug"].value_or(service.rtsp.debug);
-	service.rtsp.vcodec = tbl["service"]["rtsp"]["vcodec"].value_or(service.rtsp.vcodec);
-	service.rtsp.acodec = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
+	service.rtsp.debug   = tbl["service"]["rtsp"]["debug"].value_or(service.rtsp.debug);
+	service.rtsp.retry   = tbl["service"]["rtsp"]["retry"].value_or(service.rtsp.retry);
+	service.rtsp.timeout = tbl["service"]["rtsp"]["timeout"].value_or(service.rtsp.timeout);
+	service.rtsp.vcodec  = tbl["service"]["rtsp"]["vcodec"].value_or(service.rtsp.vcodec);
+	service.rtsp.acodec  = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
 	service.rtsp.uibc_caps =
 		tbl["service"]["rtsp"]["uibc_caps"].value_or(service.rtsp.uibc_caps);
 	service.rtsp.rtp_port =
@@ -121,6 +123,8 @@ void Config::dump(SView path) {
 
 	auto tbl_rtsp = toml::table{
 		{"debug",     service.rtsp.debug    },
+        {"retry",     service.rtsp.retry    },
+		{"timeout",   service.rtsp.timeout  },
         {"rtp_port",  service.rtsp.rtp_port },
 		{"rtcp_port", service.rtsp.rtcp_port},
         {"acodec",    service.rtsp.acodec   },
@@ -270,6 +274,16 @@ bool Config::verify() {
 	if (service.p2p.go_postfix.size() == 0) {
 		service.p2p.go_postfix = "-" + service.uuid.substr(0, 4);
 		logger->info("using random go postfix: {} ..", service.p2p.go_postfix);
+	}
+
+	if (service.rtsp.retry <= 0) {
+		logger->warn("invalid rtsp retry limit: {}", service.rtsp.retry);
+		service.rtsp.retry = 3;
+	}
+
+	if (service.rtsp.timeout < 0) {
+		logger->warn("invalid rtsp timeout limit: {}s", service.rtsp.timeout);
+		service.rtsp.timeout = 5;
 	}
 
 	return true;
