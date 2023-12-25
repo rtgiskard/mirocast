@@ -1,3 +1,5 @@
+#include <glib.h>
+
 #include "log.h"
 #include "utils_gio.h"
 
@@ -30,9 +32,15 @@ GSubprocess * m_gsub_process(SView cmd, bool silent, bool wait, GAsyncReadyCallb
 		return nullptr;
 	}
 
-	int flags = G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP;
-	if (silent)
-		flags |= G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE;
+	int flags = 0;
+	if (silent) {
+		flags |= G_SUBPROCESS_FLAGS_STDOUT_SILENCE;
+		flags |= G_SUBPROCESS_FLAGS_STDERR_SILENCE;
+	}
+
+#ifdef GLIB_VERSION_2_72
+	flags |= G_SUBPROCESS_FLAGS_SEARCH_PATH_FROM_ENVP;
+#endif
 
 	auto p = g_subprocess_newv(argv, GSubprocessFlags(flags), &err);
 	if (err) {
