@@ -57,12 +57,12 @@ deps = [
   dependency('argparse', version: '>=3.0'),
   dependency('uuid'),
   dependency('gio-2.0', version: '>=2.50'),
-  dependency('libnm', version: '>=1.16.0'),
+  dependency('libnm', version: '>=1.16'),
   dependency('avahi-client'),
   dependency('avahi-glib'),
-  dependency('gstreamer-1.0'),
-  dependency('gstreamer-plugins-base-1.0'),
-  dependency('gstreamer-rtsp-1.0'),
+  dependency('gstreamer-1.0', version: '>=1.18'),
+  dependency('gstreamer-plugins-base-1.0', version: '>=1.18'),
+  dependency('gstreamer-rtsp-1.0', version: '>=1.18'),
   ]
 
 subdir('wfd_nd')
