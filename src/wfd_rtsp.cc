@@ -1,3 +1,5 @@
+#include <gst/pbutils/gstpluginsbaseversion.h>
+
 #include "wfd_nd/wfd-video-codec.h"
 #include "wfd_nd/wfd-audio-codec.h"
 
@@ -102,7 +104,12 @@ bool WfdRTSP::connect(SView addr, int port) {
 	gst_rtsp_url_free(rtsp_url);
 
 	// connect the source
+#if GST_CHECK_PLUGINS_BASE_VERSION(1, 18, 0)
 	auto result = gst_rtsp_connection_connect_usec(conn, 1e6 * settings->rtsp.timeout);
+#else
+	auto tv_timeout = GTimeVal{.tv_sec = settings->rtsp.timeout};
+	auto result     = gst_rtsp_connection_connect(conn, &tv_timeout);
+#endif
 	if (result != GST_RTSP_OK) {
 		g_autofree char * msg = gst_rtsp_strresult(result);
 		logger->error("connect failed({}): {}", (int)result, msg);
@@ -204,7 +211,12 @@ GstRTSPResult WfdRTSP::recv_message(GstRTSPMessage * message) {
 		return GST_RTSP_ERROR;
 	}
 
+#if GST_CHECK_PLUGINS_BASE_VERSION(1, 18, 0)
 	return gst_rtsp_connection_receive_usec(conn, message, 1e6 * settings->rtsp.timeout);
+#else
+	auto tv_timeout = GTimeVal{.tv_sec = settings->rtsp.timeout};
+	return gst_rtsp_connection_receive(conn, message, &tv_timeout);
+#endif
 }
 
 GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
@@ -216,7 +228,12 @@ GstRTSPResult WfdRTSP::send_message(GstRTSPMessage * message) {
 	if (settings->rtsp.debug)
 		gst_rtsp_message_dump(message);
 
+#if GST_CHECK_PLUGINS_BASE_VERSION(1, 18, 0)
 	return gst_rtsp_connection_send_usec(conn, message, 1e6 * settings->rtsp.timeout);
+#else
+	auto tv_timeout = GTimeVal{.tv_sec = settings->rtsp.timeout};
+	return gst_rtsp_connection_send(conn, message, &tv_timeout);
+#endif
 }
 
 bool WfdRTSP::handle_message_on_streaming(GstRTSPMessage * message) {

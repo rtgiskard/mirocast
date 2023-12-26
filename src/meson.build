@@ -60,9 +60,9 @@ deps = [
   dependency('libnm', version: '>=1.16'),
   dependency('avahi-client'),
   dependency('avahi-glib'),
-  dependency('gstreamer-1.0', version: '>=1.18'),
-  dependency('gstreamer-plugins-base-1.0', version: '>=1.18'),
-  dependency('gstreamer-rtsp-1.0', version: '>=1.18'),
+  dependency('gstreamer-1.0', version: '>=1.16'),
+  dependency('gstreamer-plugins-base-1.0', version: '>=1.16'),
+  dependency('gstreamer-rtsp-1.0', version: '>=1.16'),
   ]
 
 subdir('wfd_nd')
