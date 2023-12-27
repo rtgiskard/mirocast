@@ -109,9 +109,13 @@ WSC IE，用于配置 MICE 相关参数，通过 p2p 频段广播发送
 
 - 编解码支持: Spec 3.4.2
 
+- RTSP
+. windows rtsp 协商过程的参数要求，另外有扩展定义，需参考 [MS WFDPE]
+
 == ref
 
 . https://www.wi-fi.org/file/miracast-specification[Miracast Spec]
 . https://www.wi-fi.org/file/wi-fi-direct-specification[Wi-Fi Direct Specification]
-. https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-mice/9598ca72-d937-466c-95f6-70401bb10bdb[Miracast MICE]
+. https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-mice/9598ca72-d937-466c-95f6-70401bb10bdb[Miracast MS MICE]
+. https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wfdpe/9ac9b0a4-0a94-483d-a8bf-cd7bfea99be0[RTSP MS WFDPE]
 . https://www.digital-cp.com/hdcp-specifications[HDCP Spec]
