@@ -193,12 +193,20 @@ bool WfdP2P::nm_wifi_p2p_yes() {
 	bool p2p_yes = false;
 
 	for (auto wdev : dev_wifi) {
+
+		auto p2p_ifname = settings->p2p.ifname;
+		auto wdev_name  = nm_device_get_iface((NMDevice *)wdev);
+
+		if (p2p_ifname.size() && p2p_ifname != wdev_name)
+			continue;
+
 		auto caps = nm_device_wifi_get_capabilities(wdev);
 		if (caps & (NM_WIFI_DEVICE_CAP_ADHOC | NM_WIFI_DEVICE_CAP_MESH)) {
-			logger->debug("wdev {}: mac: {}, managed: {}",
-			              nm_device_get_iface((NMDevice *)wdev),
+			logger->debug("wdev {}: mac: {}, managed: {}", wdev_name,
 			              nm_device_get_hw_address((NMDevice *)wdev),
 			              nm_device_get_managed((NMDevice *)wdev));
+
+			// TODO: get the wifi conn info here?
 
 			auto ap = nm_device_wifi_get_active_access_point(wdev);
 			if (ap) {
@@ -328,8 +336,17 @@ std::string WfdP2P::nm_get_wifi_ifname() {
 	if (dev_wifi.size() == 0)
 		return "";
 
-	auto dev = (NMDevice *)dev_wifi.front();
-	return nm_device_get_iface(dev);
+	auto p2p_ifname = settings->p2p.ifname;
+	if (p2p_ifname.size()) {
+		for (auto dev : dev_wifi) {
+			if (p2p_ifname == nm_device_get_iface((NMDevice *)dev))
+				return p2p_ifname;
+		}
+		return "";
+	} else {
+		auto dev = (NMDevice *)dev_wifi.front();
+		return nm_device_get_iface(dev);
+	}
 }
 
 bool WfdP2P::is_nm_wifi_managed(SView ifname) {
