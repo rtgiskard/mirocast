@@ -39,13 +39,16 @@ WPASupplicant::~WPASupplicant() {
 
 bool WPASupplicant::test() {
 	auto base_opath = get_obj_path();
-	auto ifname     = get_ifname(base_opath);
+
+	// following test may require the interface be present
+	if (!base_opath.size())
+		return false;
 
 	logger->info("--------");
-	logger->info("wifi present: {}", is_wifi_present());
+	logger->info("wifi p2p interface present: {}", true);
 	logger->info("wifi capability: {}", is_p2p_capable());
 	logger->info("wifi object path: {}", base_opath);
-	logger->info("wifi interface name: {}", ifname);
+	logger->info("wifi interface name: {}", get_ifname(base_opath));
 	logger->info("wifi freq: {} MHz", get_frequency());
 	logger->info("hostname: {}", dbus->get_hostname());
 	logger->info("dhcp utils: {}", get_util_path("dhcp_utils.sh"));
@@ -110,13 +113,15 @@ GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 }
 
 bool WPASupplicant::wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id) {
+	// clang-format off
 	auto msg = std::unordered_map<WpasProxyID, SView>{
 		{WPAS_PROXY_MAIN,  "wpas" },
-        {WPAS_PROXY_WIFI,  "wifi" },
-        {WPAS_PROXY_P2P,   "p2p"  },
+		{WPAS_PROXY_WIFI,  "wifi" },
+		{WPAS_PROXY_P2P,   "p2p"  },
 		{WPAS_PROXY_WPS,   "wps"  },
-        {WPAS_PROXY_PEER,  "peer" },
-        {WPAS_PROXY_GROUP, "group"},
+		{WPAS_PROXY_PEER,  "peer" },
+		{WPAS_PROXY_GROUP, "group"},
+		// clang-format on
 	}[id];
 
 	logger->info("> {}: {} ..", msg, cmd);
@@ -154,19 +159,23 @@ std::string WPASupplicant::get_obj_path(SView name_regex) {
 	const char ** interfaces = nullptr;
 	g_variant_get(vprop, "^a&o", &interfaces);
 
-	// TODO: use the first match
 	// NOTE: when group is on, the returned path may not be present
 
 	std::string path, ifname;
 	std::regex  re(m_cs(name_regex));
 
+	// use provided p2p.ifname, with default as fallback
+	if (conf->ifname.size())
+		re = conf->ifname;
+
 	for (auto ptr = interfaces; *ptr; ptr++) {
-		// check in p2p map first
+		// check in p2p map first, for p2p GO interface
 		if (go_info.path_to_ifname.contains(*ptr))
 			ifname = go_info.path_to_ifname[*ptr];
 		else
 			ifname = get_ifname(*ptr);
 
+		// TODO: use the first match
 		if (std::regex_match(ifname, re)) {
 			path = *ptr;
 			break;
@@ -276,7 +285,7 @@ std::string WPASupplicant::get_ifname(SView path) {
 	auto proxy = get_proxy_by_id(WPAS_PROXY_WIFI, path);
 	auto vprop = dbus->proxy_get_property(proxy, "Ifname");
 	if (!vprop) {
-		logger->warn("failed to get ifname of {}", path);
+		logger->warn("failed to get ifname of '{}'", path);
 		return "";
 	}
 
@@ -290,7 +299,7 @@ std::string WPASupplicant::get_peer_name(SView path) {
 	auto proxy = get_proxy_by_id(WPAS_PROXY_PEER, path);
 	auto vprop = dbus->proxy_get_property(proxy, "DeviceName");
 	if (!vprop) {
-		logger->warn("failed to get peer name: {}", path);
+		logger->warn("failed to get peer name: '{}'", path);
 		return "<>";
 	}
 
@@ -501,8 +510,8 @@ bool WPASupplicant::reset_p2p() {
 	peer_mgr.reset();
 
 	// in case wifi is closed at the time
-	if (!is_wifi_present()) {
-		logger->warn("wifi not present");
+	if (!is_p2p_interface_present()) {
+		logger->warn("p2p interface not present");
 		return false;
 	}
 
@@ -551,7 +560,7 @@ bool WPASupplicant::remove_interface(SView path) {
 	                      WPAS_PROXY_MAIN);
 }
 
-bool WPASupplicant::is_wifi_present() {
+bool WPASupplicant::is_p2p_interface_present() {
 	auto path = get_obj_path();
 	return path.size() > 0;
 }
@@ -915,7 +924,7 @@ bool WPASupplicant::p2p_remove_GO() {
 		if (go_info.role == GroupRole_GO) {
 			stop_dhcp_server();
 
-			// TODO: is this enough?
+			// TODO: is this enough? or do I need to disconnect?
 			auto proxy_group = get_proxy_by_id(WPAS_PROXY_GROUP, go_info.path_group);
 			g_signal_handlers_disconnect_by_data(proxy_group, this);
 		}

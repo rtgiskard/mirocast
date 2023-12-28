@@ -94,7 +94,7 @@ bool WfdRTSP::msg_response_M1_options(GstRTSPMessage * message) {
 	gst_rtsp_message_init_response(&msg, GST_RTSP_STS_OK,
 	                               gst_rtsp_status_as_text(GST_RTSP_STS_OK), message);
 
-	// TODO: android(lineageos 13) break with this as multiple HDR_PUBLIC,
+	// NOTE: android(lineageos 13) break with this as multiple HDR_PUBLIC,
 	// even though it do response M2 with multiple HDR_PUBLIC
 	auto hdr_public = "org.wfa.wfd1.0, GET_PARAMETER, SET_PARAMETER";
 	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_PUBLIC, hdr_public);

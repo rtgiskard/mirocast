@@ -112,9 +112,11 @@ GDBusProxy * DbusUtils::get_proxy(SView dest, SView path, SView interface) {
 		return nullptr;
 	}
 
-	// NOTE: the proxy can be null with err not set
+	// NOTE: the proxy can be null even if err not set
 	if (proxy)
 		g_dbus_proxy_set_default_timeout(proxy, TIMEOUT_DBUS_CALL_MS);
+	else
+		logger->debug("get null proxy: {}, {}, {}", dest, path, interface);
 
 	return proxy;
 }

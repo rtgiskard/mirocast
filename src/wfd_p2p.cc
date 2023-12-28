@@ -326,6 +326,12 @@ void WfdP2P::wpas_setup_p2p() {
 		return;
 	}
 
+	// in case provide with nonexist interface
+	if (!wpas->is_p2p_interface_present()) {
+		logger->warn("p2p interface not present: {}", settings->p2p.ifname);
+		return;
+	}
+
 	if (settings->p2p.config_only)
 		wpas->p2p_setup_routine();
 	else

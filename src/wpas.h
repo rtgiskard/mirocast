@@ -113,8 +113,8 @@ class WPASupplicant {
 	guint32      get_peer_port(SView path);
 	guint32      get_frequency();
 	bool         remove_interface(SView path);
+	bool         is_p2p_interface_present();
 	bool         is_p2p_capable();
-	bool         is_wifi_present();
 	GVariant *   gvariant_from_VE(VendorExtention & ve);
 
 	bool wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id);

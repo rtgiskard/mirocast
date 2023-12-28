@@ -412,7 +412,7 @@ static void on_interface_added(GVariant * parameters, WPASupplicant * wpas) {
 	// when a group device created, the interface may be added and removed
 	// in a very short time, not found other convenient method to get the ifname
 	// of the created group, now watch the event and maintain the path to ifname
-	// map for later refernce in wpas_get_obj_path()
+	// map for later reference in wpas_get_obj_path()
 
 	// if get any new device alreay in the map, remove it
 	if (wpas->go_info.path_to_ifname.contains(path))
