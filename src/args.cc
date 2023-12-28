@@ -56,6 +56,10 @@ Config get_config_with_args(int argc, char ** argv) {
 	parser.add_argument("--config-only")
 		.flag()
 		.help("set config without further operation for wifi p2p");
+	parser.add_argument("--p2p-ifname")
+		.nargs(1)
+		.metavar("P2P_IFNAME")
+		.help("interface for p2p mode, default to the fisrt wifi interface");
 
 	parser.add_argument("--rtp-port")
 		.scan<'d', int>()
@@ -123,6 +127,8 @@ Config get_config_with_args(int argc, char ** argv) {
 		config.service.p2p.enable_hack = parser.get<bool>("--enable-hack");
 	if (parser.is_used("--config-only"))
 		config.service.p2p.config_only = parser.get<bool>("--config-only");
+	if (parser.is_used("--p2p-ifname"))
+		config.service.p2p.ifname = parser.get<std::string>("--p2p-ifname");
 
 	if (parser.is_used("--debug-rtsp"))
 		config.service.rtsp.debug = parser.get<bool>("--debug-rtsp");

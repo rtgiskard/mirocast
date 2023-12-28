@@ -38,7 +38,8 @@ struct P2PSettings {
 	std::string wps_pin;            // use a fixed pin code for connection
 	uint        wps_timeout = 15;   // s, WPS provisioning timeout, ref: wpas devel/p2p.html
 
-	uint throughput = 1000; // Mbps, Max average throughput of the WFD Device
+	uint        throughput = 1000; // Mbps, Max average throughput of the WFD Device
+	std::string ifname;            // wifi interface for p2p operation
 
 	std::vector<std::string> addrs;  // addr for direct connection
 	std::vector<MAC>         macs;   // mac addr of wifi interface

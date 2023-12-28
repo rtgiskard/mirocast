@@ -93,6 +93,7 @@ bool Config::load(SView path) {
 		tbl["service"]["p2p"]["wps_timeout"].value_or(service.p2p.wps_timeout);
 	service.p2p.throughput =
 		tbl["service"]["p2p"]["throughput"].value_or(service.p2p.throughput);
+	service.p2p.ifname = tbl["service"]["p2p"]["ifname"].value_or(service.p2p.ifname);
 
 	service.rtsp.debug   = tbl["service"]["rtsp"]["debug"].value_or(service.rtsp.debug);
 	service.rtsp.retry   = tbl["service"]["rtsp"]["retry"].value_or(service.rtsp.retry);
@@ -145,6 +146,7 @@ void Config::dump(SView path) {
 		{"wps_timeout", service.p2p.wps_timeout},
 
 		{"throughput",  service.p2p.throughput },
+        {"ifname",      service.p2p.ifname     },
 	};
 
 	auto tbl_service = toml::table{
