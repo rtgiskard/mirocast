@@ -225,8 +225,8 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 	logger->debug("acodec: {}", acodec_desc);
 
 	// TODO:M3 response respective
-	// allow random rtp_port for multiple source
-	// uibc not supported at the time
+	// . allow random rtp_port for multiple source
+	// . uibc not supported at the time
 
 	// TODO: RTCP support, handle M6 req setup
 	auto rtcp_cap = settings->rtsp.rtcp_port > 0 ? "supported" : "none";
@@ -236,7 +236,7 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 	                "wfd_audio_codecs: {}\r\n"
 	                "wfd_presentation_url: {} none\r\n"
 	                "wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} 0 mode=play\r\n"
-	                "wfd_idr_request_capability: 0\r\n"
+	                "wfd_idr_request_capability: 1\r\n"
 	                "wfd_connector_type: 07\r\n"
 	                "wfd-coupled-sink: none\r\n"
 	                "wfd-display-edid: none\r\n"
@@ -249,4 +249,25 @@ std::string WfdRTSP::msg_M3_gen_body_text() {
 	                settings->rtsp.rtp_port, rtcp_cap);
 
 	return body_str;
+}
+
+void WfdRTSP::idr_refresh_on_streaming(bool enable) {
+	if (idr_refersh_id) {
+		g_source_remove(idr_refersh_id);
+		idr_refersh_id = 0;
+	}
+
+	if (!enable)
+		return;
+
+	idr_refersh_id = g_timeout_add(
+		settings->rtsp.idr_intv,
+		[](void * data) {
+			auto rtsp = (WfdRTSP *)data;
+			rtsp->msg_request_M13_idr_refresh(nullptr);
+
+			// TODO: G_SOURCE_CONTINUE does not work for this
+			return 1;
+		},
+		this);
 }

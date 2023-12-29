@@ -178,6 +178,9 @@ bool WfdRTSP::disconnect() {
 	stage    = RS_NULL;
 	msg_info = {};
 
+	if (idr_refersh_id)
+		idr_refresh_on_streaming(false);
+
 	if (channel) {
 		g_source_remove(watch_id);
 		watch_id = 0;
@@ -353,6 +356,11 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 	case RS_STREAMING:
 		logger->debug("stage: {}, get message on streaming", (int)stage);
 		handle_message_on_streaming(message);
+
+		// start the idr refresh loop, should run on M7 response
+		if (!idr_refersh_id)
+			idr_refresh_on_streaming(true);
+
 		break;
 
 	default:

@@ -41,6 +41,7 @@ class WfdRTSP {
 
 	// disconnect may be queued to avoid loop: render.stop()
 	guint queued_disconnect_id = 0;
+	guint idr_refersh_id       = 0;
 
   public:
 	WfdRTSP(ServiceSettings * s);
@@ -88,6 +89,8 @@ class WfdRTSP {
 	std::string msg_M3_gen_body_text();
 	std::string msg_M6_get_session_id(GstRTSPMessage * message);
 	bool        msg_M6_get_ports(GstRTSPMessage * message, int & rtp, int & rtcp);
+
+	void idr_refresh_on_streaming(bool enable);
 
 	std::string get_line_suffix_in_body_from_message(GstRTSPMessage * message, SView prefix);
 	std::string gen_acodec_desc_from_settings();
