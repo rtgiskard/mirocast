@@ -169,6 +169,20 @@ bool WfdRTSP::msg_request_M8_teardown(GstRTSPMessage * message) {
 	return send_message_then_unset(&msg, this);
 }
 
+bool WfdRTSP::msg_request_M13_idr_refresh(GstRTSPMessage * message) {
+	GstRTSPMessage msg = {};
+	gst_rtsp_message_init_request(&msg, GST_RTSP_SET_PARAMETER,
+	                              msg_info.presentation_url.c_str());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CSEQ, std::to_string(++cseq).c_str());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_SESSION, msg_info.session_id.c_str());
+	gst_rtsp_message_add_header(&msg, GST_RTSP_HDR_CONTENT_TYPE, "text/parameters");
+
+	auto body_str = fmt::format("wfd_idr_request\r\n");
+	gst_rtsp_message_set_body(&msg, (guint8 *)body_str.c_str(), body_str.length());
+
+	return send_message_then_unset(&msg, this);
+}
+
 std::string WfdRTSP::msg_M6_get_session_id(GstRTSPMessage * message) {
 	gchar * hdr = nullptr;
 	gst_rtsp_message_get_header(message, GST_RTSP_HDR_SESSION, &hdr, 0);

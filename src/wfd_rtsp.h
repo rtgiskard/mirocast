@@ -81,6 +81,7 @@ class WfdRTSP {
 	bool msg_request_M6_setup(GstRTSPMessage * message);
 	bool msg_request_M7_play(GstRTSPMessage * message);
 	bool msg_request_M8_teardown(GstRTSPMessage * message);
+	bool msg_request_M13_idr_refresh(GstRTSPMessage * message);
 	bool msg_response_ok(GstRTSPMessage * message);
 
 	// utils to extract info from message
