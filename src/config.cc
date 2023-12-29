@@ -98,8 +98,10 @@ bool Config::load(SView path) {
 	service.rtsp.debug   = tbl["service"]["rtsp"]["debug"].value_or(service.rtsp.debug);
 	service.rtsp.retry   = tbl["service"]["rtsp"]["retry"].value_or(service.rtsp.retry);
 	service.rtsp.timeout = tbl["service"]["rtsp"]["timeout"].value_or(service.rtsp.timeout);
-	service.rtsp.vcodec  = tbl["service"]["rtsp"]["vcodec"].value_or(service.rtsp.vcodec);
-	service.rtsp.acodec  = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
+	service.rtsp.idr_intv =
+		tbl["service"]["rtsp"]["idr_intv"].value_or(service.rtsp.idr_intv);
+	service.rtsp.vcodec = tbl["service"]["rtsp"]["vcodec"].value_or(service.rtsp.vcodec);
+	service.rtsp.acodec = tbl["service"]["rtsp"]["acodec"].value_or(service.rtsp.acodec);
 	service.rtsp.uibc_caps =
 		tbl["service"]["rtsp"]["uibc_caps"].value_or(service.rtsp.uibc_caps);
 	service.rtsp.rtp_port =
@@ -126,11 +128,12 @@ void Config::dump(SView path) {
 		{"debug",     service.rtsp.debug    },
         {"retry",     service.rtsp.retry    },
 		{"timeout",   service.rtsp.timeout  },
-        {"rtp_port",  service.rtsp.rtp_port },
-		{"rtcp_port", service.rtsp.rtcp_port},
-        {"acodec",    service.rtsp.acodec   },
-		{"vcodec",    service.rtsp.vcodec   },
-        {"uibc_caps", service.rtsp.uibc_caps},
+        {"idr_intv",  service.rtsp.idr_intv },
+		{"rtp_port",  service.rtsp.rtp_port },
+        {"rtcp_port", service.rtsp.rtcp_port},
+		{"acodec",    service.rtsp.acodec   },
+        {"vcodec",    service.rtsp.vcodec   },
+		{"uibc_caps", service.rtsp.uibc_caps},
 	};
 
 	auto tbl_p2p = toml::table{
@@ -280,12 +283,17 @@ bool Config::verify() {
 
 	if (service.rtsp.retry <= 0) {
 		logger->warn("invalid rtsp retry limit: {}", service.rtsp.retry);
-		service.rtsp.retry = 3;
+		service.rtsp.retry = 5;
 	}
 
 	if (service.rtsp.timeout < 0) {
 		logger->warn("invalid rtsp timeout limit: {}s", service.rtsp.timeout);
 		service.rtsp.timeout = 5;
+	}
+
+	if (service.rtsp.idr_intv < 100 || service.rtsp.idr_intv > 5000) {
+		logger->warn("not recommend rtsp IDR refresh interval: {} ms", service.rtsp.idr_intv);
+		service.rtsp.idr_intv = 500;
 	}
 
 	return true;
