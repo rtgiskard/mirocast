@@ -293,7 +293,7 @@ bool Config::verify() {
 
 	if (service.rtsp.idr_intv < 100 || service.rtsp.idr_intv > 5000) {
 		logger->warn("not recommend rtsp IDR refresh interval: {} ms", service.rtsp.idr_intv);
-		service.rtsp.idr_intv = 500;
+		service.rtsp.idr_intv = 1000;
 	}
 
 	return true;

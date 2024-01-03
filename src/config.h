@@ -17,7 +17,7 @@ struct RtspSettings {
 	bool debug    = false; // dump rtsp messages
 	int  retry    = 5;     // retry on connect
 	int  timeout  = 5;     // s, rtsp operation timeout
-	int  idr_intv = 500;   // ms, IDR refresh interval
+	int  idr_intv = 1000;  // ms, IDR refresh interval
 
 	int rtp_port  = 7236; // udp port for rtp, renderer attach to it to receive stream
 	int rtcp_port = 7237; // udp port for rtcp, along with rtp, -1 to disable
