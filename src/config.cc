@@ -291,7 +291,8 @@ bool Config::verify() {
 		service.rtsp.timeout = 5;
 	}
 
-	if (service.rtsp.idr_intv < 100 || service.rtsp.idr_intv > 5000) {
+	auto idr_intv = service.rtsp.idr_intv;
+	if (idr_intv > 0 && (idr_intv < 200 || idr_intv > 5000)) {
 		logger->warn("not recommend rtsp IDR refresh interval: {} ms", service.rtsp.idr_intv);
 		service.rtsp.idr_intv = 1000;
 	}

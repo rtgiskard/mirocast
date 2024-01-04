@@ -257,7 +257,7 @@ void WfdRTSP::idr_refresh_on_streaming(bool enable) {
 		idr_refersh_id = 0;
 	}
 
-	if (!enable)
+	if (!enable || !settings->rtsp.idr_intv)
 		return;
 
 	idr_refersh_id = g_timeout_add(
