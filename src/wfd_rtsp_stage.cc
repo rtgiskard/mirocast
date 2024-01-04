@@ -141,7 +141,7 @@ bool WfdRTSP::msg_request_M6_setup(GstRTSPMessage * message) {
 	auto transport =
 		fmt::format("RTP/AVP/UDP;unicast;client_port={}", settings->rtsp.rtp_port);
 
-	// rtcp port default to rtp + 1, if not, provide in M6
+	// TODO: rtcp port default to rtp + 1, if not, provide in M6
 	if (settings->rtsp.rtcp_port > 0 &&
 	    settings->rtsp.rtcp_port != settings->rtsp.rtp_port + 1)
 		transport += fmt::format("-{}", settings->rtsp.rtcp_port);
@@ -218,37 +218,43 @@ bool WfdRTSP::msg_M6_get_ports(GstRTSPMessage * message, int & rtp, int & rtcp) 
 
 std::string WfdRTSP::msg_M3_gen_body_text() {
 
+	// TODO: M3 response respective
+	// . allow random rtp_port for multiple source
+	// . uibc not supported at the time
+	// . rtcp support not implemented (M6)
+
 	std::string vcodec_desc = gen_vcodec_desc_from_settings();
 	std::string acodec_desc = gen_acodec_desc_from_settings();
 
 	logger->debug("vcodec: {}", vcodec_desc);
 	logger->debug("acodec: {}", acodec_desc);
 
-	// TODO:M3 response respective
-	// . allow random rtp_port for multiple source
-	// . uibc not supported at the time
+	auto rtsp = &(settings->rtsp);
 
-	// TODO: RTCP support, handle M6 req setup
-	auto rtcp_cap = settings->rtsp.rtcp_port > 0 ? "supported" : "none";
-
-	std::string body_str =
+	auto _basic =
 		fmt::format("wfd_video_formats: {}\r\n"
 	                "wfd_audio_codecs: {}\r\n"
 	                "wfd_presentation_url: {} none\r\n"
-	                "wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} 0 mode=play\r\n"
-	                "wfd_idr_request_capability: 1\r\n"
-	                "wfd_connector_type: 07\r\n"
-	                "wfd-coupled-sink: none\r\n"
-	                "wfd-display-edid: none\r\n"
-	                "wfd-content-protection: none\r\n"
-	                "wfd-standby-resume-capability: none\r\n"
-	                "wfd_uibc_capability: none\r\n"
-	                "wfd_uibc_setting: disable\r\n"
-	                "microsoft-rtcp-capability: {}\r\n",
-	                vcodec_desc, acodec_desc, msg_info.presentation_url,
-	                settings->rtsp.rtp_port, rtcp_cap);
+	                "wfd_client_rtp_ports: RTP/AVP/UDP;unicast {} 0 mode=play\r\n",
+	                vcodec_desc, acodec_desc, msg_info.presentation_url, rtsp->rtp_port);
 
-	return body_str;
+	auto _capability =
+		fmt::format("wfd_uibc_setting: {}\r\n"
+	                "wfd_uibc_capability: {}\r\n"
+	                "microsoft-rtcp-capability: {}\r\n"
+	                "wfd_idr_request_capability: {}\r\n",
+	                rtsp->uibc_caps.size() ? "enable" : "disable",     // uibc settings
+	                rtsp->uibc_caps.size() ? rtsp->uibc_caps : "none", // uibc capability
+	                rtsp->rtcp_port >= 0 ? "supported" : "none",       // RTCP (MS-WFDPE)
+	                rtsp->idr_intv > 0 ? 1 : 0);
+
+	auto _extra = fmt::format("wfd_connector_type: 07\r\n"
+	                          "wfd-coupled-sink: none\r\n"
+	                          "wfd-display-edid: none\r\n"
+	                          "wfd-content-protection: none\r\n"
+	                          "wfd-standby-resume-capability: none\r\n");
+
+	return fmt::format("{}{}{}", _basic, _capability, _extra);
 }
 
 void WfdRTSP::idr_refresh_on_streaming(bool enable) {
