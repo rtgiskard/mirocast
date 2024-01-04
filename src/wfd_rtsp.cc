@@ -1,11 +1,9 @@
 #include <gst/pbutils/gstpluginsbaseversion.h>
 
-#include "wfd_nd/wfd-video-codec.h"
-#include "wfd_nd/wfd-audio-codec.h"
-
 #include "utils.h"
 #include "utils_gio.h"
 #include "wfd_rtsp.h"
+#include "wfd_codec.h"
 
 static gboolean on_rtsp_recv_cb(GIOChannel * channel, GIOCondition condition,
                                 gpointer user_data) {
@@ -372,32 +370,23 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 }
 
 std::string WfdRTSP::gen_vcodec_desc_from_settings() {
-	g_autoptr(WfdVideoCodec) vcodec = nullptr;
+	auto vcodec = WfdVideoCodec();
 
 	if (settings->rtsp.vcodec.length() > 0) {
-		// NOTE: according to WfdVideoCodec implementation,
-		// skip the first 6 chars, accept H.264-codec only
-		const int skip_len = 6;
-
-		if (settings->rtsp.vcodec.length() > skip_len) {
-			// verify with the conversion
-			vcodec = wfd_video_codec_new_from_desc(
-				0x00, settings->rtsp.vcodec.substr(skip_len).c_str());
-			if (vcodec)
-				return settings->rtsp.vcodec;
-		}
+		// verify with the conversion
+		if (vcodec.from_desc(settings->rtsp.vcodec))
+			return settings->rtsp.vcodec;
 
 		logger->warn("invalid vcodec in settings, using default");
 	}
 
-	// sink may support multiple resolution with the cea_sup(ref: Miracast spec, MS-WFDPE)
-	vcodec          = wfd_video_codec_new();
-	vcodec->profile = WFD_H264_PROFILE_HIGH;
-	vcodec->level   = 0x10;
-	vcodec->cea_sup = 0x07FFFFFF;
+	// ref: Miracast spec, MS-WFDPE
+	vcodec.profile        = WFD_H264_PROFILE_HIGH;
+	vcodec.level          = 0x10;
+	vcodec.cea_sup        = 0x07FFFFFF;
+	vcodec.frame_rate_sup = 0x10;
 
-	g_autofree gchar * vcodec_desc = wfd_video_get_descriptor(vcodec);
-	return vcodec_desc;
+	return vcodec.to_desc();
 }
 
 std::string WfdRTSP::gen_acodec_desc_from_settings() {
@@ -406,11 +395,8 @@ std::string WfdRTSP::gen_acodec_desc_from_settings() {
 		bool invalid = false;
 
 		for (SView desc : m_split(settings->rtsp.acodec, ", ")) {
-			WfdAudioCodec * acodec = wfd_audio_codec_new_from_desc(m_cs(desc));
-
-			if (acodec)
-				wfd_audio_codec_unref(acodec);
-			else {
+			WfdAudioCodec acodec;
+			if (!acodec.from_desc(desc)) {
 				invalid = true;
 				break;
 			}
@@ -431,10 +417,9 @@ std::string WfdRTSP::gen_acodec_desc_from_settings() {
 	std::string acodec_desc;
 
 	for (auto acodec : acodecs) {
-		g_autofree gchar * desc = wfd_audio_get_descriptor(&acodec);
 		if (acodec_desc.size() > 0)
 			acodec_desc += ", ";
-		acodec_desc += desc;
+		acodec_desc += acodec.to_desc();
 	}
 
 	return acodec_desc;

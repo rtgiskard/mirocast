@@ -12,6 +12,7 @@ src = [
   'wpas_p2p.cc',
   'wfd_ie.cc',
   'wfd_ve.cc',
+  'wfd_codec.cc',
   'wfd_p2p.cc',
   'wfd_peer.cc',
   'wfd_mice.cc',
@@ -65,14 +66,9 @@ deps = [
   dependency('gstreamer-rtsp-1.0', version: '>=1.16'),
   ]
 
-subdir('wfd_nd')
-deps += wfd_nd_deps
-libs = [ wfd_nd ]
-
 exe = executable('mirocast',
   sources: src,
   dependencies: deps,
-  link_with: libs,
   install: true)
 
 test('main', exe, args: ['dump'])
