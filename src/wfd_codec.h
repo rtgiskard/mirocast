@@ -20,7 +20,7 @@ enum WfdVideoCodecProfile {
 
 class WfdAudioCodec {
   public:
-	WfdAudioCodecType format;
+	WfdAudioCodecType type;
 	uint32_t          modes;
 	uint8_t           latency;
 
