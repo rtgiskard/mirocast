@@ -115,7 +115,7 @@ GDBusProxy * WPASupplicant::get_proxy_by_id(WpasProxyID id, SView path) {
 bool WPASupplicant::wpas_dbus_call(SView cmd, GVariant * v, WpasProxyID id) {
 	// clang-format off
 	auto msg = std::unordered_map<WpasProxyID, SView>{
-		{WPAS_PROXY_MAIN,  "wpas" },
+		{WPAS_PROXY_MAIN,  "main" },
 		{WPAS_PROXY_WIFI,  "wifi" },
 		{WPAS_PROXY_P2P,   "p2p"  },
 		{WPAS_PROXY_WPS,   "wps"  },
@@ -194,7 +194,7 @@ bool WPASupplicant::hack_on_setup() {
 
 	logger->debug("- hack on setup ..");
 
-	// detach wifi from NM, manage it via dbus
+	// detach p2p interface from NM, manage it via dbus
 	manage_p2p_from_NM();
 
 	// this seem to be auto set by the driver: ax200
@@ -232,8 +232,9 @@ bool WPASupplicant::hack_on_reset() {
 	// m_gloop_wait(500);
 	// m_gsub_call("rfkill unblock wifi");
 
-	// nm set wifi managed
-	manage_p2p_with_NM();
+	// recover the p2p interface managed state
+	if (p2p_nm_managed_toggled)
+		manage_p2p_with_NM();
 
 	return true;
 }
@@ -246,6 +247,9 @@ bool WPASupplicant::manage_p2p_from_NM() {
 
 	if (wfd_p2p->is_nm_wifi_managed(conf->ifname)) {
 		wfd_p2p->nm_set_wifi_managed(conf->ifname, false);
+
+		// record the toggled state
+		p2p_nm_managed_toggled = !p2p_nm_managed_toggled;
 
 		// TODO: delay 1s after set unmanaged
 		m_gloop_wait(1000);
@@ -264,6 +268,7 @@ bool WPASupplicant::manage_p2p_with_NM() {
 	if (!wfd_p2p->is_nm_wifi_managed(conf->ifname)) {
 		logger->debug("set managed: {} ..", conf->ifname);
 		wfd_p2p->nm_set_wifi_managed(conf->ifname, true);
+		p2p_nm_managed_toggled = !p2p_nm_managed_toggled;
 	}
 
 	return true;

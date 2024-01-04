@@ -70,6 +70,9 @@ class WPASupplicant {
 
 	WfdP2P * wfd_p2p = nullptr; // reference to the parent
 
+	// once wpas changed the managed state, this shoud be toggled
+	bool p2p_nm_managed_toggled = false;
+
 	DbusUtils *    dbus        = nullptr;
 	GCancellable * cancellable = nullptr;
 
