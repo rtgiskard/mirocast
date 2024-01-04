@@ -319,6 +319,16 @@ void WfdP2P::nm_setup_p2p() {
 }
 
 void WfdP2P::wpas_setup_p2p() {
+	auto p2p_ifname = nm_get_p2p_ifname();
+	if (p2p_ifname.size() == 0) {
+		logger->error("failed to get p2p ifname");
+		return;
+	}
+
+	// wpas should bind to a specific interface,
+	// if ifname not provided, nm scan should set it
+	if (!settings->p2p.ifname.size())
+		settings->p2p.ifname = p2p_ifname;
 
 	// check p2p capability
 	if (!wpas->is_p2p_capable()) {
@@ -326,11 +336,9 @@ void WfdP2P::wpas_setup_p2p() {
 		return;
 	}
 
-	// in case provide with nonexist interface
-	if (!wpas->is_p2p_interface_present()) {
-		logger->warn("p2p interface not present: {}", settings->p2p.ifname);
-		return;
-	}
+	// in case the interface not managed
+	if (!wpas->is_p2p_interface_present())
+		wpas->create_interface(settings->p2p.ifname);
 
 	if (settings->p2p.config_only)
 		wpas->p2p_setup_routine();
@@ -338,7 +346,7 @@ void WfdP2P::wpas_setup_p2p() {
 		wpas->setup_p2p();
 }
 
-std::string WfdP2P::nm_get_wifi_ifname() {
+std::string WfdP2P::nm_get_p2p_ifname() {
 	if (dev_wifi.size() == 0)
 		return "";
 

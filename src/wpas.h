@@ -65,8 +65,8 @@ struct GroupInfo {
 
 class WPASupplicant {
   public:
-	std::string   name;
 	P2PSettings * conf = nullptr;
+	std::string   device_name; // for VendorExtention
 
 	WfdP2P * wfd_p2p = nullptr; // reference to the parent
 
@@ -103,8 +103,8 @@ class WPASupplicant {
 	bool hack_on_setup();
 	bool hack_on_reset();
 
-	bool manage_wifi_from_NM();
-	bool manage_wifi_with_NM();
+	bool manage_p2p_from_NM();
+	bool manage_p2p_with_NM();
 
 	GDBusProxy * get_proxy_by_id(WpasProxyID id, SView path = "");
 	std::string  get_obj_path(SView ifname_regex = IFNAME_REGEX_WIFI);
@@ -112,6 +112,7 @@ class WPASupplicant {
 	std::string  get_peer_name(SView path);
 	guint32      get_peer_port(SView path);
 	guint32      get_frequency();
+	bool         create_interface(SView ifname);
 	bool         remove_interface(SView path);
 	bool         is_p2p_interface_present();
 	bool         is_p2p_capable();

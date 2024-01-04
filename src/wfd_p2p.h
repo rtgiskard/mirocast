@@ -60,7 +60,7 @@ class WfdP2P {
 	void nm_setup_p2p();
 	void nm_scan_devices();
 
-	std::string nm_get_wifi_ifname();
+	std::string nm_get_p2p_ifname();
 	void        nm_set_wifi_managed(SView ifname, bool state = true);
 	bool        is_nm_wifi_managed(SView ifname);
 

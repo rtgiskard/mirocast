@@ -10,8 +10,8 @@
 #include "wfd_p2p.h"
 #include "wfd_peer.h"
 
-WPASupplicant::WPASupplicant(P2PSettings * conf, SView name, DbusUtils * dbus)
-	: name(name), conf(conf), dbus(dbus) {
+WPASupplicant::WPASupplicant(P2PSettings * conf, SView device_name, DbusUtils * dbus)
+	: conf(conf), device_name(device_name), dbus(dbus) {
 	logger = spdlog::default_logger()->clone("wpas");
 
 	if (!cancellable)
@@ -195,7 +195,7 @@ bool WPASupplicant::hack_on_setup() {
 	logger->debug("- hack on setup ..");
 
 	// detach wifi from NM, manage it via dbus
-	manage_wifi_from_NM();
+	manage_p2p_from_NM();
 
 	// this seem to be auto set by the driver: ax200
 	wpas_cli_run("set wifi_display 1");
@@ -233,49 +233,37 @@ bool WPASupplicant::hack_on_reset() {
 	// m_gsub_call("rfkill unblock wifi");
 
 	// nm set wifi managed
-	manage_wifi_with_NM();
+	manage_p2p_with_NM();
 
 	return true;
 }
 
-bool WPASupplicant::manage_wifi_from_NM() {
+bool WPASupplicant::manage_p2p_from_NM() {
+	if (!conf->ifname.size())
+		return false;
+
 	logger->info("manage wifi from NM ..");
 
-	auto ifname = wfd_p2p->nm_get_wifi_ifname();
-	if (ifname.size() == 0) {
-		logger->error("failed to get wifi ifname");
-		return false;
-	}
-
-	if (wfd_p2p->is_nm_wifi_managed(ifname)) {
-		wfd_p2p->nm_set_wifi_managed(ifname, false);
+	if (wfd_p2p->is_nm_wifi_managed(conf->ifname)) {
+		wfd_p2p->nm_set_wifi_managed(conf->ifname, false);
 
 		// TODO: delay 1s after set unmanaged
 		m_gloop_wait(1000);
 	}
 
-	// create wifi interface for wpas dbus api
-	GVariantBuilder options;
-	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-	g_variant_builder_add(&options, "{sv}", "Ifname", g_variant_new_string(ifname.c_str()));
-
-	wpas_dbus_call("CreateInterface", g_variant_new("(a{sv})", &options), WPAS_PROXY_MAIN);
-
-	return true;
+	return create_interface(conf->ifname);
 }
 
-bool WPASupplicant::manage_wifi_with_NM() {
-	logger->info("manage wifi with NM ..");
-
-	// in case wifi not present
-	auto ifname = wfd_p2p->nm_get_wifi_ifname();
-	if (ifname.size() == 0)
+bool WPASupplicant::manage_p2p_with_NM() {
+	if (!conf->ifname.size())
 		return false;
 
+	logger->info("manage wifi with NM ..");
+
 	// set wifi managed on reset
-	if (!wfd_p2p->is_nm_wifi_managed(ifname)) {
-		logger->debug("set managed: {} ..", ifname);
-		wfd_p2p->nm_set_wifi_managed(ifname, true);
+	if (!wfd_p2p->is_nm_wifi_managed(conf->ifname)) {
+		logger->debug("set managed: {} ..", conf->ifname);
+		wfd_p2p->nm_set_wifi_managed(conf->ifname, true);
 	}
 
 	return true;
@@ -495,7 +483,7 @@ GVariant * WPASupplicant::gvariant_from_VE(VendorExtention & ve) {
 bool WPASupplicant::p2p_set_GO_VendorExtension() {
 	logger->debug("set vendor extensions");
 
-	auto ve   = VendorExtention(conf, name);
+	auto ve   = VendorExtention(conf, device_name);
 	auto v_ve = gvariant_from_VE(ve);
 
 	// set via dbus
@@ -553,6 +541,17 @@ bool WPASupplicant::p2p_remove_all_GO_interfaces() {
 	g_free(interfaces);
 
 	return true;
+}
+
+bool WPASupplicant::create_interface(SView ifname) {
+	// create wifi interface for wpas dbus api
+
+	GVariantBuilder options;
+	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
+	g_variant_builder_add(&options, "{sv}", "Ifname", g_variant_new_string(m_cs(ifname)));
+
+	return wpas_dbus_call("CreateInterface", g_variant_new("(a{sv})", &options),
+	                      WPAS_PROXY_MAIN);
 }
 
 bool WPASupplicant::remove_interface(SView path) {
@@ -658,7 +657,7 @@ bool WPASupplicant::p2p_set_config() {
 	uint8_t dev_type[] = {0x00, 0x01, 0x00, 0x50, 0xF2, 0x04, 0x00, 0x01};
 	logger->trace("dev type: {}", spdlog::to_hex(dev_type, dev_type + sizeof(dev_type)));
 
-	auto ve   = VendorExtention(conf, name);
+	auto ve   = VendorExtention(conf, device_name);
 	auto v_ve = gvariant_from_VE(ve);
 
 	g_autofree gchar * ve_str = g_variant_print(v_ve, true);
@@ -666,7 +665,8 @@ bool WPASupplicant::p2p_set_config() {
 
 	GVariantBuilder options;
 	g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
-	g_variant_builder_add(&options, "{sv}", "DeviceName", g_variant_new_string(name.c_str()));
+	g_variant_builder_add(&options, "{sv}", "DeviceName",
+	                      g_variant_new_string(device_name.c_str()));
 	g_variant_builder_add(&options, "{sv}", "PrimaryDeviceType",
 	                      m_gv_new_ay(dev_type, sizeof(dev_type)));
 	g_variant_builder_add(&options, "{sv}", "VendorExtension", v_ve);
