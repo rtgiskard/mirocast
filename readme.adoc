@@ -14,22 +14,35 @@ mirocast 是一个现代化的 linux 环境 Miracast 接收端实现
 	# 作为系统服务运行(先行配置 `config.toml`)
 	systemctl start mirocast.service
 
+	# 查看当前配置(含命令行参数)
+	mirocast --p2p --enable-hack dump
+
+	# 运行测试，对 p2p 模式：
+	mirocast --p2p --enable-hack --log-level trace test
+
 	# 命令行: mice 模式
 	mirocast run --mice
 
-	# 命令行: p2p 模式
-	mirocast run --p2p
+	# 命令行: p2p 模式，指定 p2p 接口为 wlan1
+	mirocast --p2p --enable-hack --p2p-ifname wlan1 --log-level trace run
+
+	# 命令行: 两种模式同时启用
+	mirocast --mice --p2p --enable-hack --p2p-ifname wlan1 --log-level trace run
 
 == 备注
 
 - 运行方式
+
 . 作为 systemd 服务时，mirocast 需要作为用户服务运行，且不得早于 `graphical-session.target`
-	启动，以正确获取用户显示环境和 dbus session 会话
-. 因作为普通用户运行，需要通过 dbus 访问部分特权系统服务，因此需要添加对应 dbus 策略配置
+	启动，以正确获取用户显示环境和 dbus session 会话。另外用户应当先行提供配置文件，
+	指定运行模式和参数
+. 因作为普通用户运行，需要通过 dbus 访问特权系统服务(`fi.w1.wpa_supplicant1`)，需要添加对应
+	dbus 策略配置，默认安装的配置对 `wheel` 用户组添加了相应授权
 . MICE 设备发现依赖 mdns，需要启用 `avahi-daemon.service` 服务（作为普通用户服务运行时，无法
 	自动启动前置依赖的系统服务）
 
 - 路径查找
+
 . 配置文件路径查找顺序：
 
 	args > config.toml > data/config.toml > .config/mirocast/config.toml > /etc/mirocast/config.toml
