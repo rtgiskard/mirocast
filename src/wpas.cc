@@ -253,9 +253,12 @@ bool WPASupplicant::manage_p2p_from_NM() {
 
 		// TODO: delay 1s after set unmanaged
 		m_gloop_wait(1000);
+
+		// create the dbus interface on fresh unmanaged
+		return create_interface(conf->ifname);
 	}
 
-	return create_interface(conf->ifname);
+	return true;
 }
 
 bool WPASupplicant::manage_p2p_with_NM() {
