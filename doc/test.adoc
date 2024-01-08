@@ -24,6 +24,10 @@
 	# gnome-network-display 提示音频解码包缺失
 	. 视系统版本，尝试安装 `gstreamer1.0-libav`
 
+	# gstreamer 高版本缓存信息，导致降回低版本后异常
+	Q: WARNING: erroneous pipeline: no element "videotestsrc"
+	A: rm .cache/gstreamer-1.0/registry.aarch64.bin
+
 == 测量延迟
 
 	. `mirocast run --mice`, 本地使用 gnome-network-display 投屏
