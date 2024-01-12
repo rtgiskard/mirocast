@@ -293,16 +293,18 @@ static void on_group_started(GVariant * parameters, WPASupplicant * wpas) {
 	}
 
 	wpas->go_info.role = GroupRole_GO;
+	std::string ifname_go;
 
 	// check group ifname from the map, logged in on_device_found()
-	if (!wpas->go_info.path_to_ifname.contains(base_opath)) {
-		logger->error("group ifname not found");
-		return;
+	if (wpas->go_info.path_to_ifname.contains(base_opath)) {
+		ifname_go = wpas->go_info.path_to_ifname[wpas->go_info.path_if];
+	} else { // maybe usb wifi adaptor, not sure
+		logger->warn("fallback to use wifi device name");
+		ifname_go = wpas->conf->ifname;
 	}
 
 	// run dhcp on GO interface
-	auto ifname_group = wpas->go_info.path_to_ifname[wpas->go_info.path_if];
-	wpas->run_dhcp_on_interface(ifname_group);
+	wpas->run_dhcp_on_interface(ifname_go);
 
 	// maybe for MICE
 	// wpas->p2p_set_GO_VendorExtension();
