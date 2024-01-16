@@ -927,6 +927,10 @@ bool WPASupplicant::p2p_remove_GO() {
 			// TODO: this may fail for manually created Group,
 			// but seems to be ok for the auto created Group by p2p_connect
 			wpas_cli_run(fmt::format("p2p_group_remove {}", ifname));
+		} else {
+			logger->info("reset group: {}", conf->ifname);
+			// TODO: reset the GO stage for usb wifi adaptor interface
+			p2p_disconnect(); // does not work for internal PCI wifi adaptor
 		}
 
 		if (go_info.role == GroupRole_GO) {
