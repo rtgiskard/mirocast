@@ -60,8 +60,10 @@ bool Renderer::run_cmd(SView cmd) {
 
 	logger->debug("run cmd: {}", cmd);
 
+	bool quiet = !rtsp->settings->rtsp.debug;
+
 	subp = m_gsub_process(
-		cmd, true, false,
+		cmd, quiet, false,
 		[](GObject * s, GAsyncResult * r, gpointer d) {
 			// the instance may be deleted
 			if (!subp_rndrs.contains(d))
@@ -83,19 +85,13 @@ bool Renderer::launch(SView title) {
 	auto rndr = rtsp->settings->renderer;
 
 	if (rndr.size() == 0) {
-		// default to ffplay
-		rndr = "ffplay -infbuf -fflags nobuffer -window_title '{TITLE}'"
-			   " udp://{ADDR}:{PORT}/wfd1.0/streamid=0";
-
-		/* use gstreamer
 		rndr = "gst-launch-1.0 -q "
-		       "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
-		       "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
-		       "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
-		       "decodebin ! videoconvert ! autovideosink sync=false "
-		       "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
-		       "decodebin ! audioconvert ! autoaudiosink sync=false";
-		       */
+			   "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
+			   "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
+			   "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+			   "decodebin ! videoconvert ! autovideosink sync=false "
+			   "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+			   "decodebin ! audioconvert ! autoaudiosink sync=false";
 
 		// TODO: is RTCP auto handled or manually configured?
 		// 		RTCP port for server side is returned on M6 resp, hoever the launch

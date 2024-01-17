@@ -328,7 +328,7 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		// launch the renderer to wait for rtp stream
 		if (!render) {
 			render = new Renderer(this);
-			render->launch(); // TODO: launch with peer info as title
+			render->launch();
 		} else
 			logger->warn("renderer already present");
 
