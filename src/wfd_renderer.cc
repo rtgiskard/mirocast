@@ -82,13 +82,18 @@ bool Renderer::launch() {
 	auto rndr = rtsp->settings->renderer;
 
 	if (rndr.size() == 0) {
-		rndr = "ext:gst-launch-1.0 -q "
-			   "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
-			   "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
-			   "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
-			   "decodebin ! videoconvert ! autovideosink sync=false "
-			   "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
-			   "decodebin ! audioconvert ! autoaudiosink sync=false";
+		/*
+		rndr = "gst-launch-1.0 -q "
+		       "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
+		       "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
+		       "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+		       "decodebin ! videoconvert ! autovideosink sync=false "
+		       "demux. ! queue max-size-buffers=0 max-size-time=0 ! "
+		       "decodebin ! audioconvert ! autoaudiosink sync=false";
+		       */
+
+		// default to ffplay
+		rndr = "ffplay -infbuf -fflags nobuffer udp://{ADDR}:{PORT}/wfd1.0/streamid=0";
 
 		// TODO: is RTCP auto handled or manually configured?
 		// if (rtsp->settings->rtsp.rtcp_port > 0 && rtsp->msg_info.s_rtcp > 0)
@@ -104,11 +109,11 @@ bool Renderer::launch() {
 	rndr = std::regex_replace(rndr, std::regex("\\{ADDR\\}"),
 	                          "0.0.0.0"); // TODO: auto detect addr
 
-	SView cmd_prefix = "ext:";
-	if (rndr.starts_with(cmd_prefix))
-		return run_cmd(rndr.substr(cmd_prefix.size()));
+	SView gst_prefix = "gst:";
+	if (rndr.starts_with(gst_prefix))
+		return run_pipeline(rndr.substr(gst_prefix.size()));
 	else
-		return run_pipeline(rndr);
+		return run_cmd(rndr);
 }
 
 bool Renderer::stop() {
