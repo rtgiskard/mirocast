@@ -9,7 +9,7 @@ version = '0.1'		# config version
 
 # gstreamer pipeline (with prefix: 'gst:') or external cmd, used to play the stream
 #renderer = 'mpv --profile=low-latency --osc=no udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
-#renderer = 'ffplay -infbuf -fflags nobuffer udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
+#renderer = 'ffplay -infbuf -fflags nobuffer -window_title "{TITLE}" udp://{ADDR}:{PORT}/wfd1.0/streamid=0'
 #renderer = 'gst:udpsrc port={PORT} caps="application/x-rtp, media=video" ! rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux ! queue max-size-buffers=0 max-size-time=0 ! decodebin ! videoconvert ! autovideosink'
 #renderer = 'sleep 8h'	# trick for renderer debug, run renderer manually
 
