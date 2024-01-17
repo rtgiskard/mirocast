@@ -1,6 +1,7 @@
 #include <regex>
 #include <set>
 
+#include "const.h"
 #include "utils_gio.h"
 #include "wfd_renderer.h"
 #include "wfd_rtsp.h"
@@ -78,11 +79,15 @@ bool Renderer::run_cmd(SView cmd) {
 	return subp ? true : false;
 }
 
-bool Renderer::launch() {
+bool Renderer::launch(SView title) {
 	auto rndr = rtsp->settings->renderer;
 
 	if (rndr.size() == 0) {
-		/*
+		// default to ffplay
+		rndr = "ffplay -infbuf -fflags nobuffer -window_title '{TITLE}'"
+			   " udp://{ADDR}:{PORT}/wfd1.0/streamid=0";
+
+		/* use gstreamer
 		rndr = "gst-launch-1.0 -q "
 		       "udpsrc port={PORT} caps=\"application/x-rtp, media=video\" ! "
 		       "rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=demux "
@@ -92,10 +97,9 @@ bool Renderer::launch() {
 		       "decodebin ! audioconvert ! autoaudiosink sync=false";
 		       */
 
-		// default to ffplay
-		rndr = "ffplay -infbuf -fflags nobuffer udp://{ADDR}:{PORT}/wfd1.0/streamid=0";
-
 		// TODO: is RTCP auto handled or manually configured?
+		// 		RTCP port for server side is returned on M6 resp, hoever the launch
+		// 		should run before M6 request to avoid missing frames
 		// if (rtsp->settings->rtsp.rtcp_port > 0 && rtsp->msg_info.s_rtcp > 0)
 		//	rndr += fmt::format(
 		//		" udpsrc port={} caps=\"application/x-rtcp\" ! rtpbin.recv_rtcp_sink_0"
@@ -103,11 +107,15 @@ bool Renderer::launch() {
 		//		rtsp->settings->rtsp.rtcp_port, rtsp->msg_info.s_rtcp);
 	}
 
-	// replace {PORT} && {ADDR}
+	// replace {PORT}, {ADDR}, {TITLE}
 	rndr = std::regex_replace(rndr, std::regex("\\{PORT\\}"),
 	                          std::to_string(rtsp->settings->rtsp.rtp_port));
-	rndr = std::regex_replace(rndr, std::regex("\\{ADDR\\}"),
-	                          "0.0.0.0"); // TODO: auto detect addr
+
+	// TODO: auto detect addr
+	rndr = std::regex_replace(rndr, std::regex("\\{ADDR\\}"), "0.0.0.0");
+
+	std::string window_title = m_cs(title.size() > 0 ? title : PRJ_NAME);
+	rndr = std::regex_replace(rndr, std::regex("\\{TITLE\\}"), window_title);
 
 	SView gst_prefix = "gst:";
 	if (rndr.starts_with(gst_prefix))

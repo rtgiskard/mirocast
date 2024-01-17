@@ -23,7 +23,7 @@ class Renderer {
 	Renderer(WfdRTSP * rtsp);
 	~Renderer();
 
-	bool launch();
+	bool launch(SView title = "");
 	bool stop();
 
 	bool run_pipeline(SView pipeline);

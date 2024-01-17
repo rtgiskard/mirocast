@@ -343,7 +343,7 @@ bool WfdRTSP::handle_message(GstRTSPMessage * message) {
 		// launch the renderer to wait for rtp stream
 		if (!render) {
 			render = new Renderer(this);
-			render->launch();
+			render->launch(msg_info.session_id);
 		} else
 			logger->warn("renderer already present");
 
