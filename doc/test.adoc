@@ -49,6 +49,26 @@
 	gst-launch-1.0 -v udpsrc port=2345 caps="application/x-rtp, media=video, encoding-name=H264" ! \
 		rtph264depay ! decodebin ! videoconvert ! autovideosink sync=false
 
+== 正式播放串流
+
+	# 同步到音频 (GST_CLOCK=audio ??)
+	gst-launch-1.0 udpsrc port=7236 caps="application/x-rtp, media=video" ! \
+		rtpjitterbuffer latency=100 ! rtpmp2tdepay ! tsdemux name=d \
+		d. ! queue max-size-buffers=0 max-size-time=0 ! decodebin ! videoconvert ! autovideosink sync=true \
+		d. ! queue max-size-buffers=0 max-size-time=0 ! decodebin ! audioconvert ! autoaudiosink sync=false
+
+== TS 流录制测试
+
+	# 录制 ts 流
+	gst-launch-1.0 -q udpsrc port=7236 caps="application/x-rtp, media=video" ! filesink location=cast.ts
+
+	# 推流
+	ffmpeg -re -i cast.ts -c copy -f mpegts udp://127.0.0.1:7236
+
+	# 播放
+	gst-launch-1.0 udpsrc port=7236 ! tsdemux name=d \
+		d. ! queue max-size-buffers=0 max-size-time=0 ! decodebin ! videoconvert ! autovideosink sync=false \
+		d. ! queue max-size-buffers=0 max-size-time=0 ! decodebin ! audioconvert ! autoaudiosink sync=false
 
 == test with external player:
 
